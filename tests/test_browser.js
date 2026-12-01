@@ -23,7 +23,7 @@ async function run(){
  const kind=await page.locator('body').getAttribute('data-course');
  const chapters=await page.locator('#course-meta').evaluate(e=>JSON.parse(e.textContent));
  const topics=chapters.flatMap(c=>c.topics);
- const count=kind==='sd'?16:13;
+ const count=kind==='sd'?24:25;
  const gallery=kind==='sd'?'system-labs':'algorithm-labs';
  if(screenshots)fs.mkdirSync(screenshots,{recursive:true});
  const shot=async name=>{if(screenshots)await page.screenshot({path:path.join(screenshots,kind+'-'+name+'.png'),fullPage:false});};
@@ -47,7 +47,7 @@ async function run(){
   assert.ok(await page.locator('#sim-sd-routing').isVisible());
   await go('course-home');
  }
- await page.locator('.hero-actions').getByRole('link',{name:'開始學習'}).click();
+ await page.locator('.hero-actions').getByRole('link',{name:'系統設計基礎'}).click();
  await page.waitForURL(/#chapter-01$/);await waitUnit(topics[0].id);
  assert.deepEqual(await visibleUnits(),[topics[0].id]);
  await page.locator('#next-chapter').click();await page.waitForURL(new RegExp('#'+topics[1].id+'$'));await waitUnit(topics[1].id);
@@ -118,7 +118,7 @@ async function run(){
   await go(id);
   assert.equal(await page.locator('#'+gallery+' [data-lab]:visible, #'+gallery+' [data-sd-lab]:visible').count(),1);
  }
- assert.equal(await page.locator('.scenario-directory a').count(),kind==='sd'?16:8);
+ assert.equal(await page.locator('.scenario-directory a').count(),kind==='sd'?24:8);
  const directoryTarget=await page.locator('.scenario-directory a').first().getAttribute('href');
  await page.locator('.scenario-directory a').first().click();await page.waitForURL(new RegExp(directoryTarget+'$'));await waitUnit(directoryTarget.slice(1));
  assert.ok(await page.locator(directoryTarget).isVisible());
@@ -342,6 +342,26 @@ async function run(){
   await go('scene-cache');await shot('mobile-cache-scene');
   assert.equal(await page.locator('#scene-cache .scene-graph-compact').count(),1);
   pass('Six simulations at 320px and 390px, plus a reflowed chapter diagram');
+ }
+ if(kind==='sd'){
+  const aiPanels=await page.locator('.ai-design-lab[data-ai-lab]').evaluateAll(es=>es.map(e=>({id:e.id,key:e.dataset.aiLab})));
+  assert.equal(aiPanels.length,8);
+  for(const width of [1280,390,320]){
+   await page.setViewportSize({width,height:844});
+   for(const {id,key} of aiPanels){
+    await go(id);const lab=page.locator('#'+id);
+    assert.ok(await lab.isVisible());assert.ok(await lab.locator('.ai-lab-metrics').isVisible());
+    const field=lab.locator('input').first(),initial=await field.inputValue();
+    const original=await lab.locator('.ai-lab-metrics').innerText();
+    await field.fill('');assert.ok(await lab.locator('.ai-lab-error').isVisible());
+    await lab.locator('.ai-lab-reset').click();
+    assert.equal(await field.inputValue(),initial);assert.equal(await lab.locator('.ai-lab-metrics').innerText(),original);
+    assert.ok(await lab.locator('.ai-lab-error').isHidden());await overflow(width+'px AI '+key);
+    if(key==='kv'){await field.fill('64');assert.notEqual(await lab.locator('.ai-lab-metrics').innerText(),original);await lab.locator('.ai-lab-reset').click();await lab.scrollIntoViewIfNeeded();await shot('ai-kv-'+width);}
+   }
+  }
+  await page.setViewportSize({width:390,height:844});
+  pass('All eight AI workbenches: desktop, 390px and 320px, input, invalid input, reset and output');
  }
  const nojs=await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844}});
  const staticPage=await nojs.newPage();await staticPage.goto(url);

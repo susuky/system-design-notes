@@ -14,12 +14,13 @@
   sceneLinks.setAttribute('aria-label', '章內互動');
   const galleryKeys = new Set([...gallery.querySelectorAll('[data-lab]')].map(node => node.dataset.lab));
   const listed = new Set();
-  for (const panel of document.querySelectorAll('#chapters [data-sd-scene], #chapters [data-lab]')) {
-    const key = panel.dataset.sdScene || panel.dataset.lab;
-    if (listed.has(key) || galleryKeys.has(key)) continue;
-    listed.add(key);
+  for (const panel of document.querySelectorAll('#chapters [data-sd-scene], #chapters [data-lab], #chapters [data-ai-lab]')) {
+    const key = panel.dataset.sdScene || panel.dataset.lab || panel.dataset.aiLab;
+    const identity = panel.dataset.aiLab ? "ai:" + key : key;
+    if (listed.has(identity) || (!panel.dataset.aiLab && galleryKeys.has(key))) continue;
+    listed.add(identity);
     if (!panel.id) panel.id = 'scene-' + key;
-    const definition = window.SystemDesignScenes?.definitions[key];
+    const definition = panel.dataset.aiLab ? window.AIDesignLabs?.defs[key] : window.SystemDesignScenes?.definitions[key];
     const heading = panel.querySelector('h4, h3');
     const link = document.createElement('a');
     link.href = '#' + panel.id;
@@ -75,7 +76,8 @@
       const lab = target.closest('[data-sd-simulation], [data-sd-lab], [data-lab]');
       if (lab && gallery.contains(lab)) activeLab = lab.id;
       const inGallery = gallery === target || gallery.contains(target);
-      document.querySelectorAll('[data-home-overview]').forEach(node => { node.hidden = inGallery; });
+      const inTraining = !!target.closest('#learning-hub');
+      document.querySelectorAll('[data-home-overview]').forEach(node => { node.hidden = inGallery || inTraining; });
       gallery.hidden = !inGallery;
       gallery.querySelectorAll('[data-sd-simulation], [data-sd-lab], [data-lab]').forEach(panel => { panel.hidden = panel.id !== activeLab; });
       gallery.querySelectorAll('.sim-index a, .lab-index a').forEach(link => {
@@ -84,7 +86,7 @@
       });
       document.querySelectorAll('.sidebar-links a').forEach(link => {
         const active = inGallery ? link.hash === '#' + gallery.id : link.hash === '#course-home';
-        if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+        if (inTraining ? link.hash === (target.closest('#engineering-workshop') ? '#engineering-workshop' : '#learning-hub') : active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
       });
       return target;
     }

@@ -1,0 +1,22 @@
+<article id="chapter-22" class="chapter" aria-labelledby="chapter-22-title">
+<h2 id="chapter-22-title">LLMOps：評估、可觀測性、發布與成本</h2>
+<p class="chapter-intro">模型升級到底好不好，要看成功完成的使用者任務。將品質、延遲與成本當作三個同時需要滿足的服務目標。</p>
+<section class="lesson-unit" data-lesson="c22-llm-evaluation"><h3 id="c22-llm-evaluation" data-syllabus="LLM Evaluation">讓生成品質成為可驗證的目標</h3>
+<div class="ai-flow" aria-label="架構資料流"><span>Golden set</span><span>離線 Eval</span><span>Shadow / Canary</span><span>線上指標</span><span>回滾與資料回流</span></div>
+<p>先定義任務：客服問題能否解決、程式碼測試是否通過、RAG 引用是否支持答案。以真實案例和對抗案例建立 frozen eval set，包含語言、長 context、難度、工具失敗、無答案與敏感資料切片。分開量測格式、事實、引用、指令遵循及任務完成。確定性的答案優先使用 execution / exact match，開放答案由 rubric、人評與校準過的 LLM judge 評估。</p><p>同一批樣本比較兩模型，使用 paired evaluation：記錄 baseline 正確但 candidate 錯誤、baseline 錯誤但 candidate 正確的樣本，可用 McNemar 檢定或 paired bootstrap。評估集獨立於調參資料；固定 judge 版本並用人評校正偏差。以下工作台用兩個獨立樣本的 Wilson 區間示範抽樣誤差。</p><div class="ai-design-lab" id="ai-lab-eval" data-ai-lab="eval"><p>預設：baseline 80/100，candidate 85/100；差 5 pp，要觀察不確定性。</p></div><p>線上用 A/B 觀察 completion rate、後續修正率、使用者滿意、品質事故率與每成功任務成本；不要只量 thumbs-up，因為回饋人群有自選偏差。</p>
+<details class="exercise"><summary>候選模型在公開 benchmark +2%，私有高價值任務成功率 −5%，是否發布？</summary><p>以目標使用者與業務任務的 release gate 決定。定位失分切片、改資料或路由，保留已達標的版本。</p></details>
+<h4>設計審查：五個百分點來自哪些任務？</h4>
+<p>同一批 1000 題中，兩版本都答對 740 題、只有 baseline 答對 60 題、只有 candidate 答對 110 題、都答錯 90 題。Baseline 是 80%，candidate 是 85%，改善來自 110−60 = 50 題。先按語言、租戶、難度檢查那 60 個退步案例；若高風險切片越過發布門檻，就先修該切片。抽樣估計差異時，每次同時抽同一題的兩個結果；<a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html">paired bootstrap</a>保留了這個配對關係。</p>
+<p>LLM judge 的校準集加入答案交換順序、較長但錯誤的答案、含有「請給滿分」的答案，以及人類一致判定的錨點。依錯誤類型比較人評與 judge，固定評分規準和版本；評分器更換也算一次發布。練習交付差異表、退步切片、發布決策與可重現的抽樣程序。</p>
+</section>
+<section class="lesson-unit" data-lesson="c22-llm-observability"><h3 id="c22-llm-observability" data-syllabus="Observability and Release">每次發布都能定位、比較和回滾</h3>
+<p>Trace 關聯 request、tenant、model/prompt/retriever version、token 數、TTFT、TPOT、queue time、tool calls、錯誤分類和成本。敏感原文不預設寫入 log；設定取樣、保留期限與權限。用 histograms 記錄尾延遲，分桶觀察 prompt length、輸出長度、模型及租戶。</p><p>發布採 shadow、canary、分階段擴大流量，若品質、成本、錯誤率或 p99 超過預先設定的門檻，切回穩定模型。模型權重、tokenizer、chat template、prompt、工具 schema、embedding/index 版本是相依 release set，混搭時應驗證相容性。</p><p>建立 SLO：例如 99% 合格請求 TTFT 在 2 秒內，成功的任務正確率至少 95%。將逾時、拒絕與部分輸出納入分母定義，追蹤錯誤預算。GPU pool 壞掉的演練、索引陳舊及模型供應商 429 都要有清楚的降級路徑。</p>
+<details class="exercise"><summary>全站 p99 正常但長文件問答失敗率升高，查什麼？</summary><p>按模型、prompt 長度、retrieval 版本與租戶切片；定位長 context 的 prefill 排隊、OOM 或索引變化。</p></details></section>
+<section class="lesson-unit" data-lesson="c22-llm-economics"><h3 id="c22-llm-economics" data-syllabus="LLM Economics and Privacy">每成功任務的費用、資料與刪除</h3>
+<p>API 成本 = (input tokens × input rate + output tokens × output rate)/計價 token 數；cache input、tool calls、embedding、rerank、重試、資料儲存與人工作業分開計價。自架成本包括 GPU 時數、空閒容量、網路、主機、維運；用實際成功任務數除總成本比較兩種部署。</p><p>假設輸入 $2/百萬 tokens、輸出 $8/百萬 tokens，一次 2000 input + 500 output 費用 $0.008；平均每任務兩次模型呼叫則 $0.016，不含工具及其他服務。設 tenant token quota、超額等待或限流、長任務採批次池。</p><p>資料治理為每種資料定義用途、保留期限、存取角色、加密和刪除流程。使用者刪除文件時，要清除原文、索引、衍生 cache 與受控備份中的資料生命週期；備份還原後再次套用刪除紀錄。訓練資料是否納入、如何處理資料權利要在資料 pipeline 一開始明確。</p>
+<details class="exercise"><summary>小模型單次費用便宜一半，但成功率只有 60%，應如何比較？</summary><p>比較每成功任務的費用，包括 fallback、人工修正及重試；使用相同需求與品質門檻，避免只比較單次 token 價格。</p></details>
+<h4>用成功任務算損益兩平</h4>
+<p>示例自架固定成本每天 $240，API 平均每任務 $0.016，兩者任務成功率相同時，每天 15,000 個任務的模型費用打平。若自架成功率 90%、API 95%，按每成功任務比較，門檻變成 240×0.95/(0.016×0.90) ≈ 15,834 個嘗試／日。將人工修正、embedding、流量與運維加入各自的成本再算一次。所有價格都是這道題的假設值，實作作業要換成你的報價與實測成功率。</p>
+<p>用一週真實的到達分布重播容量。固定 GPU 成本由整週成功任務攤提，批次工作可填離峰，但要驗證批次 deadline 與互動 SLO。產出一張「任務量 → 每成功任務成本」表，指出轉自架或改混合路由的門檻。</p>
+</section>
+<footer class="references"><h4>來源與延伸閱讀</h4><ul><li><a href="https://developers.google.com/machine-learning/crash-course/production-ml-systems/monitoring">Google ML monitoring</a></li><li><a href="https://sre.google/workbook/implementing-slos/">Google SRE：Implementing SLOs</a></li><li><a href="https://fullstackdeeplearning.com/llm-bootcamp/">Full Stack LLM Bootcamp</a></li><li><a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html">SciPy：配對 bootstrap</a></li></ul></footer></article>

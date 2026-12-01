@@ -90,10 +90,10 @@ function createEnvironment({denied=false,hash='',mobile=false,saved=null,prepare
   };
 }
 const e=createEnvironment();const $=e.$;
-assert.equal($('course-home').hidden,false);assert.equal($('reader').hidden,true);assert.equal(e.doc.body.classList.contains('no-js'),false);pass('Home route initializes with all 16 chapters in the embedded DOM');
+assert.equal($('course-home').hidden,false);assert.equal($('reader').hidden,true);assert.equal(e.doc.body.classList.contains('no-js'),false);pass('Home route initializes with all 24 chapters in the embedded DOM');
 e.loc.hash='chapter-01';assert.equal($('chapter-01').hidden,false);assert.equal($('chapter-02').hidden,true);assert.equal($('next-chapter').href,'#chapter-02');pass('Chapter route selects one article and updates navigation');
 e.doc.querySelector('.skip-link').click();assert.equal(e.doc.activeElement,$('main-content'));assert.equal($('chapter-01').hidden,false);pass('Skip link focuses main without leaving the active chapter');
-$('bookmark-button').click();$('complete-button').click();assert.equal($('bookmark-button').getAttribute('aria-pressed'),'true');assert.equal($('course-progress-text').textContent,'1 / 16');
+$('bookmark-button').click();$('complete-button').click();assert.equal($('bookmark-button').getAttribute('aria-pressed'),'true');assert.equal($('course-progress-text').textContent,'1 / 24');
 const reloaded=createEnvironment({hash:'#chapter-01',saved:e.storage.get('system-design-textbook-v1')});assert.equal(reloaded.$('bookmark-button').getAttribute('aria-pressed'),'true');assert.equal(reloaded.$('complete-button').getAttribute('aria-pressed'),'true');pass('Bookmarks, completion, and resume survive a new app instance');
 $('show-bookmarks').click();assert.equal($('bookmark-dialog').open,true);assert.equal($('bookmark-list').querySelectorAll('a').length,1);
 const bookmarkLink=$('bookmark-list').querySelector('a');for(const modifier of ['ctrlKey','metaKey']){bookmarkLink.dispatch('click',{[modifier]:true,button:0});assert.equal($('bookmark-dialog').open,true);}
@@ -108,7 +108,7 @@ const deep=$('chapter-11').querySelector('h3');e.loc.hash=deep.id;assert.equal($
 const m=createEnvironment({mobile:true});m.$('menu-button').click();assert.equal(m.$('sidebar').getAttribute('aria-modal'),'true');assert.equal(m.$('main-content').inert,true);m.key('Escape');assert.equal(m.$('main-content').inert,false);assert.equal(m.$('sidebar').getAttribute('aria-modal'),null);pass('Mobile drawer locks background and releases on Escape');
 const d=createEnvironment({denied:true,hash:'#chapter-01'});d.$('bookmark-button').click();assert.equal(d.$('bookmark-button').getAttribute('aria-pressed'),'true');assert.ok(d.$('storage-note').textContent.includes('無法保存'));pass('Denied storage keeps in-memory operation and explains limitation');
 const bad=createEnvironment({saved:'{broken JSON'});assert.equal(bad.$('course-home').hidden,false);pass('Corrupt local storage cannot break the app');
-const filtered=createEnvironment({saved:JSON.stringify({completed:['chapter-01','chapter-01','wrong'],bookmarks:['wrong'],last:'absent',theme:'invalid'})});assert.equal(filtered.$('course-progress-text').textContent,'1 / 16');assert.equal(filtered.$('bookmark-count').textContent,'0');pass('Saved state filters duplicates, unknown chapters, and invalid themes');
+const filtered=createEnvironment({saved:JSON.stringify({completed:['chapter-01','chapter-01','wrong'],bookmarks:['wrong'],last:'absent',theme:'invalid'})});assert.equal(filtered.$('course-progress-text').textContent,'1 / 24');assert.equal(filtered.$('bookmark-count').textContent,'0');pass('Saved state filters duplicates, unknown chapters, and invalid themes');
 const legacyAnchor=$('chapter-05').querySelector('h3').id;
 const legacy=createEnvironment({saved:JSON.stringify({bookmarks:['chapter-05'],completed:['chapter-02'],progress:{'chapter-05':78.5},last:{chapter:'chapter-05',anchor:legacyAnchor},theme:'dark'})});
 assert.equal(legacy.$('resume-link').href,'#'+legacyAnchor);assert.equal(legacy.doc.documentElement.dataset.theme,'dark');assert.equal(JSON.parse(legacy.storage.get('system-design-textbook-v1')).progress['chapter-05'],78.5);legacy.$('resume-link').click();assert.equal(legacy.$('chapter-05').hidden,false);pass('Original v1 storage preserves bookmarks, completion, per-chapter progress, theme, and exact resume anchor');
@@ -126,7 +126,7 @@ for(const story of e.doc.querySelectorAll('.live-story')){
 e.event('beforeprint');assert.equal(e.doc.querySelectorAll('.story-frame[hidden]').length,0);e.event('afterprint');assert.ok(e.doc.querySelectorAll('.story-frame[hidden]').length>0);pass('Print reveals every story frame and restores the chosen frame');
 e.loc.hash='lab-sd-cache';assert.equal($('course-home').hidden,false);assert.equal($('reader').hidden,true);pass('New lab anchors stay on the home page');
 e.loc.hash='lab-queue';assert.equal($('chapter-06').hidden,false);const q=$('lab-queue');q.querySelector('[data-q="tick"]').click();assert.equal(q.querySelector('[data-q="time"]').textContent,'1');q.querySelector('[data-q="reset"]').click();assert.equal(q.querySelector('[data-q="time"]').textContent,'0');pass('Original queue demo routes into its chapter and still runs');
-const last=$('chapter-16');e.loc.hash=last.id;assert.equal($('next-chapter').href,'#course-home');assert.equal($('reader-position').textContent,'16 / 16');pass('Final chapter pagination returns to the course map');
+const last=$('chapter-24');e.loc.hash=last.id;assert.equal($('next-chapter').href,'#course-home');assert.equal($('reader-position').textContent,'24 / 24');pass('Final chapter pagination returns to the course map');
 for(const key of ['cache','queue','retry','replication','token-bucket','hashing']){
  const lab=$('lab-sd-'+key),act=name=>lab.querySelector(`[data-sd-action="${name}"]`);
  assert.equal(lab.querySelector('.sd-lab-error').hidden,true);assert.equal(lab.dataset.step,'0');assert.equal(act('prev').disabled,true);assert.equal(act('next').disabled,false);

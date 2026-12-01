@@ -1,0 +1,21 @@
+<article id="chapter-23" class="chapter" aria-labelledby="chapter-23-title">
+<h2 id="chapter-23-title">大型推薦、搜尋與多模態 AI 系統</h2>
+<p class="chapter-intro">同一套資料與推論基礎設施可以支援推薦、搜尋、影像分析，但每種服務的資料路徑和品質指標不同。把模型瓶頸放回產品需求。</p>
+<section class="lesson-unit" data-lesson="c23-recommendation"><h3 id="c23-recommendation" data-syllabus="Large Scale Recommendation">從十億物品選出使用者看到的十個</h3>
+<div class="ai-flow" aria-label="架構資料流"><span>事件／內容資料</span><span>候選召回</span><span>特徵與模型</span><span>排序／後處理</span><span>展示與回饋</span></div>
+<p>以每日一億次 feed 請求為例，平均約 1,157 RPS，若尖峰為平均五倍則約 5,787 RPS。召回階段從十億 items 產生數百至數千候選（two-tower embedding、協同過濾、熱門與個人特徵），粗排快速打分，精排較昂貴模型，最後做 diversity、去重、庫存和政策過濾。</p><p>把行為事件透過 stream 更新 user embedding 或近即時特徵，離線定期重建 item embedding；冷啟動使用內容特徵、探索與熱門池。曝光紀錄保留 candidate、position、model version 與之後的行為，避免只在已被推薦過的物品上訓練造成回饋偏差。</p><p>指標包括 recall@k、nDCG、CTR、觀看或購買、長期留存、多樣性及延遲。實驗以使用者為 randomization unit，分析新用戶、長尾項目與頭部項目。設定線上目標與負向 guardrail，避免單純提高 CTR 造成體驗退化。</p>
+<details class="exercise"><summary>精排模型更準但只能處理 100 個候選，而原本可處理 1000，該怎麼決定？</summary><p>量測端到端召回、排序品質、延遲與成本；考慮兩階段粗排和蒸餾，而非只看精排模型的離線準確率。</p></details></section>
+<section class="lesson-unit" data-lesson="c23-search-ranking"><h3 id="c23-search-ranking" data-syllabus="Candidate Generation and Latency">在固定延遲下分配召回與排序工作</h3>
+<p>搜尋可並行使用倒排索引、ANN、近期資料或個人化候選，再合併與去重。某個 shard 失敗時依品質承諾決定等待、部分結果或 fallback；等待所有 shard 時，端到端延遲由最慢的回應決定。將端到端 150 ms 預算拆成 gateway 10、候選 40、特徵 30、rank 50、回傳 20 ms 的示例預算，再依實測分布調整。</p><div class="ai-design-lab" id="ai-lab-ranking" data-ai-lab="ranking"><p>預設 500 candidates、每件 0.2 ms、10 路並行，簡化 rank 約 10 ms。</p></div><p>線上 feature service 批次讀取，避免 N+1 RPC；rank service 對候選向量做 batching。計算出成本後找出各階段 latency breakdown，使用較便宜的排序模型或適量減少候選，品質實驗通過後發布。</p>
+<details class="exercise"><summary>將候選數加倍，精排延遲也必然加倍嗎？</summary><p>若已達飽和且單件成本固定則接近；GPU batching、padding、cache 與併行度會使關係非線性。用實測候選數與 p99 曲線驗證。</p></details>
+<h4>Fan-out 的尾端延遲會怎麼放大？</h4>
+<p>假設每個 shard 在 40 ms 內完成的機率皆為 99%，且耗時獨立。一次查詢必須等 100 個 shards 全部完成，則全部準時機率是 0.99¹⁰⁰ ≈ 36.6%。應從端到端 trace 找真正拖慢的 shard，評估分區數、分層召回、deadline 與部分結果政策。相關性尖峰會改變這個機率模型，壓測需保留真實的同時負載。</p>
+<details class="exercise"><summary>若容許部分結果，該交付什麼品質證據？</summary><p>量測被略過 shard 所占的相關候選、最終 nDCG 與特定租戶／長尾資料的失分，和等待全部結果的版本做同 query 比較。品質門檻達標後，才接受延遲改善。</p></details>
+</section>
+<section class="lesson-unit" data-lesson="c23-multimodal"><h3 id="c23-multimodal" data-syllabus="Multimodal and Batch Inference">影像、OCR、語音和影片的推論架構</h3>
+<p>把上傳原檔寫進 object storage，工作只傳物件位置與版本。解析和 resize 在 CPU 池，模型在 GPU 池，後處理與索引在各自 worker。影片按時間段切分、語音按可恢復片段轉錄、OCR 依頁面處理，合併時保留頁碼或時間戳。對相同輸入的重送採同一 job identity。</p><p>示例每天 100 萬頁 OCR，平均 11.6 頁/s；尖峰 ×10 為 116 頁/s。若 GPU worker 在實測品質/延遲目標下處理 20 頁/s，理論尖峰至少 6 workers，另需留故障餘量和 queue drain 容量。量測不同解析度與版型，超長文檔分流。</p><p>模型串接可先使用較便宜的 OCR，再讓 VLM 處理低信心區段；用 CER/WER、欄位準確率、跨頁合併、吞吐、每頁成本與延遲共同評估。抽樣難例做人評，讓資料回流到訓練或規則優化。大型檔案設合理的上傳與解碼資源限制，依 job progress 呈現已完成頁數。</p>
+<details class="exercise"><summary>每天處理量低於平均容量，為何工作仍會超時？</summary><p>尖峰到達、超長輸入、故障、重試與不同模型負載造成排隊。依 deadline 和 queue age 調整 worker 數，拆分長任務並設背壓。</p></details>
+<h4>Queue drain：平均容量充足仍會塞車</h4>
+<p>OCR 尖峰到達 116 頁/s，6 個 workers 每個 20 頁/s，總容量 120 頁/s，只剩 4 頁/s 清掉積壓。若先前已排了 6000 頁，維持同樣到達率還要 1500 秒，約 25 分鐘。多加 2 個 workers 使容量達 160 頁/s，淨消化 44 頁/s，約 136 秒清完。驗收時同時量最舊工作年齡、處理中的大文件與每頁品質；把頁數轉成像素或模型 token 的工作量估計，長短頁面就能公平分配。</p>
+</section>
+<footer class="references"><h4>來源與延伸閱讀</h4><ul><li><a href="https://developers.google.com/machine-learning/managing-ml-projects/production">Google ML productionization</a></li><li><a href="https://developers.google.com/machine-learning/crash-course/production-ml-systems/monitoring">Google ML monitoring</a></li><li><a href="https://sre.google/workbook/implementing-slos/">Google SRE Workbook</a></li><li><a href="https://developers.google.com/machine-learning/recommendation/overview/types">Google：候選、評分與重新排序</a></li></ul></footer></article>

@@ -38,13 +38,21 @@ STABLE_ANCHORS = {
     '14': 'chapter-14 c14-the-end visual-14-loop'.split(),
     '15': 'chapter-15 c15-guidelines c15-url-shortening visual-15-revoke'.split(),
     '16': 'chapter-16 c16-guidelines c16-fraud-detection c16-auth-system visual-16-auth c16-monitoring-system visual-16-observe'.split(),
+    '17': 'chapter-17 c17-ml-lifecycle c17-feature-store c17-ml-serving'.split(),
+    '18': 'chapter-18 c18-training-memory c18-parallelism c18-training-recovery'.split(),
+    '19': 'chapter-19 c19-prefill-decode c19-kv-cache c19-llm-scheduler'.split(),
+    '20': 'chapter-20 c20-rag-index c20-rag-retrieval c20-rag-security-eval'.split(),
+    '21': 'chapter-21 c21-agent-state c21-agent-budget c21-agent-permissions'.split(),
+    '22': 'chapter-22 c22-llm-evaluation c22-llm-observability c22-llm-economics'.split(),
+    '23': 'chapter-23 c23-recommendation c23-search-ranking c23-multimodal'.split(),
+    '24': 'chapter-24 c24-capstone-requirements c24-capstone-architecture c24-capstone-failures'.split(),
 }
 STORY_FRAMES = {'cache': 5, 'replica': 5, 'retry': 4, 'breaker': 5, 'lsm': 4, 'token': 5}
 PRIMARY_SOURCE_HOSTS = {
     'aws.amazon.com', 'kubernetes.io', 'sre.google', 'rfc-editor.org',
     'postgresql.org', 'sqlite.org', 'rabbitmq.com', 'learn.microsoft.com',
     'docs.python.org', 'docs.oracle.com', 'openid.net', 'opentelemetry.io',
-    'prometheus.io', 'research.google', 'docs.kernel.org', 'owasp.org',
+    'prometheus.io', 'research.google', 'docs.kernel.org', 'owasp.org', 'developers.google.com', 'docs.pytorch.org', 'docs.vllm.ai', 'arxiv.org',
 }
 
 ALIASES = {
@@ -205,7 +213,7 @@ class ContentTests(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)), 'Duplicate chapter/SVG IDs')
         self.assertFalse({n['tag'] for n in self.elements} & {'script', 'iframe', 'embed', 'object'})
 
-    def test_all_81_public_topics_are_covered(self):
+    def test_all_105_topics_are_covered(self):
         outline = json.loads((ROOT / 'outline.json').read_text(encoding='utf-8'))
         self.assertEqual({ch['id'] for ch in outline['chapters']}, set(STABLE_ANCHORS))
         count = 0
@@ -218,7 +226,7 @@ class ContentTests(unittest.TestCase):
                 with self.subTest(chapter=chapter['id'], topic=topic):
                     self.assertTrue(any(normalized(c) in h for c in candidates for h in headings))
                 count += 1
-        self.assertEqual(count, 81)
+        self.assertEqual(count, 105)
 
     def test_learning_activities_remain_available(self):
         minimums = {'exercise': 49, 'live-story': 6, 'story-frame': 28,
@@ -291,7 +299,7 @@ class ContentTests(unittest.TestCase):
         for number, source in self.chapters.items():
             self.assertTrue(source in built, 'Stale or incomplete chapter ' + number)
         for name in ('styles.css', 'legacy-visuals.css', 'labs.css', 'app.js',
-                     'labs.js', 'visuals.js', 'labs.html', 'highlight.css', 'highlight.js'):
+                     'labs.js', 'visuals.js', 'labs.html', 'highlight.css', 'highlight.js', 'ai-labs.js', 'ai-labs.css'):
             self.assertTrue((ROOT / 'source' / name).read_text(encoding='utf-8') in built,
                             'Stale shared asset ' + name)
         shell = (ROOT / 'source/shell.html').read_text(encoding='utf-8')

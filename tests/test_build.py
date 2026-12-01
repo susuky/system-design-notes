@@ -29,8 +29,8 @@ class BuildTests(unittest.TestCase):
     def test_standalone_deterministic_build_preserves_entire_sources(self):
         info = builder.build(self.root)
         output = (self.root / 'index.html').read_text()
-        self.assertEqual(info['chapters'], 16)
-        self.assertEqual(info['topics'], 81)
+        self.assertEqual(info['chapters'], 24)
+        self.assertEqual(info['topics'], 105)
         self.assertGreaterEqual(info['headings'], info['chapters'])
         for chapter in (self.root / 'chapters').glob('*.html'):
             self.assertIn(chapter.read_text(), output)

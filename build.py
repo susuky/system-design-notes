@@ -15,12 +15,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 HIGHLIGHT_COMPONENTS = ('core', 'python', 'sql', 'json', 'http', 'promql')
 CHAPTERS = [('系統與需求', 'Introduction', '先把問題說清楚，再讓架構回應問題。', '基礎'), ('容量與服務目標', 'Requirements', '量化流量、延遲、可用性與成長假設。', '基礎'), ('硬體與效能', 'Hardware', '用 CPU、記憶體、磁碟與網路建立量級感。', '基礎'), ('協定與通訊', 'Communication', '從協定、API 到分散式呼叫的失敗語意。', '基礎'), ('快取', 'Caching', '在命中率、時效性與一致性之間做選擇。', '擴充'), ('佇列與非同步', 'Queues', '理解非同步、重試、順序與交付保證。', '擴充'), ('儲存引擎', 'Storage', '從存取模式與資料模型推導儲存方案。', '擴充'), ('網路與傳輸', 'Efficient communication', '降低等待、傳輸與扇出成本。', '擴充'), ('重試與交付', 'Reliability', '用複寫、隔離與復原處理不可避免的失敗。', '可靠'), ('批次與壓縮', 'Batching and compression', '攤薄成本，同時守住延遲與資源預算。', '可靠'), ('分區與熱點', 'Partitioning', '處理熱點、路由、重新平衡與跨分區成本。', '可靠'), ('限流與背壓', 'Server protection', '以限流、背壓與降級控制系統負載。', '可靠'), ('逾時與隔離', 'Client protection', '設定逾時、退避與容錯，避免放大故障。', '可靠'), ('設計與驗證', 'Epilogue', '用可驗證的取捨，完成端到端設計敘事。', '實戰'), ('短網址服務', 'URL shortener', '從編碼、唯一性一路走到擴充與濫用治理。', '實戰'), ('安全與可觀測性', 'Fraud, auth and monitoring', '把安全邊界與營運訊號納入完整架構。', '實戰')]
+CHAPTERS += [('大型 AI 系統', 'ML Lifecycle', '資料、特徵、訓練、部署與回饋', 'AI 系統設計'), ('大型模型訓練', 'Distributed Training', 'GPU 記憶體、DP／TP／PP／FSDP 與訓練恢復', 'AI 系統設計'), ('LLM 推論服務', 'LLM Serving', 'Prefill、Decode、KV Cache、批次與路由', 'AI 系統設計'), ('RAG 與向量搜尋', 'RAG and Retrieval', '索引、Hybrid Search、重排序、權限與引用', 'AI 系統設計'), ('AI Agent 平台', 'Agent Systems', '狀態、工具、路由、成本與權限', 'AI 系統設計'), ('LLMOps 與評估', 'LLMOps', '品質、觀測、發布、成本與隱私', 'AI 系統設計'), ('推薦與多模態', 'Recommendation and Multimodal', '候選召回、排序、影像／語音推論', 'AI 系統設計'), ('大型 LLM 系統實戰', 'LLM System Design', '百萬日活、容量、架構、故障與驗收', 'AI 系統設計')]
 
 
 def validate_outline(outline):
     chapters = outline.get('chapters') if isinstance(outline, dict) else None
     if not isinstance(chapters, list) or len(chapters) != len(CHAPTERS):
-        raise ValueError('outline.json 的 chapters 必須是含 16 章的陣列')
+        raise ValueError(f'outline.json 的 chapters 必須是含 {len(CHAPTERS)} 章的陣列')
     for i, chapter in enumerate(chapters, 1):
         if not isinstance(chapter, dict) or chapter.get('id') != f'{i:02}':
             raise ValueError(f'outline.json 第 {i} 章的 id 必須為 {i:02}，並依序排列')
@@ -205,7 +206,7 @@ class ChapterParser(HTMLParser):
 def build(root: Path = ROOT, output: Path | None = None):
     root = Path(root)
     output = Path(output) if output else root / 'index.html'
-    required = ['outline.json'] + [f'chapters/{i:02}.html' for i in range(1, 17)] + [f'source/{name}' for name in ['shell.html', 'styles.css', 'app.js', 'labs.html', 'labs.css', 'labs.js', 'visuals.js', 'legacy-visuals.css', 'highlight.css', 'highlight.js', 'reader.css', 'reader.js', 'scenes.css', 'scenes.js', 'simulations.css', 'simulations.js']]
+    required = ['outline.json'] + [f'chapters/{i:02}.html' for i in range(1, len(CHAPTERS) + 1)] + [f'source/{name}' for name in ['shell.html', 'styles.css', 'app.js', 'labs.html', 'labs.css', 'labs.js', 'visuals.js', 'legacy-visuals.css', 'highlight.css', 'highlight.js', 'reader.css', 'reader.js', 'scenes.css', 'scenes.js', 'simulations.css', 'simulations.js', 'ai-labs.css', 'ai-labs.js']]
     required += [f'source/vendor/prism/prism-{name}.min.js' for name in HIGHLIGHT_COMPONENTS]
     required.append('source/vendor/prism/LICENSE')
     missing = [name for name in required if not (root / name).is_file()]
@@ -256,11 +257,11 @@ def build(root: Path = ROOT, output: Path | None = None):
     ])
     topic_count = sum(len(ch['topics']) for ch in outline['chapters'])
     replacements = {
-        'STYLES': '\n'.join((source / name).read_text(encoding='utf-8') for name in ['styles.css', 'legacy-visuals.css', 'labs.css', 'highlight.css', 'scenes.css', 'reader.css', 'simulations.css']),
+        'STYLES': '\n'.join((source / name).read_text(encoding='utf-8') for name in ['styles.css', 'legacy-visuals.css', 'labs.css', 'highlight.css', 'scenes.css', 'reader.css', 'simulations.css', 'ai-labs.css']),
         'HIGHLIGHT_JS': highlight_js,
         'APP_JS': (source / 'app.js').read_text(encoding='utf-8'),
         'READER_JS': (source / 'reader.js').read_text(encoding='utf-8'),
-        'LABS_JS': '\n'.join((source / name).read_text(encoding='utf-8') for name in ['labs.js', 'scenes.js', 'simulations.js']),
+        'LABS_JS': '\n'.join((source / name).read_text(encoding='utf-8') for name in ['labs.js', 'scenes.js', 'simulations.js', 'ai-labs.js']),
         'VISUALS_JS': (source / 'visuals.js').read_text(encoding='utf-8'),
         'CHAPTERS': '\n'.join(contents),
         'CHAPTER_META': json.dumps(meta, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029'),
@@ -268,7 +269,13 @@ def build(root: Path = ROOT, output: Path | None = None):
         'CHAPTER_MAP': '\n'.join(cards),
         'LABS': (source / 'labs.html').read_text(encoding='utf-8'),
         'TOPIC_COUNT': str(topic_count),
+        'CHAPTER_COUNT': str(len(CHAPTERS)),
     }
+    replacements.update({
+        'TRAINING_HTML': (source / 'training.html').read_text(encoding='utf-8'),
+        'TRAINING_JS': chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training-core.js', 'practice-data.js', 'design-studio.js', 'training-ui.js']),
+    })
+    replacements['STYLES'] += chr(10) + chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training.css', 'design-studio.css'])
     rendered = (source / 'shell.html').read_text(encoding='utf-8')
     for key, value in replacements.items():
         rendered = rendered.replace('{{' + key + '}}', value)

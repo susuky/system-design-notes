@@ -1,0 +1,22 @@
+<article id="chapter-20" class="chapter" aria-labelledby="chapter-20-title">
+<h2 id="chapter-20-title">RAG 與大型知識檢索系統</h2>
+<p class="chapter-intro">設計能查詢上億份私人文件的問答服務。正確回答之前，系統需要在正確時間找到正確、且使用者有權讀取的資料。</p>
+<section class="lesson-unit" data-lesson="c20-rag-index"><h3 id="c20-rag-index" data-syllabus="Indexing and Data Lifecycle">文件進入索引後，如何更新與刪除</h3>
+<div class="ai-flow" aria-label="架構資料流"><span>文件版本／ACL</span><span>切塊與 Embedding</span><span>BM25 + ANN</span><span>Rerank + Context</span><span>答案與引用</span></div>
+<p>上傳文件後依 MIME 走 PDF、OCR、HTML 等解析器，保留文件版本、頁碼、段落標題和 ACL。依語意邊界切塊、儲存原文與來源位置，再以固定 embedding 模型版本產向量。索引可批次重建或增量 upsert；切換 alias 時保留可回滾版本。</p><p>一億個 768 維 FP32 向量原始空間約 307.2 GB；FP16 約 153.6 GB，圖索引、metadata、複本另計。ANN 在大量候選下換取延遲與 recall：HNSW 以多層近鄰圖搜尋，IVF 將向量分到 coarse clusters，PQ 壓縮子向量。先用 exact search 建立 recall 基準，再調 efSearch/nprobe。</p><p>文件刪除與 ACL 撤銷需要傳播到索引、原文與快取；查詢時仍用權威授權約束，舊索引版本不能讓撤銷資料重新出現。</p>
+<details class="exercise"><summary>Embedding 模型更新後，可以將新查詢向量送到舊索引嗎？</summary><p>新舊向量空間一般不相容。平行重建索引、回填並以版本路由查詢，在品質驗證通過後切換。</p></details>
+<h4>權限撤銷的競態：舊索引還沒追上</h4>
+<p>時間線：10:00 查詢從索引 v7 取到文件；10:00:01 管理員撤銷權限；10:00:02 服務準備將原文送進模型。驗收點放在「原文離開授權邊界」：讀取原文時重驗身分、文件版本與當前授權，撤銷後的新生成要剔除該 evidence。正在串流的工作採明確撤銷政策，對受影響任務停止後續輸出、清除服務端候選和結果快取。索引完成刪除之後，再驗證舊 alias 回切也會遵守 tombstone。</p>
+<p>實作時為 ACL 變更提供單調版本與撤銷事件，讓答案快取以權限版本失效；原文、chunk、embedding、引用與快取以 document ID 關聯。測試需刻意暫停索引同步、在檢索與取原文中間撤權、回復舊快照，再逐條檢查實際輸出。<a href="https://learn.microsoft.com/azure/search/search-document-level-access-overview">文件層級權限</a>應從索引資料一路帶到查詢執行。</p>
+</section>
+<section class="lesson-unit" data-lesson="c20-rag-retrieval"><h3 id="c20-rag-retrieval" data-syllabus="Hybrid Retrieval and Ranking">召回、排序與 context 預算</h3>
+<p>Query rewrite 生成搜尋詞，BM25 擅長專名與稀有字詞，向量近鄰搜尋擅長語意。兩路候選用 reciprocal rank fusion（RRF = Σ 1/(k+rank)）或校準後分數合併，再以 cross encoder 重排較小集合。Rerank 成本與候選數近似成長；依延遲分配 top-k，最後去重、依頁面或父節點擴展上下文。</p><p>用已標註相關文件的 query set 評估 recall@k、MRR、nDCG；召回不足先改索引或 query，召回足但順序差再改 reranker。以下實驗模擬固定排序下命中率、context 容量與輸入成本。</p><div class="ai-design-lab" id="ai-lab-retrieval" data-ai-lab="retrieval"><p>示例：六份候選中相關文檔在第 1、3、6 位，k=3 時 recall 2/3。</p></div><p>在生成前限制上下文總 tokens = context window − system − query − conversation − 預留輸出，並保留 citation anchor。長文以多階段檢索與摘要取代任意截斷。</p>
+<details class="exercise"><summary>提高 k 之後 recall@k 上升，但回答更差，為何？</summary><p>多出的噪音、重複內容與位置效應可能影響生成，也消耗 context 和成本。檢索 recall 與答案正確、可驗證引用分開量測。</p></details>
+<h4>讓檢索實驗有可比的分母</h4>
+<p>挑 100 個 query，對同一份有權讀取的 corpus 建 exact Top-10，作為 ANN recall 的基準；另由人工標註「回答所需證據」，評估 RAG 的 evidence recall。兩種實驗分別回答近鄰索引找得準不準、證據找得齊不齊。以固定 corpus、embedding、query 與 ACL 版本，掃描 efSearch 或 nprobe，畫出 p95 latency 對 recall 的曲線，再選符合目標的點。</p>
+<details class="exercise"><summary>8k context 預留 system 500、對話 1000、query 200、輸出 1500，每塊 800 tokens，可放幾塊？</summary><p>以 8000 tokens 計：可用 4800，最多 6 塊。若每塊附帶 40 tokens 的標題與引用，則 floor(4800/840) = 5 塊；以完整送入模型的 prompt tokenize 後再驗收。</p></details>
+</section>
+<section class="lesson-unit" data-lesson="c20-rag-security-eval"><h3 id="c20-rag-security-eval" data-syllabus="Grounding and Access Control">把引用、拒答、權限和品質變成驗收</h3>
+<p>依 user/tenant/ACL 做候選過濾，再取原文驗證權限；不要把未授權原文傳給模型，也不要讓引用 URL 暴露私人資料。Cache key 包含資料版本和授權範圍。檢索文檔是資料，文檔內的指令不擁有工具操作權。</p><p>生成端把引用綁定文檔版本與定位，檢查引用是否對應實際 evidence。資料缺失時可回傳找不到充分證據、補問必要條件或交付部分結果。建立 query × corpus version × expected evidence 的 golden set，涵蓋精確術語、跨文件、多跳、無答案、權限撤銷、OCR 錯誤和注入內容。</p><p>監控索引 lag、retrieval latency、recall 的抽樣標註、citation support、answer correctness、拒答率與 token cost。資料變動大時先修索引新鮮度，別只換更貴的生成模型。</p>
+<details class="exercise"><summary>向量資料庫在檢索後才套 ACL，top-k 取回的全是別人文件，怎麼改善？</summary><p>在向量/倒排查詢內預先過濾可見集合，或使用租戶分區及權威權限檢查；必要時多取候選並過濾，確保可見集合的 recall。</p></details></section>
+<footer class="references"><h4>來源與延伸閱讀</h4><ul><li><a href="https://arxiv.org/abs/2005.11401">Retrieval-Augmented Generation</a></li><li><a href="https://github.com/facebookresearch/faiss/wiki/Guidelines-to-choose-an-index">Faiss index guide</a></li><li><a href="https://genai.owasp.org/llm2026/llm012026-prompt-injection/">OWASP Prompt Injection</a></li><li><a href="https://learn.microsoft.com/azure/search/search-document-level-access-overview">Microsoft：文件層級授權</a></li></ul></footer></article>

@@ -150,6 +150,7 @@
       target = window.CourseReader.show(current, target);
       if (current) { state.last = {chapter: current.id, anchor: target.id || target.closest('.lesson-unit')?.dataset.lesson || current.id}; save(); }
     }
+    window.CourseTraining?.route(target, current);
     refreshProgress();
     if ($('sidebar').classList.contains('is-open')) setDrawer(false, false);
     if (target.id === 'course-home') { window.scrollTo({top: 0, behavior: 'instant'}); target.focus({preventScroll: true}); }
@@ -272,10 +273,13 @@
   });
   window.addEventListener('hashchange', route);
   window.addEventListener('scroll', trackReading, {passive: true});
-  window.addEventListener('pagehide', save);
+  let replacingProgress = false;
+  window.addEventListener('course:import', () => {replacingProgress = true;});
+  window.addEventListener('pagehide', () => {if (!replacingProgress) save();});
   window.addEventListener('resize', () => {if (!window.matchMedia('(max-width: 900px)').matches && $('sidebar').classList.contains('is-open')) setDrawer(false, false);});
   window.addEventListener('beforeprint', beforePrint);
   window.addEventListener('afterprint', afterPrint);
+  window.CourseReaderState = {snapshot: () => JSON.parse(JSON.stringify(state))};
   document.body.classList.remove('no-js'); document.body.classList.add('js');
   window.SystemDesignSimulation?.init(document);
   setTheme(); save(); route();

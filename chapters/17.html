@@ -1,0 +1,21 @@
+<article id="chapter-17" class="chapter" aria-labelledby="chapter-17-title">
+<h2 id="chapter-17-title">大型機器學習系統：從資料到線上決策</h2>
+<p class="chapter-intro">同一份模型在 Notebook 上準確，放到每天數千萬筆事件的服務卻失效。這一章把模型視為會隨資料、時間與版本變化的分散式系統。</p>
+<section class="lesson-unit" data-lesson="c17-ml-lifecycle"><h3 id="c17-ml-lifecycle" data-syllabus="ML Lifecycle">把離線訓練和線上推論接起來</h3>
+<div class="ai-flow" aria-label="架構資料流"><span>事件與資料湖</span><span>特徵／訓練集</span><span>訓練與 Registry</span><span>線上推論</span><span>標籤與評估</span></div>
+<p>以每秒 20,000 筆交易的詐欺評分為例：事件進 Kafka，離線資料落物件儲存，工作流依事件時間建立特徵與延遲到達的標籤。訓練產出模型、特徵定義、資料時間區間與評估報告；Registry 紀錄版本及晉升狀態。線上服務接收交易，查線上特徵、跑模型、回傳風險分數，再用規則選擇放行或人工複核。</p><p>若 1% 的交易跨過閾值，人工審核容量至少要接近 200 件／秒；實際上先分配人力與 SLO，再用 precision/recall 曲線選閾值。模型輸出與決策政策分開部署，便於查明錯誤原因。</p><table><thead><tr><th>路徑</th><th>資料契約</th><th>失效後果</th></tr></thead><tbody><tr><td>批次訓練</td><td>事件時間、標籤時間、快照版本</td><td>資料洩漏、不可重現</td></tr><tr><td>線上特徵</td><td>特徵版本、更新時間、缺值策略</td><td>training-serving skew</td></tr><tr><td>推論</td><td>模型版本、特徵版本、請求 ID</td><td>決策不可追蹤</td></tr></tbody></table>
+<details class="exercise"><summary>訓練時用交易後七天的退款作為特徵會如何？</summary><p>這是未來資訊洩漏。退款可作為延遲標籤，訓練特徵必須只使用預測當下已可取得的資料。</p></details></section>
+<section class="lesson-unit" data-lesson="c17-feature-store"><h3 id="c17-feature-store" data-syllabus="Feature Store">特徵的正確時間比更新速度重要</h3>
+<p>假設以過去五分鐘的交易次數辨識異常。離線訓練必須做 point-in-time join：對每個預測時間只取此前已可取得的事件。串流則維持滑動視窗，利用 watermark 估算晚到事件處理邊界；重播時按事件 ID 去重。線上 store 供毫秒級讀取，離線 store 保留歷史與重訓資料。</p><p>新鮮度和成本彼此牽動。以 2,000 requests/s、每次 5 個特徵為例，批次讀取與命中率 90% 可以降低遠端查詢；每一筆特徵都要標出 last_updated，超過 TTL 的資料採缺值模型或規則。以下工作台估算事件更新及遠端讀負荷。</p><div class="ai-design-lab" id="ai-lab-features" data-ai-lab="features"><p>預設：2,000 RPS × 5 features × 10% miss = 1,000 次遠端特徵讀取／秒。</p></div><p>延伸：<a href="#c05-metadata-cache">快取</a>、<a href="#c06-queue">佇列</a>、<a href="#ch11-partitioning-strategies">分區策略</a>。</p>
+<details class="exercise"><summary>快取命中率 100%，為何模型還可能出錯？</summary><p>快取可能是過期或錯版本；需要以事件時間、版本與 freshness SLO 衡量，而非只看 hit rate。</p></details>
+<h4>實作練習：重建當時真正看得到的特徵</h4>
+<p>預測時間是 10:00。事件 A 在 09:57 發生、09:58 到達；事件 B 在 09:59 發生、10:03 才到達。若離線資料只用 event_time ≤ 10:00 篩選，B 會偷偷進入訓練集。保留 event_time 與 available_at，重建時同時要求兩者不晚於預測時間；修正資料還要保留當時可見的版本。這個例子在 10:00 的五分鐘計數應為 1，10:04 重播同一筆預測也應保持 1。</p>
+<p>做一個包含準時、晚到、重複、修正四種事件的小資料集，分別重播線上聚合和離線 join。驗收三件事：相同預測時間的特徵一致；同一事件重送不增加計數；回填後不把未來已知資料帶回舊預測。<a href="https://docs.feast.dev/getting-started/concepts/point-in-time-joins">Feast 的 point-in-time join</a>提供歷史特徵重建的基礎；資料到達時間由你的來源契約決定。</p>
+</section>
+<section class="lesson-unit" data-lesson="c17-ml-serving"><h3 id="c17-ml-serving" data-syllabus="Model Serving and Drift">部署、回滾與模型品質下降</h3>
+<p>線上預測可走同步 RPC、非同步批次或串流。依照使用者等待時間與資料生命週期選擇：詐欺攔截需同步，報表可批次，推薦特徵可串流。模型 artifact 與推論程式一起 version pin，先用 shadow 流量比較，再以小比例 canary 驗證延遲和任務品質。延遲超標先回滾已知版本。</p><p>Data drift 指輸入分布改變，concept drift 指輸入與目標關係改變；線上輸出分布變化只提供診斷線索。延遲標籤的任務應按預測 cohort 對齊真實標籤，依客群切片追蹤錯誤。設定資料 schema、缺值比例、特徵新鮮度、p99、任務指標與模型年齡的告警。</p><p>故障演練：上游停止傳入事件、Registry 不可用、模型載入失敗。保留已就緒模型及缺值策略，分開評估拒絕與錯誤決策，回饋資料存入後續訓練集時保留原決策與採樣機制。</p>
+<details class="exercise"><summary>新模型 AUC 較高，但線上拒絕率變大且人工複核塞車，該先做什麼？</summary><p>回滾或降低流量；在相同業務成本、審查容量與資料切片下比較閾值與校準，選擇實際決策收益。</p></details>
+<h4>標籤晚到七天，今天的模型怎麼驗收？</h4>
+<p>把 12 月 1 日的預測視為同一 cohort，到 12 月 8 日才比較退款標籤。今天可先檢查 schema、缺值、延遲與拒絕率；七天後再對同一 cohort 算 precision、recall 和校準。若新模型改變誰會進人工複核，評估時保留這個選擇機制，安排固定抽樣覆核，才能看見被自動放行的錯誤。上線練習要同時交付「立即回滾門檻」與「標籤成熟後的品質門檻」。</p>
+</section>
+<footer class="references"><h4>來源與延伸閱讀</h4><ul><li><a href="https://developers.google.com/machine-learning/managing-ml-projects/production">Google ML productionization</a></li><li><a href="https://research.google/pubs/hidden-technical-debt-in-machine-learning-systems/">Hidden Technical Debt in Machine Learning Systems</a></li><li><a href="https://docs.feast.dev/getting-started/concepts/point-in-time-joins">Feast：point-in-time joins</a></li></ul></footer></article>

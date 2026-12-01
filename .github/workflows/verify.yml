@@ -26,9 +26,22 @@ jobs:
           node --check source/reader.js
           node --check source/scenes.js
           node --check source/simulations.js
+          node tests/test_ai_labs.js
           node tests/test_labs.js
           node tests/test_scenes.js
           node tests/test_simulations.js
           node tests/test_dom.mjs
+          node tests/test_training.js
+          node tests/test_design_studio.js
+      - name: Verify learning flows in Chromium
+        env:
+          NODE_PATH: ${{ runner.temp }}/notes-browser/node_modules
+        run: |
+          npm install --prefix "$RUNNER_TEMP/notes-browser" --no-package-lock --no-audit --no-fund playwright@1.65.1
+          node "$RUNNER_TEMP/notes-browser/node_modules/playwright/cli.js" install --with-deps chromium
+          node tests/test_training_browser.js
+          node tests/test_training_storage_browser.js
+          node tests/test_design_studio_browser.js index.html
+          node tests/test_browser.js
       - name: Check generated HTML
         run: git diff --exit-code -- index.html
