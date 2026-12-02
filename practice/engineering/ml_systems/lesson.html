@@ -19,7 +19,7 @@ print(loss.data, x.grad)  # 90.0, 114.0</code></pre>
 <p>直線邊界無法把 XOR 的兩個正類象限同時包起來；交互特徵直接提供所需的非線性表示。先預測哪組 validation loss 較低，再執行：</p>
 <pre><code>python experiment.py --quick
 python experiment.py</code></pre>
-<p>完整實驗跑五個 seeds，報平均 loss、樣本標準差及成對差值。依 validation 選表示方式後，再讀取該設定的 test 結果。quick run 曾得到驗證 loss 約 0.420 對 0.688；輸出 JSON 會保留每個 run 與資料 IDs，讓你重算。</p>
+<p>完整實驗跑五個 seeds，報平均 loss、樣本標準差及成對差值。依 validation 選表示方式後，再讀取該設定的 test 結果。quick run 曾得到驗證 loss 約 0.419 對 0.696；輸出 JSON 會保留每個 run 與資料 IDs，讓你重算。</p>
 <details><summary>五次結果中只有一次大幅改善，應該如何解釋？</summary><p>先檢查其他 seeds 是否退化、平均收益是否被單次結果主導，再看學習曲線與失敗樣本。用相同 seeds 比 paired differences；若改善依賴特定初始化，調整假設與訓練方法後重跑完整比較。</p></details>
 <p>延伸作業加入 10% 標籤雜訊，把假設寫成「五個 seeds 的 validation loss 平均至少下降 0.15」，固定計算預算後測試。讓驗證集負責調參；當保留測試結果已影響下一個設計，另外保留新資料評估下一輪。隨機性的控制參考 <a href="https://docs.pytorch.org/docs/stable/notes/randomness.html" target="_blank" rel="noopener">PyTorch Reproducibility</a>。</p>
 
@@ -43,7 +43,7 @@ python train_text.py --steps 120 --resume runs/text/checkpoint.pt --output runs/
 python test_text.py</code></pre>
 <p>附帶 24 段原創工程語料；以 <code>--corpus your-notes.txt</code> 換成自己的資料。文字任務每個位置都預測下一個 byte，從位置 0 評分；loss 除以 ln(2) 得到 bits per byte。調參看 validation，選好設定再加 <code>--evaluate-test</code> 開啟保留文件。</p>
 <p>訓練後用 <code>python generate_text.py --checkpoint runs/text-resumed/checkpoint.pt --prompt "A model"</code> 產生文字。調整 temperature=0、0.5、1.2，觀察重複、字元與句子變化；固定 seed 重現相同抽樣。</p>
-<p><code>--steps</code> 是總步數，從 60 續到 120 會再跑 60 步。checkpoint 保存模型、AdamW 狀態、已完成步數與 batch sampling generator。test_text.py 要求「一次 30 步」與「15 步存檔再續到 30 步」的每個參數和驗證結果完全一致。</p>
+<p><code>--steps</code> 是總步數，從 60 續到 120 會再跑 60 步。checkpoint 保存原始資料切分、模型、AdamW 狀態、已完成步數與 batch sampling generator。續訓使用 checkpoint 的原文件；改語料時用 --corpus 啟動新訓練。test_text.py 要求「一次 30 步」與「15 步存檔再續到 30 步」的每個參數和驗證結果完全一致。</p>
 <details><summary>只存 model.state_dict，續訓後可能改變什麼？</summary><p>Adam 的一階、二階動量會從頭開始，下一批資料也可能不同。更新方向、步長與資料順序都會改變。把 optimizer state、步數與 sampling state 一起恢復，再用連續訓練作對照。</p></details>
 <p>下一個挑戰是切分自己的資料。同篇文章的不同版本、同一個對話或同一份程式碼的複本，按來源群組切分；加入一個故意洩漏的對照實驗，量出錯誤切分讓 metric 好看多少。</p>
 <h3 id="ml-profile">讓效能資料決定下一個改動</h3>

@@ -2,6 +2,8 @@
 
 Blank lines separate documents. Entire documents stay in one split.
 --steps is the TOTAL target step, including steps loaded from --resume.
+Resume restores the original documents from the checkpoint; --corpus is used
+only when starting a new training run.
 """
 import argparse
 import json
@@ -58,13 +60,17 @@ def evaluate_text(model, documents, context, device):
 def run(corpus="sample_corpus.txt", steps=120, seed=7, device="cpu", output="runs/text", resume=None, context=32):
     torch.set_num_threads(1)
     seed_everything(seed)
-    splits, ids = load_splits(corpus, context)
+    state = torch.load(resume, map_location=device) if resume else None
+    if state is not None:
+        splits, ids = state["documents"], state["split_document_ids"]
+        corpus, seed = state["corpus"], state["seed"]
+    else:
+        splits, ids = load_splits(corpus, context)
     model = TinyTransformer(width=48, heads=4, layers=2, vocab=256, context=context).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=0.003, weight_decay=0.01)
     generator = torch.Generator().manual_seed(seed + 1)
     completed = 0
-    if resume:
-        state = torch.load(resume, map_location=device)
+    if state is not None:
         if state["config"] != model.config:
             raise ValueError("Use the checkpoint's context and model configuration.")
         model.load_state_dict(state["model"])
@@ -91,7 +97,8 @@ def run(corpus="sample_corpus.txt", steps=120, seed=7, device="cpu", output="run
     target = Path(output)
     target.mkdir(parents=True, exist_ok=True)
     torch.save({"config": model.config, "model": model.state_dict(), "optimizer": optimizer.state_dict(),
-                "step": completed, "batch_rng": generator.get_state()}, target / "checkpoint.pt")
+                "step": completed, "batch_rng": generator.get_state(), "documents": splits,
+                "split_document_ids": ids, "corpus": str(corpus), "seed": seed}, target / "checkpoint.pt")
     result = {"corpus": str(corpus), "seed": seed, "torch": torch.__version__, "device": device,
               "context_bytes": context, "completed_steps": completed, "split_document_ids": ids,
               "initial_validation": initial, "validation": evaluate_text(model, splits["validation"], context, device),

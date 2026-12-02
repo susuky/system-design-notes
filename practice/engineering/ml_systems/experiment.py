@@ -35,11 +35,12 @@ def evaluate(weights, records, interaction):
 
 
 def train(records, seed=7, interaction=True, steps=180, learning_rate=0.6):
-    rng = random.Random(seed)
-    weights = [Value(rng.uniform(-0.1, 0.1)) for _ in range(4 if interaction else 3)]
+    init_rng = random.Random(seed)
+    batch_rng = random.Random(seed + 1)
+    weights = [Value(init_rng.uniform(-0.1, 0.1)) for _ in range(4 if interaction else 3)]
     history = []
     for step in range(steps):
-        batch = rng.sample(records, 24)
+        batch = batch_rng.sample(records, 24)
         loss = Value(0)
         for row in batch:
             z = sum((w * x for w, x in zip(weights, features(row, interaction))), weights[-1])
@@ -49,7 +50,7 @@ def train(records, seed=7, interaction=True, steps=180, learning_rate=0.6):
         for weight in weights:
             weight.data -= learning_rate * weight.grad
         if step == 0 or (step + 1) % 30 == 0 or step == steps - 1:
-            history.append({"step": step + 1, "batch_loss": loss.data})
+            history.append({"step": step + 1, "batch_loss": loss.data, "batch_ids": [row["id"] for row in batch]})
     return [w.data for w in weights], history
 
 

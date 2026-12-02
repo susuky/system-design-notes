@@ -10,6 +10,7 @@
 
 ~~~powershell
 python test_core.py
+python test_learner.py
 python autograd.py
 python experiment.py --quick
 python check_exercises.py --solution starter
@@ -79,7 +80,7 @@ experiment.py 生成 320 筆二維資料，標籤是 x₁x₂>0。固定 192/64/
 
 linear 的邊界是直線；XOR 的兩個正類象限需要非線性表示。用同一 seed 成對比較 loss，比只挑最好的 run 更容易看出變動來自表示能力還是初始化。完整命令跑五個 seeds，報驗證 loss 的平均與樣本標準差。依驗證 loss 選表示方式後，才開保留測試集。
 
-本環境 quick run 的兩組驗證平均 loss 約為 0.420 與 0.688，保留測試正確率約 91.4%。這組數字是教材合成任務的實際執行結果。重跑完整五種 seed 時，以你的 JSON 為準。
+本環境 quick run 的兩組驗證平均 loss 約為 0.419 與 0.696，保留測試正確率約 95.3%。這組數字是教材合成任務的實際執行結果。重跑完整五種 seed 時，以你的 JSON 為準。
 
 ### 可反駁的研究練習
 
@@ -124,7 +125,7 @@ python train_text.py --steps 120 --resume runs/text-resumed/checkpoint.pt --eval
 python test_text.py
 ~~~
 
---steps 表示包含過去步數的「總步數」；60→120 會再訓練 60 步。checkpoint 保存模型、AdamW 狀態、已完成步數與 batch sampling generator。test_text.py 比較「一次訓練 30 步」和「15 步存檔，再續到 30 步」，要求每個參數與驗證結果完全一致。
+--steps 表示包含過去步數的「總步數」；60→120 會再訓練 60 步。checkpoint 保存原始資料切分、模型、AdamW 狀態、已完成步數與 batch sampling generator。續訓使用 checkpoint 的原文件；改語料時用 --corpus 啟動新訓練。test_text.py 比較「一次訓練 30 步」和「15 步存檔，再續到 30 步」，要求每個參數與驗證結果完全一致。
 
 訓練後執行 `python generate_text.py --checkpoint runs/text-resumed/checkpoint.pt --prompt "A model" --temperature 0.8 --seed 7`。用 temperature=0 比較貪婪選擇，再用 0.5／1.2 比較重複、罕見字元與句子變化；固定 seed 可以重現同一次抽樣。
 

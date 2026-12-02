@@ -13,6 +13,20 @@ class TextTrainingTests(unittest.TestCase):
         self.assertFalse(set(groups["train"]) & set(groups["test"]))
         self.assertFalse(set(splits["train"]) & set(splits["test"]))
 
+    def test_resume_preserves_original_holdout_after_source_reordering(self):
+        original = Path(__file__).with_name("sample_corpus.txt").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as directory:
+            corpus = Path(directory) / "corpus.txt"
+            corpus.write_text(original, encoding="utf-8")
+            full, full_result, full_test = run(corpus, steps=20, output=Path(directory) / "full")
+            _, part, _ = run(corpus, steps=10, output=Path(directory) / "part")
+            corpus.write_text("\n\n".join(reversed(original.strip().split("\n\n"))), encoding="utf-8")
+            resumed, result, restored_test = run(corpus, steps=20, output=Path(directory) / "resumed", resume=part["checkpoint"])
+            self.assertEqual(restored_test, full_test)
+            self.assertEqual(result["split_document_ids"], full_result["split_document_ids"])
+            for expected, actual in zip(full.parameters(), resumed.parameters()):
+                self.assertTrue(torch.equal(expected, actual))
+
     def test_resume_matches_uninterrupted_training(self):
         corpus = Path(__file__).with_name("sample_corpus.txt")
         with tempfile.TemporaryDirectory() as directory:

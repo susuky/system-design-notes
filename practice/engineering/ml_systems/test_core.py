@@ -1,11 +1,14 @@
 import math
+import io
+from contextlib import redirect_stdout
+from types import SimpleNamespace
 import random
 import unittest
 from autograd import Value, binary_cross_entropy, gradcheck
 from collectives import ring_allreduce, ring_cost
 from experiment import dataset, train, evaluate, run
 import reference
-import starter
+import check_exercises
 
 
 class AutogradTests(unittest.TestCase):
@@ -68,6 +71,13 @@ class ExperimentTests(unittest.TestCase):
         splits = dataset()
         self.assertEqual(train(splits["train"], seed=17, steps=15), train(splits["train"], seed=17, steps=15))
 
+    def test_paired_variants_receive_the_same_batches(self):
+        records = dataset()["train"]
+        _, interaction = train(records, seed=17, interaction=True, steps=35)
+        _, linear = train(records, seed=17, interaction=False, steps=35)
+        self.assertEqual([row["batch_ids"] for row in interaction],
+                         [row["batch_ids"] for row in linear])
+
     def test_ablation_changes_held_out_behavior(self):
         result = run((7, 11), 90)
         self.assertEqual(result["selected_by_validation"], "interaction")
@@ -97,12 +107,41 @@ class CollectiveTests(unittest.TestCase):
                 ring_allreduce(inputs)
 
     def test_exercises_detect_real_mutations(self):
-        self.assertEqual(reference.multiply_gradients(-2, 3, 0.5), (1.5, -1))
-        self.assertNotEqual(starter.multiply_gradients(-2, 3, 0.5), (1.5, -1))
-        self.assertEqual(reference.causal_attention([[0, 100], [0, 0]], [2, 8]), [2, 5])
-        self.assertNotEqual(starter.causal_attention([[0, 100], [0, 0]], [2, 8]), [2, 5])
-        self.assertEqual(reference.ring_bytes(400, 4), 600)
-        self.assertNotEqual(starter.ring_bytes(400, 4), 600)
+        # Learners edit starter.py. Fixed mutants keep grader regressions stable.
+        def unmasked_attention(scores, values):
+            result = []
+            for row in scores:
+                maximum = max(row)
+                weights = [math.exp(score - maximum) for score in row]
+                result.append(sum(w * v for w, v in zip(weights, values)) / sum(weights))
+            return result
+
+        def unstable_attention(scores, values):
+            result = []
+            for i, row in enumerate(scores):
+                weights = [math.exp(score) for score in row[:i + 1]]
+                result.append(sum(w * v for w, v in zip(weights, values)) / sum(weights))
+            return result
+
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(check_exercises.check(reference), [])
+        mutants = [
+            ("multiply_gradients", lambda left, right, upstream: (upstream, upstream)),
+            ("causal_attention", unmasked_attention),
+            ("causal_attention", unstable_attention),
+            ("causal_attention", lambda scores, values: []),
+            ("ring_bytes", lambda gradient_bytes, world: gradient_bytes / world),
+        ]
+        for name, broken in mutants:
+            with self.subTest(operation=name, mutant=broken.__name__):
+                candidate = SimpleNamespace(
+                    multiply_gradients=reference.multiply_gradients,
+                    causal_attention=reference.causal_attention,
+                    ring_bytes=reference.ring_bytes)
+                setattr(candidate, name, broken)
+                with redirect_stdout(io.StringIO()):
+                    failures = check_exercises.check(candidate)
+                self.assertTrue(failures, "The checker must reject the fixed mutant.")
 
 
 if __name__ == "__main__":
