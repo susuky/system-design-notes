@@ -11,7 +11,7 @@
   const readerStorageKey = data.course === 'sd' ? 'system-design-textbook-v1' : 'dsa-course-state-v1';
   let state = core.initial(data.course), workshopMounted = false, activePane = 'learning-today';
   let restoreCandidate = null, activeLesson = null;
-  const extensionModules = () => [window.RecallPractice, window.TransferLab || window.PrincipalLab, window.EngineeringPath].filter(Boolean);
+  const extensionModules = () => [window.RecallPractice, window.TransferLab || window.PrincipalLab, window.EngineeringPath, window.GrowthPath].filter(Boolean);
   const extraStorageKeys = () => extensionModules().map(m => m.storageKey).filter(Boolean);
   function el(tag, text, className) {
     const node = document.createElement(tag);
@@ -137,6 +137,17 @@
     pauseCurrent(); state.session = {ids: valid, cursor: 0, mode, started: Date.now(), answers: {}};
     save(); renderDashboard(); setHash('practice-session'); renderPractice();
   }
+  function startDaily() {
+    if (unfinished(state.session) && sessionFits(state.session)) { start('daily', null, true); return; }
+    const followup = window.GrowthPath?.next(state);
+    if (followup) { startQuestions([followup.question.id], 'transfer-repair'); return; }
+    const pending = core.select(questions, state, {mode:'daily', track:state.settings.track}, Date.now());
+    if (!pending.length) {
+      const next = core.recommendWork(catalogue(), state, questions);
+      if (next) { openWork(next.id); return; }
+    }
+    start('daily', null, true);
+  }
   function advancedActivity() {
     const events=[];
     const recall=window.RecallPractice?.snapshot?.();
@@ -215,6 +226,7 @@
       row.append(link(q.skill, q.lesson), button('再練', () => start('wrong', q.chapter), 'small-button'));
       return row;
     }) : [el('p', summary.practiced ? '目前沒有待修正的題目。試試工程挑戰，把解題方法接成完整功能。' : '做一次能力診斷，就能從最值得補強的地方開始。', 'training-small')]));
+    window.GrowthPath?.daily({data,meta,state,start,startQuestions,openWork});
   }
   function answerFeedback(q, answer) {
     const panel = el('section', null, 'practice-feedback ' + (answer.correct ? 'is-correct' : 'is-repair'));
@@ -353,6 +365,7 @@
       row.append(info, progress, el('span', practiced.length + ' / ' + qs.length, 'training-small'), button(practiced.length ? '再練' : '開始', () => start('chapter', chapter.id), 'small-button')); return row;
     }));
     renderEvidence();
+    window.GrowthPath?.mountProgress($('learning-progress'));
     const recall=window.RecallPractice?.summary();
     let advanced=$('learning-recall-progress');
     if(!advanced){advanced=el('p',null,'training-small');advanced.id='learning-recall-progress';$('learning-progress-summary').after(advanced);}
@@ -488,7 +501,7 @@
       if (activePane === 'transfer-lab') window.TransferLab?.mount($('transfer-lab-content'));
       if (activePane === 'principal-lab') window.PrincipalLab?.mount($('principal-lab-content'));
       if (activePane === 'engineering-path') window.EngineeringPath?.mount($('engineering-path-content'));
-      if (activePane === 'learning-path') window.LearningPath?.mount($('learning-path-content'), {data, meta, state, start, startQuestions, openWork});
+      if (activePane === 'learning-path') { window.LearningPath?.mount($('learning-path-content'), {data, meta, state, start, startQuestions, openWork}); window.GrowthPath?.mountPath($('learning-path-content'), {data,meta,state,start,startQuestions,openWork}); }
       if (activePane === 'engineering-workshop' && !workshopMounted) {
         (window.CodeArena || window.DesignStudio)?.mount($('workshop-content')); workshopMounted = true;
       }
@@ -507,8 +520,8 @@
       }
     }
   }
-  $('hero-training-start')?.addEventListener('click', event => {event.preventDefault(); start('daily', null, true);});
-  $('training-start').addEventListener('click', () => start('daily', null, true));
+  $('hero-training-start')?.addEventListener('click', event => {event.preventDefault(); startDaily();});
+  $('training-start').addEventListener('click', startDaily);
   $('training-diagnostic').addEventListener('click', () => start('diagnostic'));
   $('training-minutes').addEventListener('change', event => {state.settings.minutes = Number(event.target.value); save(); renderDashboard();});
   $('training-track').addEventListener('change', event => {

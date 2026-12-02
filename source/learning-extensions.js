@@ -10,7 +10,7 @@ for(const module of root.PrincipalData?.modules||[])result.push({id:'principal-l
 for(const scenario of root.PrincipalData?.cases||[])result.push({id:'principal-lab',chapter:'工程決策演練',title:scenario.title,text:text(scenario.brief)+' '+scenario.stages.map(s=>text(s.brief||s.context||s.prompt||s.title)).join(' '),keywords:'需求變動 決策 成本 事故 Principal',nodes:[],href:destination('principal-lab',{principalCase:scenario.id}),activate:()=>go('principal-lab',()=>root.PrincipalLab.open({caseId:scenario.id,tab:'cases'}))});
 const families=root.TransferLab?.families||[];
 for(const family of Array.isArray(families)?families:Object.values(families))result.push({id:'transfer-lab',chapter:'陌生題挑戰',title:family.title||family.name||family.id,text:[family.skill,family.description,family.chapter,family.kind].filter(Boolean).join(' '),keywords:'反例 變式 推理 測試 '+(family.id||''),nodes:[],href:destination('transfer-lab',{transfer:family.id}),activate:()=>go('transfer-lab',()=>root.TransferLab.open(family.id))});
-result.push(...(root.EngineeringPath?.searchEntries?.()||[]));
+result.push(...(root.EngineeringPath?.searchEntries?.()||[]),...(root.GrowthPath?.searchEntries?.()||[]));
 return result;
 }
 root.CourseExtensions={searchEntries};
