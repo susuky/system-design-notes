@@ -127,6 +127,15 @@
       article.append(actions);cross.append(article);
     }
     container.append(cross);
+    const advanced=el('section',null,'path-advanced'), cards=el('div',null,'path-advanced-list');
+    advanced.append(el('h3','從解題到技術決策'));
+    const steps=[
+      ['獨立推理','讀完一節後閉卷解釋，改變一個條件，再給出能驗證結果的反例。','閉卷回想','#recall-practice'],
+      ['交付工程成果','完成陌生題與可執行專題，說明正確性、效能、失敗情境和修改理由。','工程實戰',opts.data.course==='dsa'?'#transfer-lab':'../data-structures-algorithms-notes/index.html#transfer-lab'],
+      ['帶領跨團隊決策','用RFC比較替代方案，處理事故、遷移、成本與組織取捨，交出評審可追問的作品。','Principal Engineer',opts.data.course==='sd'?'#principal-lab':'../system-design-notes/index.html#principal-lab']
+    ];
+    for(const [title,description,label,href] of steps){const item=el('article');item.append(el('h4',title),el('p',description),link(label,href));cards.append(item);}
+    advanced.append(cards);container.append(advanced);
   }
   root.LearningPath={mount,recommend,catalogue,prerequisites,phases,projects};
 })(window);

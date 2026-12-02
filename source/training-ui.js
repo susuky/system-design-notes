@@ -11,6 +11,8 @@
   const readerStorageKey = data.course === 'sd' ? 'system-design-textbook-v1' : 'dsa-course-state-v1';
   let state = core.initial(data.course), workshopMounted = false, activePane = 'learning-today';
   let restoreCandidate = null, activeLesson = null;
+  const extensionModules = () => [window.RecallPractice, window.TransferLab || window.PrincipalLab].filter(Boolean);
+  const extraStorageKeys = () => extensionModules().map(m => m.storageKey).filter(Boolean);
   function el(tag, text, className) {
     const node = document.createElement(tag);
     if (text !== undefined && text !== null) node.textContent = text;
@@ -50,6 +52,15 @@
 
   function catalogue() { return window.LearningPath?.catalogue?.() || []; }
   function openWork(id) {
+    if(id.startsWith('principal-') && window.PrincipalData && window.PrincipalLab){
+      for(const scenario of window.PrincipalData.cases) for(const stage of scenario.stages) {
+        if(id === 'principal-'+scenario.id+'-'+stage.id) {
+          window.PrincipalLab.open({caseId:scenario.id,stageId:stage.id,tab:'cases'});
+          setHash('principal-lab'); return true;
+        }
+      }
+      return false;
+    }
     const architecture = id.startsWith('architecture-'), changing = location.hash !== '#engineering-workshop';
     const accepted = data.course === 'dsa' ? window.CodeArena?.open(id) :
       window.DesignStudio?.open(id.replace(/^(design|architecture)-/, ''));
@@ -126,12 +137,34 @@
     pauseCurrent(); state.session = {ids: valid, cursor: 0, mode, started: Date.now(), answers: {}};
     save(); renderDashboard(); setHash('practice-session'); renderPractice();
   }
+  function advancedActivity() {
+    const events=[];
+    const recall=window.RecallPractice?.snapshot?.();
+    for(const [id,lesson] of Object.entries(recall?.lessons||{}))for(const review of lesson.reviews||[])events.push({id:'recall-'+id,when:review.when});
+    for(const attempt of window.TransferLab?.snapshot?.().attempts||[])events.push({id:'transfer-'+attempt.family,when:attempt.at});
+    for(const event of state.workHistory||[])if(event.id.startsWith('principal-'))events.push({id:event.id,when:event.when});
+    return events;
+  }
+  function renderGrowth() {
+    const container = $('training-growth'); if (!container) return;
+    const recall = window.RecallPractice?.summary() || {due:0, written:0};
+    const first = el('section'), second = el('section');
+    first.append(el('h3','把原理說清楚'),el('p',recall.due ? recall.due+' 個閉卷練習到期' : '用自己的推理、條件變更與反例，檢查這次學會了什麼。'));
+    const recallLink=link(recall.due?'回顧到期單元':'開始閉卷回想','recall-practice');
+    recallLink.onclick=event=>{event.preventDefault();window.RecallPractice?.open();}; first.append(recallLink);
+    const dsa=data.course==='dsa';
+    const revisit=window.PrincipalLab?.progress?.().due||[];
+    second.append(el('h3',dsa?'陌生題與工程實作':'Principal Engineer'),el('p',dsa?'構造反例、診斷程式，完成可執行工程專題。':'在成本、事故與需求變動中，交付可評審的技術決策。'),link(dsa?'挑戰陌生題':'進入進階課程',dsa?'transfer-lab':'principal-lab'));
+    if(revisit.length){const resume=link('回顧 '+revisit[0].title,'principal-lab');resume.onclick=event=>{event.preventDefault();window.PrincipalLab.open({caseId:revisit[0].id,tab:'cases'});setHash('principal-lab');};second.replaceChildren(el('h3','Principal Engineer'),el('p',revisit.length+' 個決策案例到期回顧'),resume);}
+    container.replaceChildren(first,second);
+  }
   function renderDashboard() {
     const now = Date.now(), pool = questions.filter(q => core.matchesTrack(q,data.course,state.settings.track)), summary = core.summary(pool, state, now);
     const ids = new Set(pool.map(q=>q.id));
     const workIds = new Set(catalogue().filter(item=>core.matchesTrack(item,data.course,state.settings.track)).map(item=>item.id));
     const learned = core.workEvidence(state,catalogue(),now).rows.filter(row=>row.independent && (workIds.has(row.id)||workIds.has(row.id.replace(/^architecture-/,'design-')))).length;
     window.LearningPath?.recommend($('training-recommendation'), {data, meta, state, start, startQuestions, openWork});
+    renderGrowth();
     $('training-day').textContent = new Date().toLocaleDateString('zh-TW', {month: 'long', day: 'numeric', weekday: 'short'});
     $('training-metrics').replaceChildren(metric('到期複習', summary.due), metric('練過的題目', summary.practiced + ' / ' + pool.length), metric('曾獨立通過實作', learned));
     const ongoing = unfinished(state.session) && sessionFits(state.session);
@@ -160,16 +193,17 @@
         $('training-paused-list').prepend(row);
       }
     }
-    const week = [];
+    const week = [], advancedEvents=advancedActivity();
     for (let i = 6; i >= 0; i--) {
       const date = new Date(now); date.setDate(date.getDate() - i);
       const key = core.dayKey(date.getTime());
       const count = new Set(state.history.filter(h => ids.has(h.id) && core.dayKey(h.when) === key).map(h=>h.id)).size;
       const work = new Set((state.workHistory || []).filter(w => (workIds.has(w.id)||workIds.has(w.id.replace(/^architecture-/,'design-'))) && core.dayKey(w.when) === key).map(w=>w.id)).size;
+      const reflection=new Set(advancedEvents.filter(e=>core.dayKey(e.when)===key).map(e=>e.id)).size;
       const cell = el('div', null, 'training-day-cell');
-      cell.setAttribute('aria-label', date.toLocaleDateString('zh-TW') + '，' + count + ' 道題目，' + work + ' 個工程練習');
-      const bar = el('div', null, 'training-day-bar'); bar.style.setProperty('--activity', String(Math.min(100, (count + work) * 12.5)) + '%');
-      cell.append(el('span', ['日', '一', '二', '三', '四', '五', '六'][date.getDay()]), bar, el('strong', count + work)); week.push(cell);
+      cell.setAttribute('aria-label', date.toLocaleDateString('zh-TW') + '，' + count + ' 道題目，' + work + ' 個工程練習，' + reflection + ' 個回想與進階挑戰');
+      const bar = el('div', null, 'training-day-bar'); bar.style.setProperty('--activity', String(Math.min(100, (count + work + reflection) * 12.5)) + '%');
+      cell.append(el('span', ['日', '一', '二', '三', '四', '五', '六'][date.getDay()]), bar, el('strong', count + work + reflection)); week.push(cell);
     }
     $('training-week').replaceChildren(...week);
     renderWorkRecommendation();
@@ -317,6 +351,13 @@
       row.append(info, progress, el('span', practiced.length + ' / ' + qs.length, 'training-small'), button(practiced.length ? '再練' : '開始', () => start('chapter', chapter.id), 'small-button')); return row;
     }));
     renderEvidence();
+    const recall=window.RecallPractice?.summary();
+    let advanced=$('learning-recall-progress');
+    if(!advanced){advanced=el('p',null,'training-small');advanced.id='learning-recall-progress';$('learning-progress-summary').after(advanced);}
+    if(recall)advanced.textContent='閉卷練習：'+recall.written+' 節有推理草稿 · '+recall.reviewed+' 節完成自評 · '+recall.due+' 節到期回顧。';
+    const principal=window.PrincipalLab?.progress?.(), transfer=window.TransferLab?.snapshot?.();
+    if(principal)advanced.textContent+=' Principal：'+principal.objectivePassed+' / '+principal.totalStages+' 階段計算通過 · '+principal.selfReviewed+' 階段理由自評完成。';
+    if(transfer){const independent=new Set(transfer.attempts.filter(a=>a.passed&&!a.assisted).map(a=>a.family));advanced.textContent+=' 陌生題：'+independent.size+' / '+window.TransferLab.families.length+' 類型曾獨立通過。';}
     const work = Object.values(state.work).sort((a, b) => b.last - a.last);
     $('training-work-progress').replaceChildren(...(work.length ? work.map(item => {
       const row = el('div', null, 'training-work-row');
@@ -336,7 +377,7 @@
     const bundle = {format: 'course-learning-progress', version: 1, course: data.course, exportedAt: new Date().toISOString(), training: state, storage: {}};
     const liveWorkshop = (window.CodeArena || window.DesignStudio)?.snapshot?.();
     const liveReader = window.CourseReaderState?.snapshot?.();
-    for (const [key, live] of [[workshopStorageKey, liveWorkshop], [readerStorageKey, liveReader]]) {
+    for (const [key, live] of [[workshopStorageKey, liveWorkshop], [readerStorageKey, liveReader], ...extensionModules().map(m=>[m.storageKey,m.snapshot?.()])]) {
       if (live) bundle.storage[key] = live;
       else {try { const value = localStorage.getItem(key); if (value) bundle.storage[key] = JSON.parse(value); } catch (_) {}}
     }
@@ -351,10 +392,14 @@
     const result = {...local, training: window.ProgressTransfer.training(local.training, remote.training, core, questions), storage: {}};
     result.storage[readerStorageKey] = window.ProgressTransfer.reader(local.storage[readerStorageKey], remote.storage?.[readerStorageKey]);
     result.storage[workshopStorageKey] = window.ProgressTransfer.workshop(local.storage[workshopStorageKey], remote.storage?.[workshopStorageKey]);
+    for (const module of extensionModules()) {
+      const key=module.storageKey;
+      result.storage[key]=module.merge(local.storage?.[key],remote.storage?.[key]);
+    }
     return result;
   }
   function applyBundle(bundle) {
-    const next = core.restore(bundle.training, data.course, questions), keys = [storageKey, workshopStorageKey, readerStorageKey], before = {}, changed = [];
+    const next = core.restore(bundle.training, data.course, questions), keys = [storageKey, workshopStorageKey, readerStorageKey, ...extraStorageKeys()], before = {}, changed = [];
     try {
       for (const key of keys) before[key] = localStorage.getItem(key);
       for (const key of keys) {
@@ -396,6 +441,7 @@
         const labels={requirements:'需求與目標',estimate:'容量估算',decisions:'方案與取捨',failure:'故障處理',validation:'驗證方式'};
         for(const [key,value] of Object.entries(item.reasoning||{}))if(value?.trim())lines.push('#### '+(labels[key]||key),'',value,'');
         if(item.notes?.trim())lines.push('#### 設計筆記','',item.notes,'');
+        for(const field of window.DesignStudio.reasoningFields||[]){const review=item.reasoningReviews?.[field.key];if(review)lines.push('- '+field.label+'：自評 '+review.level+' / 3；'+(review.evidence||''),'');}
         lines.push('#### 參數與測試結果','','~~~~json',JSON.stringify({values:item.values,results:item.results},null,2),'~~~~','');
       }
     }
@@ -408,6 +454,7 @@
     }
     lines.push('## 待複習', '');
     for (const q of questions.filter(q => state.cards[q.id]?.lastScore === 0)) lines.push('- ' + q.skill + '：' + q.prompt);
+    for (const module of extensionModules()) if (module.exportMarkdown) lines.push('',module.exportMarkdown(),'');
     download(data.course + '-learning-portfolio.md', lines.join('\n'), 'text/markdown;charset=utf-8');
   }
   function route(target, chapter) {
@@ -418,12 +465,20 @@
       activePane = pane?.id || 'learning-today';
       for (const p of hub.querySelectorAll(':scope > .training-pane')) p.hidden = p.id !== activePane;
       for (const a of hub.querySelectorAll('.training-nav a')) {
-        const current = a.hash === '#' + (activePane === 'learning-today' ? 'learning-hub' : activePane);
+        const current = a.hash === '#' + (activePane === 'learning-today' ? 'learning-hub' : activePane === 'recall-practice' ? 'practice-session' : activePane);
         if (current) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      }
+      const navigation=hub.querySelector('.training-nav'), selected=navigation?.querySelector('[aria-current="page"]');
+      if(navigation&&selected&&navigation.scrollWidth>navigation.clientWidth){
+        const box=navigation.getBoundingClientRect(), item=selected.getBoundingClientRect();
+        if(item.left<box.left||item.right>box.right)navigation.scrollLeft+=(item.left+item.right-box.left-box.right)/2;
       }
       if (activePane === 'learning-today') renderDashboard();
       if (activePane === 'practice-session') renderPractice();
       if (activePane === 'learning-progress') renderProgress();
+      if (activePane === 'recall-practice') window.RecallPractice?.mount($('recall-content'));
+      if (activePane === 'transfer-lab') window.TransferLab?.mount($('transfer-lab-content'));
+      if (activePane === 'principal-lab') window.PrincipalLab?.mount($('principal-lab-content'));
       if (activePane === 'learning-path') window.LearningPath?.mount($('learning-path-content'), {data, meta, state, start, startQuestions, openWork});
       if (activePane === 'engineering-workshop' && !workshopMounted) {
         (window.CodeArena || window.DesignStudio)?.mount($('workshop-content')); workshopMounted = true;
@@ -434,6 +489,7 @@
       tools.hidden = !chapter;
       if (chapter) {
         activeLesson = target.closest('.lesson-unit')?.dataset.lesson || (target.closest('article')?.querySelector('.lesson-unit')?.dataset.lesson);
+        $('reader-recall-button').onclick = () => window.RecallPractice?.open(activeLesson);
         $('reader-practice-button').onclick = () => start('lesson', chapter.id, false, activeLesson);
         $('reader-return-practice').hidden = !state.session || state.session.cursor >= state.session.ids.length;
         $('reader-return-practice').onclick = () => setHash('practice-session');
@@ -474,12 +530,12 @@
       }, 'button primary');
       const replace = button('匯入這份進度', () => {
         if (!restoreCandidate) return;
-        const candidate = restoreCandidate, keys = [storageKey, workshopStorageKey, readerStorageKey], original = {}, changed = [];
+        const candidate = restoreCandidate, keys = [storageKey, workshopStorageKey, readerStorageKey, ...extraStorageKeys()], original = {}, changed = [];
         let keyInProgress = storageKey;
         try {
           for (const key of keys) original[key] = localStorage.getItem(key);
           const writes = {[storageKey]: JSON.stringify(candidate.state)};
-          for (const key of [workshopStorageKey, readerStorageKey]) writes[key] = Object.prototype.hasOwnProperty.call(candidate.storage, key) ? JSON.stringify(candidate.storage[key]) : null;
+          for (const key of [workshopStorageKey, readerStorageKey, ...extraStorageKeys()]) writes[key] = Object.prototype.hasOwnProperty.call(candidate.storage, key) ? JSON.stringify(candidate.storage[key]) : null;
           for (const key of keys) {
             keyInProgress = key;
             if (writes[key] === null) localStorage.removeItem(key); else localStorage.setItem(key, writes[key]);

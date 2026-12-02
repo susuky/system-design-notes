@@ -99,9 +99,14 @@
         draft.reasoning={};
         for(const key of new Set([...Object.keys(left.reasoning||{}),...Object.keys(right.reasoning||{})])){
           draft.reasoning[key]=note(left.reasoning?.[key],right.reasoning?.[key]);
+          if(draft.reasoning[key]!==left.reasoning?.[key] || draft.reasoning[key]!==right.reasoning?.[key]){
+            if(draft.reasoningReviews)delete draft.reasoningReviews[key];
+          }
         }
         draft.notes=note(left.notes,right.notes);
+        const reviewedDecision=draft.reasoning.decisions;
         draft.reasoning.decisions=note(draft.reasoning.decisions,draft.notes);
+        if(draft.reasoning.decisions!==reviewedDecision && draft.reasoningReviews)delete draft.reasoningReviews.decisions;
         draft.notes=draft.reasoning.decisions;
       }
     }

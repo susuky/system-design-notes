@@ -20,9 +20,11 @@ jobs:
           node-version: '24'
       - name: Build and test
         run: |
+          python tools/build_principal_assets.py
           python build.py
           python -m unittest discover -s tests -p 'test_build.py'
           python tests/test_content.py --html index.html
+          python tests/test_principal_projects.py
           node --check source/reader.js
           node --check source/scenes.js
           node --check source/simulations.js
@@ -34,7 +36,10 @@ jobs:
           node tests/test_training.js
           node tests/test_learning_coach.js
           node tests/test_progress_transfer.js
+          node tests/test_recall_practice.js
           node tests/test_design_studio.js
+          node tests/test_principal_reasoning.js
+          node tests/test_principal_lab.js
           node tests/test_architecture_workbench.js
       - name: Verify learning flows in Chromium
         env:
@@ -47,9 +52,13 @@ jobs:
           node tests/test_learning_coach_browser.js
           node tests/test_training_storage_browser.js
           node tests/test_design_studio_browser.js index.html
+          node tests/test_principal_browser.js index.html
+          node tests/test_principal_reading_browser.js
           node tests/test_architecture_browser.js
           node tests/test_learning_experience.js
           node tests/test_first_action_browser.js
+          node tests/test_recall_browser.js
+          node tests/test_learning_extensions_browser.js
           node tests/test_course_sync_browser.js
           node tests/test_browser.js
       - name: Check generated HTML

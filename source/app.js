@@ -142,7 +142,7 @@
   function trackReading() {
     if (printing) return;
     updateReadingProgress();
-    if (!current) return;
+    if (!current || document.body.dataset.readingView === 'unit') return;
     let anchor = current.id;
     for (const topic of current.topics) {
       if (!$(topic.id).closest('[hidden]') && $(topic.id).getBoundingClientRect().top <= 150) anchor = topic.id;
@@ -234,6 +234,7 @@
     const nodes = [...lab.querySelectorAll('p, li')];
     searchIndex.push({id: lab.id, chapter: '互動實驗', title: lab.querySelector('h3').textContent, text: nodes.map(node => node.textContent).join(' '), keywords: '', nodes});
   }
+  searchIndex.push(...(window.CourseExtensions?.searchEntries() || []));
   for (const section of searchIndex) section.searchable = (section.title + ' ' + section.text + ' ' + section.keywords).toLocaleLowerCase();
   function search() {
     const query = $('search-input').value.trim().toLocaleLowerCase();
@@ -244,13 +245,14 @@
     $('search-status').textContent = results.length ? `找到 ${results.length} 個小節${results.length > 40 ? '，顯示前 40 個' : ''}。` : '沒有找到相符內容。試試較短的中文關鍵字或英文名詞。';
     for (const result of results.slice(0, 40)) {
       const li = document.createElement('li'), a = document.createElement('a'), small = document.createElement('small'), strong = document.createElement('strong'), p = document.createElement('p');
-      a.className = 'search-result'; a.href = '#' + result.id;
+      a.className = 'search-result'; a.href = result.href || '#' + result.id;
       small.textContent = result.chapter; strong.textContent = result.title;
       const text = result.text.replace(/\s+/g, ' ').trim(), found = Math.max(0, text.toLocaleLowerCase().indexOf(terms[0])), start = Math.max(0, found - 35);
       p.textContent = (start ? '…' : '') + text.slice(start, start + 160) + (text.length > start + 160 ? '…' : '');
       a.append(small, strong, p); li.append(a); $('search-results').append(li);
       a.addEventListener('click', event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button > 0) return;
+        if (result.activate) {event.preventDefault();dialogFocus.delete($('search-dialog'));$('search-dialog').close();result.activate();return;}
         const match = result.nodes.find(node => terms.every(term => node.textContent.toLocaleLowerCase().includes(term)));
         pendingSearchTarget = match ? {id: result.id, node: match.closest('figure') || match} : null;
         dialogFocus.delete($('search-dialog'));
@@ -287,7 +289,7 @@
     if (printing) return;
     printing = true;
     printDetails.length = 0;
-    document.querySelectorAll('#chapters details').forEach(detail => { if (!detail.open) { printDetails.push(detail); detail.open = true; } });
+    document.querySelectorAll('#chapters details, #principal-reading details').forEach(detail => { if (!detail.open) { printDetails.push(detail); detail.open = true; } });
   }
   function afterPrint() { printDetails.splice(0).forEach(detail => { detail.open = false; }); printing = false; }
   document.querySelector('.skip-link').addEventListener('click', event => { event.preventDefault(); $('main-content').focus({preventScroll: true}); });

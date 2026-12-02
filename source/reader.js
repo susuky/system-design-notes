@@ -86,7 +86,7 @@
       });
       document.querySelectorAll('.sidebar-links a').forEach(link => {
         const active = inGallery ? link.hash === '#' + gallery.id : link.hash === '#course-home';
-        if (inTraining ? link.hash === (target.closest('#engineering-workshop') ? '#engineering-workshop' : '#learning-hub') : active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+        if (inTraining ? link.hash === (target.closest('#engineering-workshop') ? '#engineering-workshop' : target.closest('#transfer-lab') ? '#transfer-lab' : target.closest('#principal-lab') ? '#principal-lab' : '#learning-hub') : active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
       });
       return target;
     }

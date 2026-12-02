@@ -57,4 +57,17 @@ test('older correctness-only credit does not become a new complexity pass',()=>{
  const a={passed:{a:true},evaluationVersion:2},b={passed:{b:true},evaluationVersion:1};
  const m=transfer.workshop(a,b);assert.equal(m.evaluationVersion,2);assert.deepEqual(m.passed,{a:true});
 });
+test('merging different design reasoning invalidates only changed reviews',()=>{
+ const a={drafts:{url:{updatedAt:10,reasoning:{decisions:'use queue',tradeoffs:'pay for memory'},reasoningReviews:{decisions:{level:3,evidence:'queue tested'},tradeoffs:{level:2,evidence:'cost measured'}},notes:'use queue'}}};
+ const b={drafts:{url:{updatedAt:20,reasoning:{decisions:'use synchronous calls',tradeoffs:'pay for memory'},reasoningReviews:{decisions:{level:3,evidence:'latency tested'},tradeoffs:{level:2,evidence:'cost measured'}},notes:'use synchronous calls'}}};
+ const m=transfer.workshop(a,b).drafts.url;
+ assert(m.reasoning.decisions.includes('use queue')&&m.reasoning.decisions.includes('use synchronous calls'));
+ assert.equal(m.reasoningReviews.decisions,undefined);assert.equal(m.reasoningReviews.tradeoffs.level,2);
+});
+test('legacy notes changing reviewed decisions require another review',()=>{
+ const common={updatedAt:10,reasoning:{decisions:'keep one writer'},reasoningReviews:{decisions:{level:3,evidence:'epoch test'}}};
+ const a={drafts:{url:{...common,notes:'add a second writer'}}},b={drafts:{url:{...common,notes:'keep one writer'}}};
+ const m=transfer.workshop(a,b).drafts.url;
+ assert(m.reasoning.decisions.includes('add a second writer'));assert.equal(m.reasoningReviews.decisions,undefined);
+});
 console.log(count+' progress-transfer checks passed');

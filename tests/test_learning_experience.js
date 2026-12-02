@@ -72,6 +72,7 @@ const shots=path.join(root,'docs','review','upgrade-20261202');fs.mkdirSync(shot
  });
  await check('wrong-course import leaves the current work intact',async()=>{
    const before=await snapshot();await page.locator('#training-import-file').setInputFiles({name:'wrong.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'course-learning-progress',version:1,course:course==='dsa'?'sd':'dsa',training:{}}))});
+   await page.waitForFunction(()=>document.getElementById('training-import-status').textContent.includes('匯入失敗'));
    assert.match(await page.locator('#training-import-status').innerText(),/匯入失敗/);assert.deepEqual(await snapshot(),before);
  });
  await check('320px and 390px learning, roadmap, practice and reader stay usable',async()=>{
@@ -198,10 +199,19 @@ const shots=path.join(root,'docs','review','upgrade-20261202');fs.mkdirSync(shot
    assert.equal(s.bookmarks.includes(chapterA),false);assert(s.bookmarks.includes(chapterB));assert.equal(s.unitRead[unitB].done,false);
    await readerA.waitForFunction(id=>CourseReaderState.snapshot().unitRead[id]?.done===false,unitB);
  });
- await check('the last deliberate lesson change survives a stale-tab save and restores the resume link',async()=>{
+ await check('the last deliberate lesson change survives scrolling and a stale-tab save and restores the resume link',async()=>{
    const target=meta[2].topics[1].id;
    await readerA.evaluate(id=>{location.hash=id;},target);await readerA.locator('#'+target).waitFor({state:'visible'});
    await readerA.waitForFunction(id=>{const s=CourseReaderState.snapshot();return (typeof s.last==='string'?s.last:s.last?.anchor)===id;},target);
+   const selectedAt=await readerA.evaluate(()=>CourseReaderState.snapshot().lastAt);
+   // Let route scrolling finish, then return to the top of the same visible unit.
+   await readerA.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   await readerA.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+   await readerA.waitForFunction(()=>scrollY===0);
+   await readerA.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   const afterScroll=await readerA.evaluate(()=>CourseReaderState.snapshot());
+   assert.equal(typeof afterScroll.last==='string'?afterScroll.last:afterScroll.last.anchor,target,'scrolling within a unit preserves the chosen lesson');
+   assert.equal(afterScroll.lastAt,selectedAt,'layout scrolling does not become a newer lesson choice');
    await stale.locator('#bookmark-button').click();
    const s=await stale.evaluate(key=>JSON.parse(localStorage.getItem(key)),readerKey);
    assert.equal(typeof s.last==='string'?s.last:s.last.anchor,target);assert.equal(s.bookmarks.includes(chapterA),false);assert.equal(s.unitRead[unitB].done,false);

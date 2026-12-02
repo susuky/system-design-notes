@@ -272,10 +272,11 @@ def build(root: Path = ROOT, output: Path | None = None):
         'CHAPTER_COUNT': str(len(CHAPTERS)),
     }
     replacements.update({
-        'TRAINING_HTML': (source / 'training.html').read_text(encoding='utf-8'),
-        'TRAINING_JS': chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training-core.js', 'practice-data.js', 'progress-transfer.js', 'learning-path.js', 'course-sync.js', 'design-scenarios.js', 'architecture-workbench.js', 'design-studio.js', 'training-ui.js']),
+        'PRINCIPAL_READING': (source / 'principal-reading.html').read_text(encoding='utf-8'),
+        'TRAINING_HTML': (source / 'training.html').read_text(encoding='utf-8').replace('<!-- ADVANCED_PANE -->', (source / 'principal-lab.html').read_text(encoding='utf-8')),
+        'TRAINING_JS': chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training-core.js', 'practice-data.js', 'recall-practice.js', 'progress-transfer.js', 'learning-path.js', 'course-sync.js', 'design-scenarios.js', 'architecture-workbench.js', 'design-studio.js', 'principal-data.js', 'principal-lab.js', 'learning-extensions.js', 'training-ui.js']),
     })
-    replacements['STYLES'] += chr(10) + chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training.css', 'learning-path.css', 'architecture-workbench.css', 'design-studio.css'])
+    replacements['STYLES'] += chr(10) + chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training.css', 'recall-practice.css', 'principal-lab.css', 'learning-path.css', 'architecture-workbench.css', 'design-studio.css'])
     rendered = (source / 'shell.html').read_text(encoding='utf-8')
     for key, value in replacements.items():
         rendered = rendered.replace('{{' + key + '}}', value)
