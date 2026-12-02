@@ -18,12 +18,12 @@ async function download(page,action,filename){const event=page.waitForEvent('dow
   await page.locator('.training-nav a[href="#engineering-path"]').click();
   await page.locator('#engineering-path-content .eng-project').first().waitFor({state:'visible'});
   const modules=await page.evaluate(()=>window.EngineeringData.modules.map(m=>({id:m.id,title:m.title,checkpoints:m.checkpoints,exercises:m.exercises,interview:!!m.interview})));
-  assert.equal(modules.length,course==='dsa'?3:4);
+  assert.deepEqual(modules.map(m=>m.id).sort(),(course==='dsa'?['runtime-engineering','codebase-engineering','career','capstone-mixed-systems']:['raft-kv','production-service','ml-systems','career','capstone-reliable-worker','capstone-research-stack']).sort());
   const first=modules[0];
   for(const m of modules){
    await page.locator('[data-eng-project="'+m.id+'"]').click();
    assert.equal(await page.evaluate(()=>window.EngineeringPath.snapshot().selected),m.id);
-   assert.equal(await page.locator('.sidebar-links a[href="#engineering-path"]').getAttribute('aria-current'),'page');
+   assert.equal(await page.locator('.training-nav a[href="#engineering-path"]').getAttribute('aria-current'),'page');
    assert(await page.locator('#engineering-path-content .eng-lesson').textContent());
    assert(!(/undefined|\[object Object\]/.test(await page.locator('#engineering-path-content').innerText())));
    await fits(page,m.id+' lesson');
@@ -37,7 +37,7 @@ async function download(page,action,filename){const event=page.waitForEvent('dow
   await page.locator('#search-results a').filter({hasText:first.title}).first().click();
   await page.locator('#engineering-path-content').waitFor({state:'visible'});
   assert.equal(await page.locator('#reader').isVisible(),false);
-  assert.equal(await page.locator('.sidebar-links a[href="#engineering-path"]').getAttribute('aria-current'),'page');
+  assert.equal(await page.locator('.training-nav a[href="#engineering-path"]').getAttribute('aria-current'),'page');
   await page.locator('[data-eng-tab="build"]').click();
   const c=first.checkpoints[0],section=page.locator('[data-eng-checkpoint="'+c.id+'"]');await opened(section);
   await section.getByRole('button',{name:'完成自查',exact:true}).click();
@@ -109,7 +109,7 @@ async function download(page,action,filename){const event=page.waitForEvent('dow
   console.log(JSON.stringify({course,width,modules:modules.length,projectReviewRoundTrip:true,portableProgress:true,interview:true,errors}));
  }
  const context=await browser.newContext({viewport:{width:390,height:844},javaScriptEnabled:false,offline:true});const page=await context.newPage();await page.goto(base);
- await page.locator('main > noscript a[href="#engineering-reading"]').click();assert(await page.locator('#engineering-reading').isVisible());assert((await page.locator('.eng-reading-unit').count())===(course==='dsa'?3:4));await fits(page,'no-JavaScript reading');await context.close();groups++;
+ await page.locator('main > noscript a[href="#engineering-reading"]').click();assert(await page.locator('#engineering-reading').isVisible());assert((await page.locator('.eng-reading-unit').count())===(course==='dsa'?4:6));await fits(page,'no-JavaScript reading');await context.close();groups++;
  console.log(JSON.stringify({suite:'engineering-browser',course,groups,screenshots:output}));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

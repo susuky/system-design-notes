@@ -69,6 +69,7 @@ const shots=process.env.COURSE_TEST_ARTIFACT_DIR||path.join(require('node:os').t
    await page.waitForFunction(()=>document.getElementById('growth-status').textContent.includes('已匯入'));
    assert.match(await page.locator('#growth-reports').innerText(),/參考實作/);assert.match(await page.locator('#growth-reports').innerText(),/primitives/);
    const saved=await page.evaluate(()=>GrowthPath.snapshot());assert.equal(saved.reports.length,1);
+   const exported=await download(page.getByRole('button',{name:'下載作品總覽',exact:true}),'engineering-evidence.md');assert.match(exported,/primitives/);assert.match(exported,/1\/1 項/);
    await page.locator('#growth-report-file').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...report,passed:false}))});
    await page.waitForFunction(()=>document.getElementById('growth-status').textContent.includes('不一致'));assert.equal((await page.evaluate(()=>GrowthPath.snapshot())).reports.length,1);
   });
