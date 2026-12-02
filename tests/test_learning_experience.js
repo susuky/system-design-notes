@@ -130,14 +130,19 @@ const shots=process.env.COURSE_TEST_ARTIFACT_DIR||path.join(root,'docs','review'
    await page.reload();await recommendation.waitFor({state:'visible'});
    assert.equal(await page.locator('#training-track').inputValue(),'ai');assert.equal(await recommendation.getAttribute('href'),'#'+tracked[0].id);
  });
- await check('independently answering the recommended lesson advances to the next lesson',async()=>{
-   await recommendation.click();await page.locator('#'+tracked[0].id).waitFor({state:'visible'});
-   await page.locator('#reader-practice-button').click();const q=await readyPractice();assert.equal(q.lesson,tracked[0].id);
-   await submitCorrect(q);assert.equal((await snapshot()).cards[q.id].lastScore,1);
-   await go('learning-hub');assert.equal(await recommendation.getAttribute('href'),'#'+tracked[1].id);
-   await recommendation.click();await page.locator('#'+tracked[1].id).waitFor({state:'visible'});
-   await page.locator('#reader-practice-button').click();const next=await readyPractice();assert.equal(next.lesson,tracked[1].id);
-   await submitCorrect(next);await go('learning-hub');assert.equal(await recommendation.getAttribute('href'),'#'+tracked[2].id);
+ await check('independently answering all recommended lesson questions advances to the next lesson',async()=>{
+   for(let i=0;i<2;i++){
+     const lesson=tracked[i];
+     await recommendation.click();await page.locator('#'+lesson.id).waitFor({state:'visible'});
+     await page.locator('#reader-practice-button').click();
+     let q=await readyPractice();assert.equal(q.lesson,lesson.id);
+     while(true){
+       await submitCorrect(q);const s=await snapshot();assert.equal(s.cards[q.id].lastScore,1);
+       if(s.session.cursor+1===s.session.ids.length)break;
+       await page.locator('.practice-next').click();q=await readyPractice();assert.equal(q.lesson,lesson.id);
+     }
+     await go('learning-hub');assert.equal(await recommendation.getAttribute('href'),'#'+tracked[i+1].id);
+   }
  });
  await check('AI recommendation repairs in-track mistakes and excludes other-track mistakes',async()=>{
    const outside=data.questions.find(q=>!core.matchesTrack(q,course,'ai')),inside=tracked[3].questions[0];
@@ -157,9 +162,23 @@ const shots=process.env.COURSE_TEST_ARTIFACT_DIR||path.join(root,'docs','review'
    await go('learning-hub');assert.equal(await recommendation.getAttribute('href'),'#'+q.lesson);
    assert.equal(await page.locator('#training-recommendation .training-small').innerText(),'先補這個觀念');
  });
+ await check('partially mastered lessons remain recommended until every in-track question is independently correct',async()=>{
+   for(const track of ['all','ai']){
+     const lessons=meta.flatMap(c=>c.topics.map(t=>({...t,questions:data.questions.filter(q=>q.lesson===t.id&&core.matchesTrack(q,course,track))}))).filter(t=>t.questions.length);
+     const i=lessons.findIndex((t,i)=>t.questions.length>1&&i+1<lessons.length);
+     if(i<0)continue;
+     const target=lessons[i];let s=core.initial(course);s.settings.track=track;const now=Date.now();
+     const correct=q=>{s=core.record(s,q,{valid:true,correct:true,answer:q.answer,assisted:false},now);};
+     for(const lesson of lessons.slice(0,i))for(const q of lesson.questions)correct(q);
+     correct(target.questions[0]);
+     await loadTraining(s);assert.equal(await recommendation.getAttribute('href'),'#'+target.id);
+     for(const q of target.questions.slice(1))correct(q);
+     await loadTraining(s);assert.equal(await recommendation.getAttribute('href'),'#'+lessons[i+1].id);
+   }
+ });
  await check('completed AI lessons review the earliest due lesson within the selected track',async()=>{
    let s=fresh();const now=Date.now(),last=tracked.at(-1).questions[0];
-   for(const lesson of tracked)s=core.record(s,lesson.questions[0],{valid:true,correct:true,answer:lesson.questions[0].answer,assisted:false},now);
+   for(const lesson of tracked)for(const q of lesson.questions)s=core.record(s,q,{valid:true,correct:true,answer:q.answer,assisted:false},now);
    s.cards[last.id].due=now-1;
    const outside=data.questions.find(q=>!core.matchesTrack(q,course,'ai'));
    s=core.record(s,outside,{valid:true,correct:false,answer:outside.answer,confidence:'sure'},now);

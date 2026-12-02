@@ -63,7 +63,7 @@ python tools/build_principal_assets.py
 python build.py
 python tests/test_principal_projects.py
 node tests/test_principal_lab.js
-node tests/test_principal_lab_browser.js
+node tests/test_principal_browser.js
 ```
 
 資產產生器將實際專題檔案放進data中的files與ZIP，並更新source/principal-reading.html供無JavaScript與列印使用。下載回歸會真正解壓教材內的ZIP，在隔離資料夾執行參考測試、確認starter仍能重現所教的錯誤，並檢查消融及公平性取捨。

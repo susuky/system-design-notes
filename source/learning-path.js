@@ -65,7 +65,7 @@
     }))).filter(item=>item.questions.length);
     const weak=pool.filter(q=>opts.state.cards[q.id]?.lastScore===0)
       .sort((a,b)=>(opts.state.cards[b.id].confidence==='sure')-(opts.state.cards[a.id].confidence==='sure'))[0];
-    const next=lessons.find(item=>!item.questions.some(q=>opts.state.cards[q.id]?.lastScore===1));
+    const next=lessons.find(item=>!item.questions.every(q=>opts.state.cards[q.id]?.lastScore===1));
     const review=pool.filter(q=>opts.state.cards[q.id])
       .sort((a,b)=>opts.state.cards[a.id].due-opts.state.cards[b.id].due)[0];
     const target=lessons.find(item=>item.topic.id===weak?.lesson)||next||
