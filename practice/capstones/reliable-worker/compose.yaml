@@ -1,0 +1,12 @@
+services:
+  ingress:
+    build: .
+    command: ["python", "server.py", "--host", "0.0.0.0", "--db", "/data/queue.db", "--module", "starter"]
+    ports: ["127.0.0.1:8091:8091"]
+    volumes: ["queue-data:/data"]
+  worker:
+    build: .
+    command: ["python", "worker.py", "--db", "/data/queue.db", "--module", "starter", "--watch"]
+    volumes: ["queue-data:/data"]
+volumes:
+  queue-data:

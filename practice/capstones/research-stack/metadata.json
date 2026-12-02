@@ -1,0 +1,139 @@
+{
+  "id": "capstone-research-stack",
+  "title": "從 tokenizer 寫到可訓練的 Transformer",
+  "subtitle": "九個核心介面直接接進訓練、續跑與分散式實驗",
+  "level": "Senior → Staff / Research Engineer",
+  "minutes": 480,
+  "prerequisites": [
+    "已完成 ML systems 實驗",
+    "Python、矩陣與反向傳播",
+    "PyTorch 2.0 以上"
+  ],
+  "outcomes": [
+    "獨立寫出 BPE、資料分組、LayerNorm、因果注意力及 AdamW",
+    "驗證 cache、gradient、續跑和不等長 token 的 DDP 一致性",
+    "完成有可反駁假設的 GPU／資料實驗"
+  ],
+  "commands": [
+    "Copy-Item starter.py learner.py",
+    "python evaluate.py --module learner --seed 17 --report result.json",
+    "python train.py --module learner --steps 60 --output runs/first",
+    "python distributed.py --module learner --world 2 --report runs/ddp.json",
+    "python test_cuda.py"
+  ],
+  "references": [
+    {
+      "title": "BPE 原始 subword 論文",
+      "url": "https://aclanthology.org/P16-1162/"
+    },
+    {
+      "title": "PyTorch SDPA",
+      "url": "https://docs.pytorch.org/tutorials/intermediate/scaled_dot_product_attention_tutorial.html"
+    },
+    {
+      "title": "AdamW",
+      "url": "https://docs.pytorch.org/docs/stable/generated/torch.optim.AdamW.html"
+    },
+    {
+      "title": "DistributedDataParallel",
+      "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html"
+    },
+    {
+      "title": "Triton fused softmax",
+      "url": "https://triton-lang.org/main/getting-started/tutorials/02-fused-softmax.html"
+    },
+    {
+      "title": "NVIDIA NVRTC",
+      "url": "https://docs.nvidia.com/cuda/nvrtc/index.html"
+    }
+  ],
+  "exercises": [
+    {
+      "id": "token-boundary",
+      "title": "BPE 可以跨文件嗎",
+      "prompt": "訓練資料只有兩份 ab。第一次 merge 之後還能合併兩份文件的邊界嗎？",
+      "hint": "計數器逐文件看 zip(tokens,tokens[1:])。",
+      "answer": "只能得到 (97,98)→256。每份剩一個 token 後沒有相鄰 pair，應停止；把兩份文件串起來會學到假的邊界。"
+    },
+    {
+      "id": "kv-offset",
+      "title": "第十個 token 的遮罩",
+      "prompt": "query 長度為 1、key 長度為 10 時，cache offset 應是多少，可見哪些 key？",
+      "hint": "完整序列中的 query index 是多少？",
+      "answer": "offset=9，這次 query 可見 key 0 到 9。若用左上角 1×10 causal mask，只會看 key 0。"
+    },
+    {
+      "id": "ddp-tokens",
+      "title": "25 與 34 個 tokens",
+      "prompt": "兩個 ranks 各算 local mean loss，有效 tokens 為 25 與 34。各乘多少？",
+      "hint": "DDP 平均兩個梯度，讓每個 token 的最後權重都是 1/59。",
+      "answer": "分別乘 50/59 與 68/59。總梯度為 (Σ25個梯度+Σ34個梯度)/59。"
+    },
+    {
+      "id": "adamw",
+      "title": "把 decay 加進梯度會如何",
+      "prompt": "AdamW 的 weight decay 如果先加到 gradient 再更新 m、v，哪一項性質改變？",
+      "hint": "decay 是否進入了動量與 variance？",
+      "answer": "衰減會進入一階與二階動量，更新方向受到自適應縮放。AdamW 直接縮小參數，loss gradient 的動量保持獨立。"
+    },
+    {
+      "id": "kernel-decision",
+      "title": "自製 kernel 什麼時候採用",
+      "prompt": "你寫的 softmax 在 2048×1003 快 15%，在 17×31 慢 40%。應怎麼選路徑？",
+      "hint": "看產品實際 shape 分布、呼叫比例與維護成本。",
+      "answer": "把效能結果按 shape/dtype/硬體分段，針對實際主要負載選擇；小列或罕見 shape 可沿用框架。先確保數值和梯度契約，再比較端到端收益。"
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "primitives",
+      "title": "完成九個核心介面",
+      "deliverable": "learner.py 和 primitives report",
+      "criteria": [
+        "8 組獨立數值／梯度／資料邊界測試通過",
+        "使用至少兩個未用過 seed",
+        "說明資料分組和 UTF-8 roundtrip"
+      ]
+    },
+    {
+      "id": "training",
+      "title": "訓練並恢復同一實驗",
+      "deliverable": "checkpoint、training report 與資料規則",
+      "criteria": [
+        "validation loss 實際下降",
+        "連訓與續訓參數對齊",
+        "只以 validation 選設定，最後才開 test"
+      ]
+    },
+    {
+      "id": "distribution",
+      "title": "對齊多程序梯度",
+      "deliverable": "DDP report 與 token 權重推導",
+      "criteria": [
+        "兩個真實程序完成 collective",
+        "逐參數梯度對照全 batch",
+        "解釋不等量 token 的 scaling"
+      ]
+    },
+    {
+      "id": "gpu",
+      "title": "量 GPU 路徑的收益",
+      "deliverable": "kernel.py、數值測試和 latency 報告",
+      "criteria": [
+        "strided、非二次方與大 logits 通過",
+        "固定 shape/dtype/硬體比較中位數",
+        "指出收益消失的負載條件"
+      ]
+    },
+    {
+      "id": "research-review",
+      "title": "讓同儕重跑並挑戰假說",
+      "deliverable": "report.md 與 reviewer 的反例",
+      "criteria": [
+        "全部 seeds 可重跑",
+        "改一個資料切片或模型因素",
+        "根據結果提出採用或撤回決策"
+      ]
+    }
+  ]
+}

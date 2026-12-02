@@ -1,0 +1,21 @@
+{
+  "id": "reliable-worker",
+  "title": "把工作佇列做成可恢復的服務",
+  "description": "親手寫入交易、租約與 fencing，讓真正的程序中止、競爭和重送都保留正確結果。",
+  "minutes": 300,
+  "command": "python evaluate.py --module starter --report result.json",
+  "skills": [
+    "交易與冪等",
+    "租約與 fencing",
+    "故障恢復",
+    "HTTP 與容器部署",
+    "SLO 與效能"
+  ],
+  "phases": [
+    "實作四個交易介面",
+    "故障及多程序驗收",
+    "負載與 error budget",
+    "跨團隊設計審查"
+  ],
+  "checks": 6
+}

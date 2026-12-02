@@ -1,0 +1,22 @@
+{
+  "id": "research-stack",
+  "title": "從 tokenizer 寫到可訓練的 Transformer",
+  "description": "九個實作介面直接進入模型訓練：資料分組、BPE、LayerNorm、因果注意力、AdamW、token loss 和分散式權重。",
+  "minutes": 480,
+  "command": "python evaluate.py --module starter --seed 17 --report result.json",
+  "skills": [
+    "資料切分與洩漏",
+    "BPE tokenizer",
+    "Transformer 與 KV cache",
+    "梯度與 AdamW",
+    "GPU kernel",
+    "分散式 token weighting"
+  ],
+  "phases": [
+    "獨立實作九個介面",
+    "CPU 梯度與數值測試",
+    "訓練及中斷續跑",
+    "GPU／多程序效能實驗"
+  ],
+  "checks": 8
+}
