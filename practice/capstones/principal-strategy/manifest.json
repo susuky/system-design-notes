@@ -1,0 +1,24 @@
+{
+  "id": "principal-strategy",
+  "title": "Principal：帶領跨團隊技術策略",
+  "description": "八季投資、真實遷移故障與組織決策",
+  "minutes": 960,
+  "command": "python evaluate.py --module learner --report result.json",
+  "skills": [
+    "技術策略",
+    "投資組合",
+    "CDC與回退",
+    "平台治理",
+    "SLO與事故",
+    "跨團隊影響與接班"
+  ],
+  "phases": [
+    "提出兩年技術方向",
+    "重算受限投資組合",
+    "用故障演練證明切換與回退",
+    "完成平台契約與退出設計",
+    "用事故證據重排下一季",
+    "帶領跨團隊採用與接班"
+  ],
+  "checks": 7
+}

@@ -1,0 +1,188 @@
+{
+  "id": "capstone-principal-strategy",
+  "title": "Principal：帶領跨團隊技術策略",
+  "subtitle": "八季投資、真實遷移故障與組織決策",
+  "level": "Staff → Principal",
+  "minutes": 960,
+  "prerequisites": [
+    "已完成可靠工作佇列或production service",
+    "理解交易、CDC與SLO",
+    "能獨立閱讀Python並寫設計文件"
+  ],
+  "outcomes": [
+    "用產品結果與可逆選擇制定兩年方向",
+    "在現金、人力與依賴約束下選投資組合",
+    "用亂序事件與程序中止驗證資料切換",
+    "讓六個團隊依同一契約採用並獨立做決策"
+  ],
+  "commands": [
+    "Copy-Item starter.py learner.py",
+    "python evaluate.py --module learner --seed 1147 --report result.json",
+    "python scenario.py --module learner --output scenario.json",
+    "python migration_drill.py --module learner --output migration.json"
+  ],
+  "references": [
+    {
+      "title": "Amazon Principal Engineer — ASBX",
+      "url": "https://www.amazon.jobs/en/jobs/10587257/principal-engineer-amazon-software-builder-experience-asbx"
+    },
+    {
+      "title": "Google SRE: Implementing SLOs",
+      "url": "https://sre.google/workbook/implementing-slos/"
+    },
+    {
+      "title": "Google SRE: Alerting on SLOs",
+      "url": "https://sre.google/workbook/alerting-on-slos/"
+    },
+    {
+      "title": "Google SRE: Error Budget Policy",
+      "url": "https://sre.google/workbook/error-budget-policy/"
+    },
+    {
+      "title": "Microsoft: Strangler Fig",
+      "url": "https://learn.microsoft.com/en-us/azure/architecture/patterns/strangler-fig"
+    },
+    {
+      "title": "Google Engineering Practices",
+      "url": "https://google.github.io/eng-practices/review/reviewer/looking-for.html"
+    },
+    {
+      "title": "AWS: Avoiding fallback",
+      "url": "https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/"
+    }
+  ],
+  "exercises": [
+    {
+      "id": "portfolio-shock",
+      "title": "預算減少後怎麼選",
+      "prompt": "岸線預算由200降至120，原本ledger+observe+shard無法保留。你選什麼，放棄什麼？",
+      "hint": "執行同一份case.json，保留逐季容量與依賴。",
+      "answer": "buy-platform+ledger，成本120、NPV192.749。延後shard與observe；買方退出成本或採用率改變時重新計算。"
+    },
+    {
+      "id": "quarter-bottleneck",
+      "title": "全年人力夠，為何還做不了",
+      "prompt": "A和B全年各需4單位，全部集中Q1，Q1容量5。把全年容量加總再選會發生什麼？",
+      "hint": "檢查每一季而不是全年總和。",
+      "answer": "Q1需要8，超出5；不能同時啟動。調整時程後，效益開始時間也要後移，再算NPV。"
+    },
+    {
+      "id": "debt-double-count",
+      "title": "事故收益算了兩次",
+      "prompt": "observe與shard都將同一類事故每年減少10列為效益，投資組合多了什麼？",
+      "hint": "檢查效益的共同因果來源。",
+      "answer": "把同一次事故避免成本重複計入，總效益高估。使用相對已選方案的增量效益，或用聯合情境計算交互效果。"
+    },
+    {
+      "id": "late-backfill",
+      "title": "刪掉的訂單又回來",
+      "prompt": "CDC先套版本3 tombstone，回填後送到版本1金額100。應如何處理？",
+      "hint": "刪除也保存業務版本。",
+      "answer": "保留版本3 tombstone，版本1回傳stale。直接刪除target entry會失去版本資訊，讓舊回填復活訂單。"
+    },
+    {
+      "id": "cursor-crash",
+      "title": "資料寫入了，但cursor沒更新",
+      "prompt": "重播程序在資料commit後、單獨的cursor commit前退出，下一次會怎樣？",
+      "hint": "資料與offset必須共享哪個交易邊界？",
+      "answer": "事件被重送；若效果不具冪等性就可能重複。把target state與cursor同交易提交，本專案commit前/後中止實測分別從3/4續跑。"
+    },
+    {
+      "id": "rollback-schema",
+      "title": "回到舊版看不懂狀態",
+      "prompt": "新系統已寫partially_refunded，舊系統僅認paid/refunded。是否直接route-back？",
+      "hint": "檢查已產生資料與舊讀者的相容性。",
+      "answer": "採roll-forward或先補相容讀法。後續採expand-contract，先升級讀者，再開始寫新狀態。"
+    },
+    {
+      "id": "slo-burn",
+      "title": "只有五分鐘很差",
+      "prompt": "99.9% SLO；5m失敗1.6%，1h失敗0.05%。本案是否page-and-halt？",
+      "hint": "計算兩個burn，檢查配對視窗。",
+      "answer": "分別16與0.5，未同時達14.4，不觸發該組page規則；仍檢查其他窗口與事故訊號。短窗口獨自告警可能對偶發尖峰太敏感。"
+    },
+    {
+      "id": "platform-objection",
+      "title": "採用團隊反對標準化",
+      "prompt": "客服只有兩人，導入要兩個sprint，而且平台缺歷史查詢。你怎麼改方案？",
+      "hint": "把反對理由轉成可驗收的採用成本。",
+      "answer": "平台先補歷史API/adapter並提供一週協作，以實際consumer test驗收，四週比較支援工時；沒有改善就暫停擴張。"
+    },
+    {
+      "id": "delegation",
+      "title": "你休假時誰做決定",
+      "prompt": "結算要求完整週期，平台想先擴張。請寫可授權的分界。",
+      "hint": "依cohort風險、資料契約與預算決定權限。",
+      "answer": "已通過測試且沒有跨日退款的低風險cohort可由事前指定owner擴張；高風險維持shadow。schema不可逆變更交跨團隊設計審查。"
+    },
+    {
+      "id": "experiment-option",
+      "title": "試點值多少",
+      "prompt": "成功機率30%，成功效益100，完整投入50；先花5可完全揭示需求，值得做嗎？",
+      "hint": "將不做也當成一條分支。",
+      "answer": "直接投入期望-20，不做為0。先試點再只在成功時投入，期望-5+0.3×50=10；完全資訊在扣試點成本前價值15。"
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "strategy",
+      "title": "提出兩年技術方向",
+      "deliverable": "兩頁策略、八季成果與停止條件",
+      "criteria": [
+        "把產品承諾連到業務不變條件與可測結果",
+        "比較至少三個方案與退出成本",
+        "預算或產品轉向時，明確停止與提前的工作"
+      ]
+    },
+    {
+      "id": "investment",
+      "title": "重算受限投資組合",
+      "deliverable": "learner.py、三種壓力情境與成本效益推導",
+      "criteria": [
+        "逐季容量、依賴、互斥與折現全部納入",
+        "效益來源可追溯且沒有重複計入",
+        "指出排序翻轉點、機會成本與試點價值"
+      ]
+    },
+    {
+      "id": "migration",
+      "title": "用故障演練證明切換與回退",
+      "deliverable": "CDC report、真實程序中止結果與切換步驟",
+      "criteria": [
+        "亂序、重送、刪除與同版異值都測過",
+        "commit前後中止後資料與cursor一致",
+        "切換owner、watermark、fencing與三種回退情境明確"
+      ]
+    },
+    {
+      "id": "governance",
+      "title": "完成平台契約與退出設計",
+      "deliverable": "API/事件演進方案與consumer採用規則",
+      "criteria": [
+        "清楚分配語意、投遞與操作責任",
+        "相容變更、破壞性變更、支援期限各有例子",
+        "提供最小採用流程與有owner的例外/退出方式"
+      ]
+    },
+    {
+      "id": "incident",
+      "title": "用事故證據重排下一季",
+      "deliverable": "SLO決策與事故後重新計算的季度計畫",
+      "criteria": [
+        "正確計算burn與剩餘預算",
+        "以因果鏈選修復而非只加監控",
+        "列出延後功能、損失與恢復條件"
+      ]
+    },
+    {
+      "id": "adoption",
+      "title": "帶領跨團隊採用與接班",
+      "deliverable": "處理反對意見的RFC、兩位tech lead的授權方案",
+      "criteria": [
+        "最強反對意見確實改變設計或驗收",
+        "決策權、升級條件與責任不重疊",
+        "以獨立決策能力、採用與使用者結果衡量成效"
+      ]
+    }
+  ]
+}

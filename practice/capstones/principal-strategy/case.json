@@ -1,0 +1,15 @@
+{
+  "company": "岸線訂單平台（教學案例）",
+  "currency_unit": "新臺幣百萬元",
+  "quarterly_rate": 0.025,
+  "cash_budget": 200,
+  "capacity": [5,6,6,6,4,4,4,4],
+  "projects": [
+    {"id":"ledger","cost":80,"benefits":[0,10,20,30,40,40,40,40],"effort":[3,3,1,0,0,0,0,0],"depends":[]},
+    {"id":"observe","cost":20,"benefits":[8,8,8,8,8,8,8,8],"effort":[2,1,0,0,0,0,0,0],"depends":[]},
+    {"id":"shard","cost":90,"benefits":[0,0,20,30,45,50,55,60],"effort":[0,2,4,2,1,0,0,0],"depends":["ledger"]},
+    {"id":"cache","cost":35,"benefits":[0,15,20,20,20,20,20,20],"effort":[1,2,1,0,0,0,0,0],"depends":["observe"]},
+    {"id":"build-platform","cost":60,"benefits":[0,0,15,30,35,40,45,45],"effort":[0,0,2,3,1,0,0,0],"depends":["ledger"],"exclusive":"platform"},
+    {"id":"buy-platform","cost":40,"benefits":[5,12,20,20,20,20,20,20],"effort":[0,1,1,1,0,0,0,0],"depends":["ledger"],"exclusive":"platform"}
+  ]
+}
