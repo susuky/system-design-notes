@@ -232,11 +232,12 @@
     function getExercise(m,e){const p=project(m);return p.exercises[e.id] ||= exercise();}
     function saveCheckpoint(m,c,patch,visibleArtifact){const p=project(m);p.checkpoints[c.id]=updateCheckpoint(getCheckpoint(m,c),{...patch,writer:editorId},Date.now(),visibleArtifact);save();}
     function download(name,contents,type){const a=link('',URL.createObjectURL(new Blob([contents],{type})));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);}
-    function open(id,tab,step){
+    function open(id,tab,step,exerciseId){
       if(modules.some(m=>m.id===id))state.selected=id;
       if(['learn','build','practice'].includes(tab))state.tab=tab;
       const url=new URL(win.location.href);url.searchParams.set('project',state.selected);url.searchParams.set('projectTab',state.tab);
       if(step)url.searchParams.set('projectStep',step);else url.searchParams.delete('projectStep');
+      if(exerciseId){url.searchParams.set('projectExercise',exerciseId);url.searchParams.delete('projectRole');url.searchParams.delete('projectLevel');}
       url.hash='engineering-path';const previous=win.location.href;
       if(url.href!==previous)win.history.pushState(null,'',url);save();
       win.dispatchEvent(new win.HashChangeEvent('hashchange',{oldURL:previous,newURL:url.href}));
@@ -246,7 +247,7 @@
     function syncURL(){const params=new URL(win.location.href).searchParams;if(modules.some(m=>m.id===params.get('project')))state.selected=params.get('project');if(['learn','build','practice'].includes(params.get('projectTab')))state.tab=params.get('projectTab');}
     function mount(target){host=target;syncURL();render();}
     function render(){
-      if(!host)return;if(interval)clearInterval(interval);host.replaceChildren();
+      if(!host)return;if(interval){clearInterval(interval);interval=null;}host.replaceChildren();
       const m=modules.find(x=>x.id===state.selected)||modules[0];if(!m)return;
       const head=el('div',null,'eng-heading');head.append(el('h2','工程實戰'));
       const output=el('p',storageError,'eng-status');output.id='eng-status';output.setAttribute('role','status');output.setAttribute('aria-live','polite');
@@ -293,7 +294,54 @@
       }
     }
     function renderPractice(m){
-      for(const e of m.exercises){
+      let visibleExercises=m.exercises;
+      if(m.interview){
+        const params=new URL(win.location.href).searchParams;
+        const roleLabels={all:'所有職務',swe:'軟體工程','ml-infra':'ML Infra',research:'研究工程'};
+        const levelLabels={all:'全部',senior:'Senior',staff:'Staff',principal:'Principal'};
+        const role=Object.hasOwn(roleLabels,params.get('projectRole'))?params.get('projectRole'):'all';
+        const level=Object.hasOwn(levelLabels,params.get('projectLevel'))?params.get('projectLevel'):'all';
+        const matching=(r,l)=>m.exercises.filter(e=>(r==='all'||!e.role||e.role==='general'||e.role===r)&&(l==='all'||!e.level||e.level==='all'||e.level===l));
+        const choices=matching(role,level);
+        const selected=choices.find(e=>e.id===params.get('projectExercise'))||choices.find(e=>project(m).exercises[e.id]?.runningSince)||choices[0];
+        const writeURL=(r,l,id)=>{
+          const url=new URL(win.location.href);
+          for(const [key,value]of [['projectRole',r],['projectLevel',l],['projectExercise',id]]){
+            if(value&&value!=='all')url.searchParams.set(key,value);else url.searchParams.delete(key);
+          }
+          if(url.href!==win.location.href)win.history.replaceState(null,'',url);
+        };
+        writeURL(role,level,selected?.id);
+        const choose=(r,l,id,focus)=>{
+          const pool=matching(r,l),next=pool.find(e=>e.id===id)||pool[0];
+          if(selected&&selected.id!==next?.id){
+            const current=getExercise(m,selected),now=Date.now();
+            if(current.runningSince){
+              project(m).exercises[selected.id]=updateExercise(current,{elapsed:current.elapsed+Math.max(0,now-current.runningSince),runningSince:0},now);
+              save();
+            }
+          }
+          writeURL(r,l,next?.id);render();
+          host.querySelector('[data-eng-interview="'+focus+'"]')?.focus({preventScroll:true});
+        };
+        const picker=el('div',null,'eng-interview-picker');
+        const selectField=(labelText,key,options,value,change)=>{
+          const label=el('label',labelText),select=el('select');select.dataset.engInterview=key;
+          for(const [id,title]of options){const option=el('option',title);option.value=id;select.append(option);}
+          select.value=value;select.onchange=()=>change(select.value);label.append(select);picker.append(label);return select;
+        };
+        selectField('職務','role',Object.entries(roleLabels),role,value=>choose(value,level,selected?.id,'role'));
+        selectField('難度','level',Object.entries(levelLabels),level,value=>choose(role,value,selected?.id,'level'));
+        const question=selectField('題目','question',choices.map(e=>[e.id,e.title]),selected?.id||'',value=>choose(role,level,value,'question'));
+        question.disabled=!choices.length;host.append(picker);
+        host.append(el('p',choices.length+' / '+m.exercises.length+' 題'+(selected?' · '+selected.minutes+' 分鐘':''),'eng-interview-count'));
+        if(!selected){
+          host.append(el('p','這個組合目前沒有題目。'),btn('顯示所有題目',()=>choose('all','all',null,'question')));
+          return;
+        }
+        visibleExercises=[selected];
+      }
+      for(const e of visibleExercises){
         let row=getExercise(m,e),timerToggle=null,tick=()=>{};
         const persist=(patch,visible)=>{const changes=patch.answer!==undefined||patch.reflection!==undefined?{...patch,writer:editorId}:patch;row=updateExercise(row,changes,Date.now(),visible);project(m).exercises[e.id]=row;save();};
         const section=el('section',null,'eng-exercise');section.dataset.engExercise=e.id;
@@ -305,7 +353,7 @@
           const timer=el('div',null,'eng-timer'),clock=el('output'),budget=(e.minutes||20)*60;
           clock.dataset.engClock=e.id;clock.setAttribute('aria-label','面試練習時間');
           tick=()=>{const used=timerSeconds(row,Date.now()),remaining=Math.max(0,budget-used);clock.textContent=(used>=budget?'時間到 · 已練習 ':'剩餘 ')+Math.floor((used>=budget?used:remaining)/60)+':'+String((used>=budget?used:remaining)%60).padStart(2,'0');};
-          timerToggle=btn(row.runningSince?'暫停':'開始計時',()=>{
+          timerToggle=btn(row.runningSince?'暫停':row.elapsed?'繼續計時':'開始計時',()=>{
             const now=Date.now();persist(row.runningSince?{elapsed:row.elapsed+Math.max(0,now-row.runningSince),runningSince:0}:{runningSince:now});
             timerToggle.textContent=row.runningSince?'暫停':'繼續計時';tick();
           });
@@ -315,6 +363,10 @@
         const actions=el('div',null,'training-actions'),hint=el('p',e.hint,'eng-hint');hint.hidden=!row.hinted;
         actions.append(btn('提示',()=>{persist({hinted:true});hint.hidden=false;}));
         const answer=el('div',null,'eng-answer');answer.hidden=!row.revealed;answer.append(el('h5','對照推導'),el('p',e.answer));
+        for(const [index,explanation]of (e.followupAnswers||[]).entries()){
+          const detail=el('details',null,'eng-followup-answer');
+          detail.append(el('summary','追問 '+(index+1)+'：'+(e.followups[index]||'')),el('p',explanation));answer.append(detail);
+        }
         actions.append(btn('對照推導',()=>{if(!row.answer.trim()){status('寫下你的解法後，再展開推導。');area.focus();return;}persist({revealed:true});answer.hidden=false;}));
         if(e.followups?.length){
           const questions=el('ol',null,'eng-followups');const show=()=>{questions.replaceChildren(...e.followups.slice(0,row.followups).map(q=>el('li',q)));};show();
@@ -356,7 +408,7 @@
         }
         host.append(section);
       }
-      if(m.interview)interval=setInterval(()=>{for(const e of m.exercises){const clock=host?.querySelector('[data-eng-clock="'+e.id+'"]');if(!clock)continue;const s=getExercise(m,e),used=timerSeconds(s,Date.now()),budget=(e.minutes||20)*60,n=used>=budget?used:budget-used;clock.textContent=(used>=budget?'時間到 · 已練習 ':'剩餘 ')+Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}},1000);
+      if(m.interview)interval=setInterval(()=>{for(const e of visibleExercises){const clock=host?.querySelector('[data-eng-clock="'+e.id+'"]');if(!clock)continue;const s=getExercise(m,e),used=timerSeconds(s,Date.now()),budget=(e.minutes||20)*60,n=used>=budget?used:budget-used;clock.textContent=(used>=budget?'時間到 · 已練習 ':'剩餘 ')+Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}},1000);
     }
     function esc(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
     function reviewPage(m,c,row){
@@ -366,7 +418,7 @@
     function exportMarkdown(){const lines=['## 工程實戰作品',''];for(const m of modules){lines.push('### '+m.title,'');for(const c of m.checkpoints){const r=getCheckpoint(m,c);if(!r.artifact&&!r.feedback.length)continue;lines.push('#### '+c.title,'',r.completedAt?'自查完成：'+new Date(r.completedAt).toLocaleDateString('zh-TW'):'草稿','',r.artifact,'','驗收：',...c.criteria.map((s,i)=>'- ['+(r.checks[i]?'x':' ')+'] '+s),'');for(const f of r.feedback)lines.push('評審：'+f.reviewer+'；'+(f.verdict==='ready'?'進入下一階段':'建議修改')+(matchingFeedback(r).includes(f)?'':'（較早版本）'),'',f.comment,'');for(const review of r.revisits)lines.push('隔週回顧：'+new Date(review.at).toLocaleDateString('zh-TW'),'',review.text,'');for(const alternative of r.alternatives)lines.push('另一份草稿：','',alternative.artifact,'');}for(const e of m.exercises){const r=getExercise(m,e);for(const [i,round]of [...r.history,r].entries()){if(!hasRoundWork(round))continue;lines.push('#### '+e.title+' · 第 '+(i+1)+' 輪','',e.prompt,'',round.reviewedAt?'完成：'+new Date(round.reviewedAt).toLocaleDateString('zh-TW'):'草稿','',round.answer,'',round.hinted||round.revealed||round.viewedHistory?'本輪曾參考提示、推導或先前解法':'本輪未開啟提示、推導與先前解法','',round.reflection,'');for(const alternative of round.alternatives)lines.push('另一份解法：','',alternative.answer,'',alternative.reflection,'');}}}return lines.join('\n');}
     function activities(){const events=[];for(const m of modules){for(const c of m.checkpoints){const r=project(m).checkpoints[c.id];if(r?.completedAt)events.push({id:'project-'+m.id+'-'+c.id,when:r.completedAt});for(const v of r?.revisits||[])events.push({id:'project-review-'+m.id+'-'+c.id,when:v.at});}}events.push(...exerciseActivities(state,modules));return events;}
     function summary(){const rows=modules.flatMap(m=>m.checkpoints.map(c=>getCheckpoint(m,c)));return {total:rows.length,completed:rows.filter(r=>r.completedAt).length,reviewed:rows.filter(r=>matchingFeedback(r).length).length,due:rows.filter(r=>r.completedAt&&r.dueAt<=Date.now()).length};}
-    function recommendation(container){const next=nextAction(state,modules,Date.now());if(!next)return;const reviewing=['review','practice'].includes(next.kind),s=el('section');s.append(el('h3',reviewing?'回顧工程作品':'把知識做成作品'),el('p',next.module.title+' · '+(next.checkpoint?.title||next.exercise.title)));const b=link(reviewing?'開始回顧':'繼續工程實戰','#engineering-path');b.onclick=e=>{e.preventDefault();open(next.module.id,next.kind==='practice'?'practice':'build',next.checkpoint?.id);};s.append(b);container.append(s);}
+    function recommendation(container){const next=nextAction(state,modules,Date.now());if(!next)return;const reviewing=['review','practice'].includes(next.kind),s=el('section');s.append(el('h3',reviewing?'回顧工程作品':'把知識做成作品'),el('p',next.module.title+' · '+(next.checkpoint?.title||next.exercise.title)));const b=link(reviewing?'開始回顧':'繼續工程實戰','#engineering-path');b.onclick=e=>{e.preventDefault();open(next.module.id,next.kind==='practice'?'practice':'build',next.checkpoint?.id,next.exercise?.id);};s.append(b);container.append(s);}
     function readingRoute(){const hash=win.location.hash.slice(1);doc.body.classList.toggle('engineering-reading-active',hash==='engineering-reading'||hash.startsWith('eng-reading-'));}
     win.addEventListener('hashchange',()=>{readingRoute();if(win.location.hash!=='#engineering-path'&&interval){clearInterval(interval);interval=null;}});readingRoute();
     win.addEventListener('popstate',()=>{if(win.location.hash==='#engineering-path'){syncURL();win.dispatchEvent(new win.HashChangeEvent('hashchange',{newURL:win.location.href}));}});

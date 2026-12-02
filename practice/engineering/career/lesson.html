@@ -46,7 +46,30 @@
 <p>演算法題可以用 35 分鐘練一輪：3 分鐘澄清輸入，5 分鐘提出不變量與方案，15 分鐘實作，7 分鐘追蹤範例與邊界，5 分鐘討論限制變化。系統設計用 45 分鐘：需求與容量各 5 分鐘，資料流 10 分鐘，故障與一致性 10 分鐘，取捨與擴充 10 分鐘，結尾 5 分鐘說明最需要驗證的假設。</p>
 <p>卡住時，把眼前確定的部分講出來：輸入最多多少、哪些狀態必須保存、什麼結果一定不合法。面試官改條件後，回到這些條件推導。每個「模擬面試」題目都會逐次揭露追問；計時可以暫停，重新整理頁面也能接著練。</p>
 <p>OpenAI 的<a href="https://openai.com/interview-guide/">官方面試指南</a>將方案設計、程式品質、效能與測試列為工程面試重點；Amazon 的<a href="https://amazon.jobs/content/en-gb/how-we-hire/interview-prep/software-development-topics">工程面試準備</a>與<a href="https://www.aboutamazon.com/news/workplace/amazon-interview-guide">面試流程說明</a>也提供技術及行為題準備方向。選職缺時，把職務需要的能力對到你的作品，優先補缺少證據的那一段。</p>
-<h3>英文表達：先讓對方知道你的決定</h3>
+<h3>按工作情境選一場面試</h3>
+<p>在「模擬面試」選職務、難度和題目，一次完成一個情境。第一輪先口述需求與不變量，再寫出關鍵程式、算式或資料流；按「面試官追問」後，指出哪個假設變了，直接修訂解法。做完才展開推導與追問解析。七天後開新一輪，用不同輸入重建，對照上次卡住的步驟。</p>
+<p>同伴扮演面試官時，每次只給一項新限制，等你完成推理再給下一項。評審要追問能推翻答案的例子，並檢查你如何取捨；一個人在練習時，也把理由說出聲，再用文字保留最重要的判斷。</p>
+<table><thead><tr><th>回答進展</th><th>評審實際看什麼</th><th>下一個追問</th></tr></thead><tbody>
+<tr><td>能在原條件下做對</td><td>輸入、輸出、邊界和不變量明確，範例可追到實際結果。</td><td>換一個空輸入、平手或失敗順序，仍成立嗎？</td></tr>
+<tr><td>能說明規模與代價</td><td>成本推導包含瓶頸，量測單位、資料分布與替代方案一致。</td><td>把流量、資料大小或硬體改變，哪個限制先到？</td></tr>
+<tr><td>能面對需求改變</td><td>指出失效假設，給出反例並修訂實作及驗收。</td><td>舊資料與舊用戶端如何遷移，何時能回復？</td></tr>
+<tr><td>能帶團隊做決定</td><td>說清楚誰受影響、誰負責、如何試點、依什麼結果擴大或停止。</td><td>另一團隊有合理反對意見，你如何用實驗縮小分歧？</td></tr>
+</tbody></table>
+<p>把一次最有收穫的解法、兩個反例與追問後的修正放進「第 6 週：交接與技術深談」作品，請評審依上表回饋。修改後以新版本再評；未採用的方案也附上成立條件，讓下一位工程師知道什麼時候應重新考慮。</p>
+<table><thead><tr><th>情境</th><th>這題要提出的證據</th></tr></thead><tbody>
+<tr><td>尖峰與 admission control</td><td>積壓、排隊期限、實際拒絕量與重試放大。</td></tr>
+<tr><td>錯誤預算與發布</td><td>有效請求定義、剩餘預算與可回復的發布政策。</td></tr>
+<tr><td>五億筆資料遷移</td><td>快照位置、變更順序、追平時間和切流條件。</td></tr>
+<tr><td>串流中的權限撤銷</td><td>每個階段的授權時點、傳播期限與輸出取消。</td></tr>
+<tr><td>不等長 DDP batch</td><td>全域 token 分母、單程序參考與更新後參數。</td></tr>
+<tr><td>文件版本洩漏</td><td>來源分組、時間切分、配對評估與重要失敗切片。</td></tr>
+<tr><td>KV cache 容量</td><td>bytes／token、保留額度、取消釋放與延遲切片。</td></tr>
+<tr><td>共用資料平台</td><td>共用邊界、跨組需求差異、採用成本與停止條件。</td></tr>
+<tr><td>事故帶領</td><td>使用者影響、分工、每一步觀察與可操作的交接。</td></tr>
+</tbody></table>
+<h3>把平均值還原成每一份工作的權重</h3>
+<p>兩個 DDP rank 分別有 2 與 6 個有效 token，local mean gradient 為 4 與 10。直接平均是 7；全體 token 平均是（2×4＋6×10）÷8＝8.5。若 collective 平均兩個 rank 的梯度，local mean loss 需分別乘 0.5 與 1.5。加入 gradient accumulation 時，分母改成整個 optimizer step 的全域有效 token 數，再與單程序同批資料的更新比較。</p>
+<p>對照 <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html">PyTorch DDP 的梯度同步語義</a>，特別檢查不同 local batch、padding、零有效 token 與恢復後資料位置。營運情境則用 <a href="https://sre.google/workbook/implementing-slos/">Google SRE：Implementing SLOs</a> 與 <a href="https://sre.google/workbook/error-budget-policy/">Error Budget Policy</a> 把使用者指標接到發布決策；每次都說清楚窗口、分母與被排除的流量。</p><h3>英文表達：先讓對方知道你的決定</h3>
 <p>練一段兩分鐘的技術說明，用 Context → Constraint → Decision → Evidence → Next step 串起來。不要背長稿；每次換一個條件，重新說明決定。下面是練習案例，請用自己專題的輸出替換數字。</p>
 <blockquote><p>“The worker queue kept growing during traffic spikes. We limited admission to the number of jobs we could finish before their deadlines. Under the same workload, timeouts dropped, but more requests were rejected immediately. I would next test whether retries from those clients create another spike.”</p></blockquote>
 <p>追問 “Why not add more workers?” 時，說明瓶頸在哪裡：若資料庫連線已滿，增加 worker 可能延長等候；若 CPU 是主要瓶頸且工作能平行化，增加程序可能有幫助。引用你的 profiler 與負載結果，讓對方知道下一個實驗怎麼設計。</p>

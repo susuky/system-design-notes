@@ -51,6 +51,7 @@ Senior 的交付聚焦完整服務或實驗。Staff 加入跨服務介面、分�
 python build.py
 node tests/test_growth_path.js
 node tests/test_growth_browser.js
+node tests/test_interview_browser.js
 python tests/test_capstone_projects.py
 ```
 
