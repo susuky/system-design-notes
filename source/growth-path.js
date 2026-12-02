@@ -40,6 +40,10 @@ function checkpointStatus(row){
  if(current)return {label:current.verdict==='ready'?'這份作品通過評審':'依回饋修訂',kind:current.verdict==='ready'?'reviewed':'revise',reviewer:current.reviewer};
  return {label:row.completedAt?'作品待評審':'作品草稿',kind:row.completedAt?'submitted':'draft'};
 }
+function trackProgress(track,lookup){
+ const rows=track.units.map(unit=>({unit,status:checkpointStatus(lookup(unit))}));
+ return {total:rows.length,reviewed:rows.filter(row=>row.status.kind==='reviewed').length,submitted:rows.filter(row=>row.status.kind==='submitted').length,rows};
+}
 function readPassport(packet){
  if(packet?.format!=='course-learning-passport'||packet.version!==1||!packet.courses||typeof packet.courses!=='object')throw new Error('請選擇「兩課學習護照」匯出的 JSON。');
  const courses={};
@@ -50,7 +54,7 @@ function readPassport(packet){
  return {format:'course-learning-passport',version:1,courses,goal:packet.goal||{}};
 }
 function parseReport(value,course){
- const projects=course==='dsa'?['mixed-systems']:['research-stack','reliable-worker'];
+ const projects=course==='dsa'?['mixed-systems','autograd-engine']:['research-stack','reliable-worker','principal-strategy','inference-engine','parallel-training','research-reproduction'];
  if(value?.format!=='course-capstone-result'||value.version!==1||value.course!==course||!projects.includes(value.project)||typeof value.implementation!=='string'||!value.implementation.trim()||typeof value.passed!=='boolean'||!Array.isArray(value.checks)||!value.checks.length||value.checks.some(c=>typeof c.name!=='string'||typeof c.passed!=='boolean'))throw new Error('請匯入本課程專案用 --report 產生的測試結果。');
  if(value.passed!==value.checks.every(c=>c.passed))throw new Error('總結果與個別測試結果不一致。');
  return copy(value);
@@ -84,6 +88,13 @@ function mountApp(win,data){
   const criteria=el('details'),summary=el('summary','交付與評審標準'),ul=el('ul');stage.criteria.forEach(s=>ul.append(el('li',s)));criteria.append(summary,ul);box.append(criteria);
   const reading=el('details');reading.append(el('summary','需要補的原理'));const refs=el('div',null,'growth-links');for(const n of stage.read[course]){const chapter=opts.meta.find(ch=>Number(ch.number)===n);if(chapter)refs.append(link(chapter.short,'#'+chapter.topics[0].id));}reading.append(refs);const sources=el('div',null,'growth-links');for(const s of data.sources)sources.append(link(s.title,s.url));reading.append(sources);box.append(reading);
   const actions=el('div',null,'training-actions');const interview=btn('練習技術深談',()=>win.EngineeringPath.open('career','practice'));interview.dataset.growthInterview='true';const passportLink=link('兩課學習護照','#learning-progress');passportLink.onclick=e=>{e.preventDefault();openPassport();};actions.append(interview,passportLink);if(state.level>=3){const a=link('演練跨團隊決策',(course==='sd'?'':'../system-design-notes/index.html')+'#principal-lab');actions.append(a);}box.append(actions);
+  for(const track of data.advancedFor(state.role,state.level)){
+   const section=el('details',null,'growth-curriculum');section.dataset.growthTrack=track.id;section.open=track.id==='frontier'?state.role==='research'&&state.level>=2:state.level===4;
+   const progress=trackProgress(track,unit=>projectState(unit.course,unit.project).checkpoints[unit.step]);
+   const summary=el('summary');summary.append(el('strong',track.title),el('span',progress.reviewed+' / '+progress.total+' 份作品通過評審','training-small'));section.append(summary);
+   const meter=el('progress');meter.max=progress.total;meter.value=progress.reviewed;meter.setAttribute('aria-label',track.title+' 作品評審進度');section.append(meter,el('p',track.description));
+   const units=el('ol',null,'growth-curriculum-units');for(const {unit,status}of progress.rows){const row=el('li');row.dataset.curriculumProject=unit.project;row.dataset.curriculumStep=unit.step;row.append(projectLink(unit),el('span',status.label,'training-small'));units.append(row);}section.append(units);box.append(section);
+  }
   function make(){const temp=el('div');mountPath(temp,opts);return temp.firstElementChild;}
   host.prepend(box);
  }
@@ -141,5 +152,5 @@ function mountApp(win,data){
  win.addEventListener('storage',e=>{if(e.key===key&&e.newValue){try{state=merge(state,JSON.parse(e.newValue),course);}catch(_){}}});
  return {storageKey:key,snapshot:()=>copy(state),merge:(a,b)=>merge(a,b,course),mountPath,mountProgress,daily,next,passport,exportMarkdown,activities:()=>[],searchEntries:()=>[{id:'learning-path',chapter:'工程成長',title:'工程方向與能力證據',text:'Junior Mid Senior Staff Principal SWE ML research 跨課程 學習護照 成果 評審',keywords:'職涯 研究工程 成長',nodes:[],href:'#learning-path',activate:()=>{win.location.hash='learning-path';}}]};
 }
-return {DAY,initial,restore,merge,followup,trends,checkpointStatus,readPassport,parseReport,mountApp};
+return {DAY,initial,restore,merge,followup,trends,checkpointStatus,trackProgress,readPassport,parseReport,mountApp};
 });

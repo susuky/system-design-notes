@@ -17,21 +17,21 @@ const work={
   [task('dsa','codebase-engineering','從既有程式修競爭問題'),task('sd','production-service','HTTP 功能與資料契約')],
   [task('dsa','capstone-mixed-systems','混合題：建模、反例與複雜度'),task('sd','capstone-reliable-worker','服務崩潰、重送與恢復')],
   [task('sd','raft-kv','分散式協定與故障'),task('sd','career','試點採用與評審','adoption')],
-  [task('sd','career','技術策略與交接','handover'),task('sd','capstone-reliable-worker','將營運實測納入投資決策')]
+  [task('sd','capstone-principal-strategy','兩年技術方向與投資選擇','strategy'),task('sd','capstone-principal-strategy','跨團隊遷移與採用','adoption')]
  ],
  ml:[
   [task('dsa','runtime-engineering','記憶體、數值與執行成本'),task('sd','ml-systems','Autograd 與因果遮罩')],
-  [task('dsa','capstone-mixed-systems','資源上限與租戶排程'),task('sd','capstone-research-stack','Tokenizer、Attention、Optimizer')],
+  [task('dsa','capstone-autograd-engine','寫出自己的 Tensor 與梯度引擎','gradients'),task('sd','capstone-research-stack','Tokenizer、Attention、Optimizer')],
   [task('sd','capstone-research-stack','CPU／GPU 正確性與分散式訓練'),task('sd','capstone-reliable-worker','訓練工作恢復與資料持久化')],
-  [task('sd','career','多團隊平台試點','adoption'),task('sd','capstone-research-stack','通訊、切分與效能取捨')],
-  [task('sd','career','算力投資與停止條件','handover'),task('sd','capstone-research-stack','以實驗支持平台路線圖')]
+  [task('sd','capstone-inference-engine','分頁 KV 與連續批次','scheduler'),task('sd','capstone-parallel-training','張量、流水線與專家平行','tensor')],
+  [task('sd','capstone-principal-strategy','算力投資與停止條件','investment'),task('sd','capstone-parallel-training','跨主機拓撲與故障恢復','recovery')]
  ],
  research:[
   [task('dsa','runtime-engineering','數值計算與程式驗證'),task('sd','ml-systems','從梯度推到模型')],
-  [task('sd','capstone-research-stack','完成訓練各環節'),task('dsa','capstone-mixed-systems','精確參考解與反例')],
-  [task('sd','capstone-research-stack','消融、切分、重跑與誤差分析'),task('sd','career','研究結果技術深談','experiment')],
-  [task('sd','career','將研究方法交給另一個團隊','adoption'),task('sd','capstone-research-stack','相同資源下比較方法')],
-  [task('sd','career','研究組合與下一季決策','handover'),task('sd','capstone-research-stack','用負面結果調整研究方向')]
+  [task('dsa','capstone-autograd-engine','從計算圖推導反向傳播','graph'),task('sd','capstone-research-stack','完成訓練各環節')],
+  [task('sd','capstone-research-reproduction','把論文主張寫成可反駁假說','hypothesis'),task('sd','capstone-research-stack','完整訓練與續跑','training')],
+  [task('sd','capstone-research-reproduction','配對多 seed 與消融實驗','paired-study'),task('sd','capstone-parallel-training','分散式模型與梯度對照','tensor')],
+  [task('sd','capstone-research-reproduction','提出延伸研究並交付評審','research-review'),task('sd','capstone-principal-strategy','研究投資與下一季決策','investment')]
  ]
 };
 const roleNotes={
@@ -66,6 +66,39 @@ const followups={
  'sd-20-access':['sd-16-auth','sd-review-choice-60'],
  'sd-22-release':['sd-16-precision','sd-review-choice-49']
 };
+const advanced=[
+ {id:'principal',title:'Principal Engineer',description:'沿著八季平台案例，交付策略、投資、遷移與跨團隊採用。',units:[
+  task('sd','capstone-principal-strategy','兩年技術方向','strategy'),
+  task('sd','capstone-principal-strategy','受限預算下的投資組合','investment'),
+  task('sd','capstone-principal-strategy','資料遷移、切換與回退','migration'),
+  task('sd','capstone-principal-strategy','平台契約與治理','governance'),
+  task('sd','capstone-principal-strategy','事故後的技術決策','incident'),
+  task('sd','capstone-principal-strategy','跨團隊採用與接班','adoption')
+ ]},
+ {id:'frontier',title:'Frontier AI Research Engineer',description:'從梯度引擎走到推論、平行訓練，再完成可重跑的研究。',units:[
+  task('dsa','capstone-autograd-engine','計算圖與反向拓撲','graph'),
+  task('dsa','capstone-autograd-engine','Broadcast、矩陣與梯度對照','gradients'),
+  task('dsa','capstone-autograd-engine','用自己的引擎訓練模型','training'),
+  task('dsa','capstone-autograd-engine','擴充運算子與程式評審','extension-review'),
+  task('sd','capstone-research-stack','Tokenizer、Attention 與 Optimizer','primitives'),
+  task('sd','capstone-research-stack','訓練、資料切分與續跑','training'),
+  task('sd','capstone-research-stack','GPU kernel 正確性與效能','gpu'),
+  task('sd','capstone-inference-engine','分頁 KV cache','cache'),
+  task('sd','capstone-inference-engine','連續批次與請求生命週期','scheduler'),
+  task('sd','capstone-inference-engine','Prefill、decode 與延遲取捨','latency'),
+  task('sd','capstone-parallel-training','張量平行的數值與梯度','tensor'),
+  task('sd','capstone-parallel-training','流水線與 microbatch','pipeline'),
+  task('sd','capstone-parallel-training','專家路由與跨 rank 交換','experts'),
+  task('sd','capstone-parallel-training','跨主機拓撲與通訊成本','topology'),
+  task('sd','capstone-parallel-training','故障恢復與等價續跑','recovery'),
+  task('sd','capstone-research-reproduction','閱讀論文並提出假說','hypothesis'),
+  task('sd','capstone-research-reproduction','凍結實驗規則與資料邊界','protocol'),
+  task('sd','capstone-research-reproduction','配對多 seed 與不確定性','paired-study'),
+  task('sd','capstone-research-reproduction','消融、反例與延伸方法','ablation'),
+  task('sd','capstone-research-reproduction','研究報告與獨立重跑','research-review')
+ ]}
+];
+function advancedFor(role,level){return advanced.filter(t=>t.id==='principal'?level>=3:role!=='swe'&&level>=1);}
 function stages(role){return common.map((s,i)=>({...s,id:String(i),level:levels[i],focus:roleNotes[role][i],tasks:work[role][i]}));}
-return {roles,levels,stages,sources,followups};
+return {roles,levels,stages,sources,followups,advanced,advancedFor};
 });

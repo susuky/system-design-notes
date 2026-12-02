@@ -29,3 +29,5 @@
 .eng-followup-answer summary{cursor:pointer;font-size:.88rem;line-height:1.7;padding:8px 0}
 .eng-followup-answer p{padding-top:8px}
 @media(max-width:380px){.eng-interview-picker{gap:10px}.eng-interview-picker select{padding-left:8px;font-size:.84rem}}
+
+.eng-projects{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(15rem,22rem);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:thin;margin-bottom:22px}.eng-project{scroll-snap-align:start;min-height:88px}.eng-projects:focus-within{scroll-snap-type:none}@media(max-width:600px){.eng-projects{grid-template-columns:none;grid-auto-columns:82%;margin-bottom:18px}.eng-project{padding:12px 16px}}

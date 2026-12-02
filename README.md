@@ -12,7 +12,7 @@
 
 ## 工程實戰：讓設計經過程序、網路與 GPU
 
-從側欄或訓練導覽進入 [工程實戰](index.html#engineering-path)。每個專案都有「教學」「作品與評審」「推理練習」，可直接下載離線 ZIP。
+從訓練導覽進入 [工程實戰](index.html#engineering-path)。每個專案都有「教學」「作品與評審」「推理練習」，可直接下載離線 ZIP。
 
 | 專案 | 實際操作與交付 |
 |---|---|
@@ -20,10 +20,28 @@
 | [上線、觀測與值班演練](practice/engineering/production_service/README.md) | 啟動服務、送負載、注入慢依賴與 503；分析使用者 SLI、burn rate、p99、父子 trace 與 OTLP 匯出。 |
 | [從反向傳播到分散式訓練](practice/engineering/ml_systems/README.md) | 手寫 autograd、因果 Transformer、文字訓練與續跑、配對 seed 消融、CPU／CUDA profiling、二／四程序 DDP。 |
 | [面試與工程交付](practice/engineering/career/README.md) | 六週交付可重現專案；練付款重試、LLM 事故、研究評審、英文說明、跨團隊分歧與投資決策。 |
+| [可靠工作佇列](practice/capstones/reliable-worker/README.md) | 交易、租約與 fencing；實測程序中止、重啟、HTTP 與多程序競爭。 |
+| [完整訓練系統](practice/capstones/research-stack/README.md) | 從 tokenizer、causal attention、optimizer 到訓練續跑、DDP 與 GPU kernel。 |
 
-共 20 個作品交付階段、24 道開放推理題。完成作品與條件自查後，可下載含該版本作品的評審 HTML；評審離線填寫並下載 JSON，再由作者匯回。修改作品會要求重新自查，前一版評語留在歷史紀錄。計時面試保存草稿、提示使用與每一輪結果；七天後回顧已交付的作品。
+工程實戰共 10 個專案、48 個作品交付階段、70 道開放推理題。完成作品與條件自查後，可下載含該版本作品的評審 HTML；評審離線填寫並下載 JSON，再由作者匯回。修改作品會要求重新自查，前一版評語留在歷史紀錄。計時面試保存草稿、提示使用與每一輪結果；七天後回顧已交付的作品。
 
 工程進度接入「今天」「我的進展」、全站搜尋與 JSON／Markdown 匯出。課文另有靜態閱讀與列印入口。從工程量測繼續進入 [Principal](index.html#principal-lab)，把結果寫進 RFC、事故決策、研究投資與跨團隊採用計畫。
+
+## Principal 與 Frontier AI：完成可評審的作品
+
+在 [學習路徑](index.html#learning-path) 選擇工程方向與階段，依路線直接打開對應作品。Principal 進度以 **6 份作品**計算，Frontier AI 以跨兩課的 **20 份作品**計算；每一份都要完成實作與自查，匯出評審檔，並匯回對目前版本的評審結果。修改作品後，該項會回到修訂狀態。
+
+| 進階專案 | 要完成的工作 | 深入講義 |
+|---|---|---|
+| [自動微分引擎](../data-structures-algorithms-notes/index.html?project=capstone-autograd-engine&projectTab=learn#engineering-path) | 實作計算圖、broadcast 與矩陣梯度，用自己的引擎訓練模型。 | [自動微分工作簿](../data-structures-algorithms-notes/docs/autograd-workbook.md) |
+| [Principal 技術策略](index.html?project=capstone-principal-strategy&projectTab=learn#engineering-path) | 完成八季投資取捨、資料遷移、平台治理、事故決策與跨團隊採用。 | [Principal 工作簿](docs/principal-engineering-workbook.md) |
+| [連續批次推論引擎](index.html?project=capstone-inference-engine&projectTab=learn#engineering-path) | 寫出分頁 KV、排程、EOS 與取消，量測實際延遲。 | [推論與平行訓練](docs/frontier-systems-workbook.md) |
+| [平行訓練與故障恢復](index.html?project=capstone-parallel-training&projectTab=learn#engineering-path) | 拆解 TP、PP、EP，對照輸出與梯度，演練跨程序故障續訓。 | [推論與平行訓練](docs/frontier-systems-workbook.md) |
+| [論文復現與原創延伸](index.html?project=capstone-research-reproduction&projectTab=learn#engineering-path) | 定義假說、執行配對多 seed 與消融，解讀結果並交付研究報告。 | [研究方法工作簿](docs/research-methods-workbook.md) |
+
+從專案的「教學」下載 ZIP，依包內 README 建立自己的實作並執行。把結果 JSON 匯入「我的進展 → 兩課學習護照」，再將程式、命令、量測與決策放到對應作品供評審。兩套資料夾並排存放，即可沿路線跨課開啟；換裝置時用學習護照合併成果。
+
+[完整路線、交付順序與驗收方式](docs/advanced-curriculum.md)
 
 ## Principal Engineer：從技術方案走到跨團隊交付
 
@@ -265,12 +283,19 @@ node tests/test_training.js
 node tests/test_learning_coach.js
 node tests/test_progress_transfer.js
 node tests/test_engineering_path.js
+node tests/test_growth_path.js
 python tests/test_engineering_projects.py
+python tests/test_capstone_projects.py
+python tests/test_principal_strategy.py
+python tests/test_frontier_systems.py
+python tests/test_research_reproduction.py
 node tests/test_design_studio.js
 node tests/test_architecture_workbench.js
 ```
 
 內容測試核對全部 122 個單元、134 題與教材入口。模型測試涵蓋原有六個逐步實驗、16 個章內情境、六個即時模擬、AI 工作台，以及設計工作室的容量、成本與故障計算。架構測試另外檢查連線、共用容量、斷開路徑、故障域、重送、排隊恢復、契約與評分；進度測試核對草稿、作答、提示紀錄與合併結果。
+
+新進階專案測試會解壓當次建置 HTML 內的真實下載檔，再執行學員流程。請先執行 python build.py；自動微分使用 NumPy，訓練、推論及研究實驗使用 PyTorch，套件需求與執行方式列在各專案 README。
 
 ### 真實瀏覽器
 
@@ -291,6 +316,9 @@ node tests/test_learning_experience.js
 node tests/test_course_sync_browser.js
 node tests/test_engineering_browser.js
 node tests/test_interview_browser.js
+node tests/test_growth_browser.js
+node tests/test_advanced_curriculum_browser.js
+node tests/test_ux_review_browser.js
 node tests/test_engineering_storage_browser.js
 ```
 

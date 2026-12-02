@@ -260,6 +260,7 @@
       const nav=el('div',null,'eng-tabs');nav.setAttribute('role','group');nav.setAttribute('aria-label','專題步驟');
       for(const [tab,label]of [['learn','教學'],['build','作品與評審'],['practice',m.interview?'模擬面試':'推理練習']]){const b=btn(label,()=>open(m.id,tab));b.dataset.engTab=tab;b.setAttribute('aria-pressed',String(state.tab===tab));nav.append(b);}
       host.append(head,picker,intro,nav,output);
+      const selected=picker.querySelector('[aria-pressed="true"]');if(selected)picker.scrollLeft=selected.offsetLeft-picker.offsetLeft;
       if(state.tab==='build')renderBuild(m);else if(state.tab==='practice')renderPractice(m);else renderLearn(m);
       const other=course==='dsa'?'../system-design-notes/index.html#engineering-path':'../data-structures-algorithms-notes/index.html#engineering-path';
       const footer=el('p',null,'eng-cross');footer.append(link(course==='dsa'?'接著做 Raft、服務營運與模型訓練':'補齊並行、效能與程式碼維護',other));host.append(footer);
@@ -271,18 +272,19 @@
       const source=$('eng-lesson-'+m.id);if(source){const lesson=source.cloneNode(true);lesson.removeAttribute('id');lesson.classList.add('eng-lesson');for(const node of lesson.querySelectorAll('[id]'))node.id='eng-live-'+node.id;for(const a of lesson.querySelectorAll('a[href^="#"]'))a.href='#eng-live-'+a.getAttribute('href').slice(1);host.append(lesson);}
       const actions=el('div',null,'training-actions');actions.append(btn('開始第一項實作',()=>open(m.id,'build'), 'button primary'),btn(m.interview?'開始模擬面試':'用新情境練一次',()=>open(m.id,'practice')));host.append(actions);
     }
+    const checkpointLabel=row=>row.completedAt?'自查完成':(row.artifact.trim()||row.checks.some(Boolean))?'進行中':'尚未開始';
     function renderBuild(m){
       const progress=el('p',m.checkpoints.filter(c=>getCheckpoint(m,c).completedAt).length+' / '+m.checkpoints.length+' 項自查完成','eng-progress');host.append(progress);
       const next=nextAction(state,[m],Date.now()), wanted=new URL(win.location.href).searchParams.get('projectStep')||next?.checkpoint?.id||m.checkpoints[0]?.id;
       for(const [i,c] of m.checkpoints.entries()){
         let row=getCheckpoint(m,c);const section=el('details',null,'eng-checkpoint');section.open=c.id===wanted;section.dataset.engCheckpoint=c.id;
-        const summary=el('summary');summary.append(el('strong',String(i+1).padStart(2,'0')+'　'+c.title),el('span',row.completedAt?'自查完成':'進行中'));section.append(summary);
+        const summary=el('summary');summary.append(el('strong',String(i+1).padStart(2,'0')+'　'+c.title),el('span',checkpointLabel(row)));section.append(summary);
         const body=el('div',null,'eng-checkpoint-body');body.append(el('p',c.deliverable));
         const label=el('label','作品與執行結果');const input=el('textarea');input.rows=8;input.value=row.artifact;input.placeholder='貼上程式或作品位置、實際輸出，以及你做這個決定的理由。';input.dataset.engArtifact=c.id;label.append(input);body.append(label);
         const saved=el('p','草稿會隨輸入儲存。','eng-save');saved.setAttribute('role','status');
-        let visibleArtifact=row.artifact;input.oninput=()=>{saveCheckpoint(m,c,{artifact:input.value},visibleArtifact);visibleArtifact=input.value;summary.lastChild.textContent='進行中';saved.textContent=storageError||'草稿已儲存';};
+        let visibleArtifact=row.artifact;input.oninput=()=>{saveCheckpoint(m,c,{artifact:input.value},visibleArtifact);visibleArtifact=input.value;summary.lastChild.textContent=checkpointLabel(getCheckpoint(m,c));saved.textContent=storageError||'草稿已儲存';};
         const checks=el('fieldset',null,'eng-checks');checks.append(el('legend','驗收條件'));
-        c.criteria.forEach((criterion,index)=>{const l=el('label'),check=el('input');check.type='checkbox';check.checked=row.checks[index];check.dataset.engCheck=String(index);check.onchange=()=>{const current=getCheckpoint(m,c),values=current.checks.slice();values[index]=check.checked;saveCheckpoint(m,c,{checks:values});summary.lastChild.textContent='進行中';saved.textContent=storageError||'草稿已儲存';};l.append(check,el('span',criterion));checks.append(l);});body.append(checks,saved);
+        c.criteria.forEach((criterion,index)=>{const l=el('label'),check=el('input');check.type='checkbox';check.checked=row.checks[index];check.dataset.engCheck=String(index);check.onchange=()=>{const current=getCheckpoint(m,c),values=current.checks.slice();values[index]=check.checked;saveCheckpoint(m,c,{checks:values});summary.lastChild.textContent=checkpointLabel(getCheckpoint(m,c));saved.textContent=storageError||'草稿已儲存';};l.append(check,el('span',criterion));checks.append(l);});body.append(checks,saved);
         const actions=el('div',null,'training-actions');actions.append(btn('完成自查',()=>{try{project(m).checkpoints[c.id]=complete(getCheckpoint(m,c),Date.now());save();render();status('自查完成，七天後回顧這份作品。');}catch(e){saved.textContent=e.message;}} ,'button primary'));
         actions.append(btn('下載評審頁',()=>{const current=getCheckpoint(m,c);if(!current.completedAt){saved.textContent='完成自查後，就能把這個版本交給評審。';return;}download(m.id+'-'+c.id+'-review.html',reviewPage(m,c,current),'text/html;charset=utf-8');saved.textContent='已下載評審頁；評審可離線填寫並下載回饋。';}));body.append(actions);
         const importLabel=el('label','匯入評審回饋','eng-import');const file=el('input');file.type='file';file.accept='.json,application/json';file.dataset.engFeedback=c.id;importLabel.append(file);body.append(importLabel);
