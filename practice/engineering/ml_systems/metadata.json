@@ -1,0 +1,185 @@
+{
+  "id": "ml-systems",
+  "title": "從反向傳播到分散式訓練",
+  "subtitle": "親手訓練、消融、找熱點，驗證多程序更新",
+  "level": "Senior → Staff / AI Engineer",
+  "minutes": 360,
+  "prerequisites": [
+    "Python 函式與類別",
+    "鏈式法則、向量與矩陣乘法",
+    "訓練／驗證／測試集的用途"
+  ],
+  "outcomes": [
+    "寫出會累加共享路徑的 scalar autograd，通過數值梯度檢查",
+    "以固定切分及 paired seeds 比較表示能力的收益",
+    "訓練因果 Transformer，驗證前綴不受未來 token 影響",
+    "用 CPU／CUDA trace、tokens/s 與 memory 決定優化順序",
+    "啟動真實 DDP 程序，對照中央 SGD 並估算 collective 成本",
+    "交付可重跑實驗與同儕提出的反例"
+  ],
+  "commands": [
+    "python test_core.py",
+    "python autograd.py",
+    "python experiment.py --quick",
+    "python check_exercises.py --solution starter",
+    "python test_torch.py",
+    "python tiny_transformer.py --device cpu --steps 180 --ablate",
+    "python profile_model.py --device cpu --batch 32",
+    "python ddp_lab.py --world 2",
+    "python train_text.py --steps 120",
+    "python test_text.py"
+  ],
+  "references": [
+    {
+      "title": "PyTorch Autograd mechanics",
+      "url": "https://docs.pytorch.org/docs/stable/notes/autograd.html"
+    },
+    {
+      "title": "PyTorch Reproducibility",
+      "url": "https://docs.pytorch.org/docs/stable/notes/randomness.html"
+    },
+    {
+      "title": "Attention Is All You Need",
+      "url": "https://arxiv.org/abs/1706.03762"
+    },
+    {
+      "title": "PyTorch Profiler",
+      "url": "https://docs.pytorch.org/tutorials/recipes/recipes/profiler_recipe.html"
+    },
+    {
+      "title": "Scaled Dot Product Attention",
+      "url": "https://docs.pytorch.org/tutorials/intermediate/scaled_dot_product_attention_tutorial.html"
+    },
+    {
+      "title": "Distributed Data Parallel",
+      "url": "https://docs.pytorch.org/tutorials/intermediate/ddp_tutorial.html"
+    },
+    {
+      "title": "torch.distributed",
+      "url": "https://docs.pytorch.org/docs/stable/distributed.html"
+    }
+  ],
+  "exercises": [
+    {
+      "id": "shared-gradient",
+      "title": "沿兩條路傳梯度",
+      "prompt": "x=3，t=x*x，L=t*t+t。求 dL/dx，並解釋把 += 改成 = 時會錯在哪裡。",
+      "hint": "先求 dL/dt，再把 t=x*x 的兩條邊各自算一次。",
+      "answer": "dL/dt=2*9+1=19；兩條邊各有 19*3=57，總和 114。指定值會覆蓋其他路徑的貢獻。"
+    },
+    {
+      "id": "stable-loss",
+      "title": "大 logits 的交叉熵",
+      "prompt": "z=1000、label=0 時，為何 log(1+exp(z)) 會出錯？寫出有限且數值穩定的形式。",
+      "hint": "先提出較大的指數，讓真正計算的 exp 參數不大於 0。",
+      "answer": "exp(1000) 溢位。softplus(z)=max(z,0)+log1p(exp(-abs(z)))；BCE=softplus(z)-label*z，此處約 1000，梯度約 1。"
+    },
+    {
+      "id": "split-leakage",
+      "title": "反向序列洩漏",
+      "prompt": "訓練有 (3,11)，驗證有 (11,3)。這對交替序列任務造成什麼偏差？如何切分？",
+      "hint": "把順序換掉後，模型是否已知道相同配對？",
+      "answer": "模型已見過同一配對，驗證會偏向配對記憶。先用排序後的 unordered pair 分組，再整組切 train/validation/test。"
+    },
+    {
+      "id": "future-leakage",
+      "title": "檢查因果性",
+      "prompt": "對兩筆前 3 個 token 相同、後面不同的序列，哪個模型輸出應完全一致？如何再用梯度驗證？",
+      "hint": "第 i 個 causal output 的依賴範圍到哪裡？",
+      "answer": "前 3 個位置的 logits 應一致；對第 i 個輸出求導，所有位置 j>i 的 input gradient 應為 0。"
+    },
+    {
+      "id": "paired-ablation",
+      "title": "解讀五個 seeds",
+      "prompt": "新增功能只讓一個 seed 大幅進步，其餘持平或退步。下一個實驗怎麼設計？",
+      "hint": "把同 seed 的結果成對比較，檢查收益是否來自不穩定的初始化。",
+      "answer": "報全部 paired differences、平均與離散程度，檢查學習曲線及失敗切片；固定資料與計算預算，測試針對不穩定原因的單一改動，再重跑全部 seeds。"
+    },
+    {
+      "id": "ddp-weighting",
+      "title": "不等量的 rank 資料",
+      "prompt": "兩個 ranks 分別有 3 與 5 筆資料，DDP 平均 local mean gradients。各自 loss 應乘多少才能對齊全 8 筆的平均？",
+      "hint": "使每筆樣本在最後的係數都是 1/8。",
+      "answer": "rank 0 乘 2*3/8=0.75，rank 1 乘 2*5/8=1.25；DDP 再平均兩份梯度後，每筆權重都是 1/8。"
+    },
+    {
+      "id": "ring-budget",
+      "title": "四張 GPU 的通訊預算",
+      "prompt": "400 MiB 梯度、4 ranks、100 Gbit/s、每輪 5 μs。每 rank 傳送多少，理想 ring 通訊多久？",
+      "hint": "兩階段共有 2(N-1) 輪；傳送量為 2(N-1)S/N，Gbit/s 要除以 8。",
+      "answer": "每 rank 傳送 600 MiB。bandwidth 約 50.331648 ms，latency 0.03 ms，總計 50.361648 ms。"
+    },
+    {
+      "id": "profile-decision",
+      "title": "GPU 比 CPU 慢時怎麼查",
+      "prompt": "小 batch 的 CUDA step 比 CPU 慢，trace 有許多短 kernel 和空檔。選兩個最便宜的區辨實驗。",
+      "hint": "分別改每次工作的大小與 kernel 數量，保持數值任務一致。",
+      "answer": "增加 batch 比較 tokens/s 與峰值記憶體；把 manual attention 換成 SDPA，先通過數值對照再看 kernel 次數和 step time。CUDA 計時前後同步，且先 warm up。"
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "gradients",
+      "title": "修好梯度與遮罩",
+      "deliverable": "starter.py 與六項行為檢查結果",
+      "criteria": [
+        "乘法鏈式法則包含負數、0 與 upstream gradient",
+        "因果遮罩阻擋未來權重，大 logits 保持有限",
+        "能手算共享節點的 114 梯度，且解釋 += 的用途"
+      ]
+    },
+    {
+      "id": "ablation",
+      "title": "完成五種種子的消融",
+      "deliverable": "ablation.json 與假設、paired differences、失敗樣本",
+      "criteria": [
+        "固定 train/validation/test IDs，設定以 validation 選擇",
+        "報五個 seeds 及平均與離散程度",
+        "提出一個使改善失效的資料條件並實測"
+      ]
+    },
+    {
+      "id": "transformer",
+      "title": "訓練因果 Transformer",
+      "deliverable": "三個 seeds 的 attention/no_attention 比較與測試結果",
+      "criteria": [
+        "保留 token pair 與反向 pair 的分組切分",
+        "說明位置 0 不評分的原因",
+        "前綴不受未來 token 影響，未來輸入梯度為 0",
+        "checkpoint 再載入後保持預測",
+        "文字語料以文件切分，checkpoint 續訓與連續訓練參數一致"
+      ]
+    },
+    {
+      "id": "profiling",
+      "title": "找出實際效能熱點",
+      "deliverable": "至少兩種 batch 的 trace、step time、tokens/s 與 memory 比較",
+      "criteria": [
+        "warm up 與 CUDA 同步位置正確",
+        "指出前三個 self-time 熱點與瓶頸原因",
+        "一項改動先驗證數值，再比較效能及記憶體"
+      ]
+    },
+    {
+      "id": "distributed",
+      "title": "對齊分散式與中央更新",
+      "deliverable": "DDP rank 報告、中央參數誤差及 ring 成本推導",
+      "criteria": [
+        "真實 2 或 4 程序的參數一致",
+        "全資料 SGD 與 DDP 差異符合測試容許值",
+        "正確推導不等量 rank 的 loss 權重",
+        "解釋增加 ranks 後計算與通訊如何改變"
+      ]
+    },
+    {
+      "id": "review",
+      "title": "完成一次同儕實驗審查",
+      "deliverable": "report.md、reviewer 反例及修正後的重跑結果",
+      "criteria": [
+        "reviewer 可依命令重跑並取得一致結論",
+        "一個假設接受反例挑戰，必要時調整採用條件",
+        "下一個實驗有明確主要 metric、運算預算與預期決策"
+      ]
+    }
+  ]
+}

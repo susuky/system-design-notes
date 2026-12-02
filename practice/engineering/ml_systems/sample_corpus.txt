@@ -1,0 +1,47 @@
+A training example contains inputs and targets. A language model reads a prefix and predicts the next token. The target is shifted by one position. The causal mask blocks information from future positions.
+
+A validation set helps choose model settings. A test set estimates performance after those choices. Documents from the same source should remain in the same split when their content is closely related.
+
+A gradient describes a local change in loss. The chain rule connects small derivatives along a computation graph. When a variable feeds several operations, its gradient receives contributions from all paths.
+
+A stable softmax subtracts the largest score before exponentiation. This leaves the normalized probabilities unchanged. Very large positive scores would otherwise overflow the floating point representation.
+
+A cache can reduce repeated computation. Every cache needs a rule for freshness and invalidation. A fast stale answer may violate the product requirement, so the desired consistency determines the policy.
+
+A queue separates producers from consumers. Backpressure keeps memory and latency bounded when consumers slow down. Retry policies should account for deadlines and duplicate work.
+
+A distributed log preserves an ordered sequence of committed entries. Replicas exchange messages and recover from failures. A quorum prevents conflicting leaders from committing incompatible histories.
+
+An incident begins with an observable symptom. The operator checks the recent change and the service indicators. Recovery restores a useful service before the team investigates every contributing cause.
+
+A performance profile identifies where execution time is spent. A small input may be dominated by setup costs. A large input may be limited by memory bandwidth or arithmetic throughput.
+
+A checkpoint includes the model and optimizer state. Resuming also needs the data sampling state to continue the same sequence of updates. A comparison with uninterrupted training can expose a missing state.
+
+A matrix multiplication reuses data across many arithmetic operations. A sequence of small kernels may spend more time launching work than doing arithmetic. Fusion can reduce this overhead.
+
+A useful experiment changes one main factor at a time. The hypothesis states what observation would support or reject it. Repeating several seeds shows sensitivity to initialization and sampling.
+
+A service level objective defines a measurable target over a time window. An error budget connects reliability with release decisions. Fast recovery and controlled rollout reduce the impact of a bad change.
+
+A data parallel worker processes a subset of the batch. Workers average their gradients before the optimizer step. Unequal local batch sizes require appropriate weighting of local losses.
+
+A ring reduction moves chunks between neighboring workers. Reduce scatter accumulates partial results. All gather then makes the complete result available on every worker.
+
+A model may learn a shortcut that works in training and fails after deployment. Error slices help identify the conditions behind the failure. A small counterexample can reveal a more useful fix than another broad benchmark.
+
+A design review should expose assumptions and tradeoffs. The reviewer asks for an alternative and a failure case. The resulting decision explains what evidence would cause the team to change direction.
+
+A local benchmark uses a fixed workload and environment. Warmup separates initialization from steady execution. A GPU timer must account for asynchronous work rather than measuring only launch latency.
+
+A transaction groups related changes under a correctness rule. Concurrent execution can create anomalies when the isolation level permits them. A minimal schedule makes the anomaly easier to understand.
+
+A retrieval system selects candidate documents before ranking them. Permissions and deletion rules affect which candidates are eligible. Evaluation should include queries with no supported answer.
+
+A memory allocation may outlive the operation that created it. Profiling peak memory reveals when several large tensors coexist. Reducing one temporary buffer may matter more than shrinking model weights.
+
+A practical debugging session begins with a reproducible failure. The engineer reduces the input while preserving the error. The resulting regression test explains the behavior that must remain correct.
+
+A research result needs enough detail for another person to repeat the experiment. Report the data split, computation budget, failed runs and selected metric. A convincing explanation connects the intervention to the measured change.
+
+A curriculum becomes useful through repeated practice. Small exercises build local skill, while longer projects require integration. Feedback on actual artifacts reveals gaps that a completed reading list can miss.
