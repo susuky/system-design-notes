@@ -233,3 +233,60 @@ article[data-reading-view="unit"]>header.chapter-overview{display:none}
  :root,:root[data-theme="dark"],:root:has(body[data-course="dsa"]),:root[data-theme="dark"]:has(body[data-course="dsa"]){color-scheme:light;--paper:#fff;--surface:#fff;--ink:#000;--muted:#333;--line:#bbb;--accent:#143b36;--accent-deep:#143b36;--mark:#eee;--tint:#f1f3f1;--warm:#f5f5f5;}
  .algorithm-lab .lab-stage{display:block!important;}
 }
+
+/* Keep the unit strip below the pinned reader controls after anchor navigation. */
+html:has(body.is-reading) { scroll-padding-top:232px; }
+.js .lesson-unit > h3:first-child { scroll-margin-top:0; }
+.lesson-unit > h3:focus { outline:none; }
+.lesson-unit > h3:focus-visible {
+  text-decoration:underline;
+  text-decoration-thickness:2px;
+  text-underline-offset:.2em;
+}
+.reader-tools { padding-block:10px; }
+.reading-view button,.reader-tool-buttons > button {
+  min-block-size:44px;
+  min-inline-size:44px;
+}
+.unit-steps a {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-block-size:44px;
+  min-inline-size:44px;
+}
+.sidebar-links .home-link { min-block-size:44px; }
+.topic-toc > summary { min-block-size:44px; display:flex; align-items:center; }
+@media (max-width:650px) {
+  html:has(body.is-reading) { scroll-padding-top:192px; }
+  .topbar { gap:6px; }
+  .topbar .brand { min-inline-size:0; line-height:1.4; }
+  .topbar .menu-button,.topbar .search-trigger {
+    inline-size:44px;
+    min-inline-size:44px;
+    min-block-size:44px;
+    padding:10px;
+  }
+  .topbar .theme-control select { min-block-size:44px; max-inline-size:76px; }
+  .reader-tools { min-block-size:60px; padding-block:4px; }
+  .reader-tool-buttons {
+    display:grid;
+    grid-template-columns:94px minmax(0,1fr) minmax(0,1fr);
+    gap:4px;
+  }
+  .reading-view { padding:2px; margin:0; }
+  .reading-view button { padding-inline:4px; }
+  .reader-tool-buttons > .small-button {
+    justify-content:center;
+    padding:5px 3px;
+    gap:4px;
+    white-space:nowrap;
+  }
+  .reader-tool-buttons > .small-button svg { inline-size:13px; block-size:13px; }
+  .unit-steps { padding-top:0; gap:4px; }
+  .unit-steps a { padding:8px 0; }
+}
+
+html:has(body.is-reading[data-reading-view="chapter"]) { scroll-padding-top:144px; }
+
+.chapter-map .map-summary { display:block; }

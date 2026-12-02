@@ -2,3 +2,31 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 #learning-hub:focus,#practice-session:focus,#learning-path:focus,#main-content:focus,#course-home:focus{outline:none}
+
+/* Daily practice has one primary action; all training destinations stay visible. */
+.training-nav a { min-block-size:44px; display:flex; align-items:center; justify-content:center; }
+.training-secondary-action { min-block-size:44px; padding:8px 4px; margin:0; font-size:.85rem; }
+.training-actions .training-secondary-action:hover { text-decoration:underline; background:transparent; }
+@media (max-width:600px) {
+  .learning-hub > .training-nav {
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:0;
+    overflow:visible;
+    margin-bottom:16px;
+  }
+  .learning-hub > .training-nav a {
+    white-space:normal;
+    overflow-wrap:normal;
+    font-size:.72rem;
+    line-height:1.5;
+    padding:8px 2px;
+    border-bottom-width:2px;
+  }
+  #learning-today .training-heading h2 { font-size:1.5rem; }
+  #learning-today .training-plan .training-actions { align-items:center; }
+  .training-secondary-action { padding-inline:2px; font-size:.8rem; }
+}
+
+/* The course map and daily practice are separate destinations. */
+.js #course-home:has(> .course-overview:not([hidden])) > #learning-hub { display:none; }
