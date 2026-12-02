@@ -154,18 +154,20 @@ fs.mkdirSync(shots,{recursive:true});
   assert((await page.locator('#practice-content').innerText()).includes('這一組完成了'));
   assert.equal(await page.getByRole('button',{name:'選其他練習',exact:true}).isVisible(),true);
  });
- await check('sidebar highlights the current workshop, training and course map',async()=>{
-  await page.locator('#sidebar a[href="#engineering-workshop"]').click();
+ await check('training navigation highlights its page and the sidebar keeps its learning parent',async()=>{
+  await page.locator('.training-nav a[href="#engineering-workshop"]').click();
   await page.locator('#engineering-workshop').waitFor({state:'visible'});
-  assert.equal(await page.locator('#sidebar a[href="#engineering-workshop"]').getAttribute('aria-current'),'page');
-  assert.equal(await page.locator('#sidebar a[href="#learning-hub"]').getAttribute('aria-current'),null);
+  assert.equal(await page.locator('.training-nav a[href="#engineering-workshop"]').getAttribute('aria-current'),'page');
+  assert.equal(await page.locator('#sidebar a[href="#learning-hub"]').getAttribute('aria-current'),'page');
   await page.locator('#sidebar a[href="#learning-hub"]').click();
   await page.locator('#learning-today').waitFor({state:'visible'});
   assert.equal(await page.locator('#sidebar a[href="#learning-hub"]').getAttribute('aria-current'),'page');
-  assert.equal(await page.locator('#sidebar a[href="#engineering-workshop"]').getAttribute('aria-current'),null);
+  assert.equal(await page.locator('.training-nav a[href="#learning-hub"]').getAttribute('aria-current'),'page');
+  assert.equal(await page.locator('.training-nav a[href="#engineering-workshop"]').getAttribute('aria-current'),null);
   await page.locator('#sidebar a[href="#course-home"]').click();
   await page.locator('#sidebar a[href="#course-home"][aria-current="page"]').waitFor({state:'attached'});
   assert.equal(await page.locator('#sidebar a[href="#course-home"]').getAttribute('aria-current'),'page');
+  assert.equal(await page.locator('#sidebar a[href="#learning-hub"]').getAttribute('aria-current'),null);
  });
  for(const width of [390,320]){
   await check('mobile '+width+' navigation, quiz, progress and workshop fit viewport',async()=>{

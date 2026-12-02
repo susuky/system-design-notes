@@ -27,9 +27,20 @@
 
 工程進度接入「今天」「我的進展」、全站搜尋與 JSON／Markdown 匯出。課文另有靜態閱讀與列印入口。從工程量測繼續進入 [Principal](index.html#principal-lab)，把結果寫進 RFC、事故決策、研究投資與跨團隊採用計畫。
 
+
+## Principal：帶人做出更好的決定
+
+[開始領導情境](index.html?project=capstone-principal-leadership&projectTab=build&projectStep=listen#engineering-path)：練習聆聽、主持分歧、向上溝通、授權與教練、事故溝通，以及組織採用。六個主題各有三組限制；先提出決定，再處理新事件，把首次提案、修訂與交接帶回作品。
+
+評審頁提供逐項四級量表、具體證據、變更條件答辯與採用情境。收到回饋後優先修訂；修改作品會保留舊版評語，最新作品重新評閱。演練草稿、過去決定與正式作品隨進度一起保存。
+
+選定 Junior 到 Principal 的工程方向後，今天的訓練會接到對應作品，依未完成練習、錯題新情境、到期複習與待修訂作品安排。新學員可以直接從首組題目開始。
+
+[後訓練專題](index.html?project=capstone-post-training&projectTab=learn#engineering-path) 提供可在 CPU 執行的 DPO、群組切分、成對評估、reward hacking 反例與發布取捨；[選擇深入領域](docs/career-specializations.md) 對應研究、ML 基礎設施、推論、後訓練與即時系統的作品。
+
 ## Principal 與 Frontier AI：完成可評審的作品
 
-在 [學習路徑](index.html#learning-path) 選擇工程方向與階段，依路線直接打開對應作品。Principal 進度以 **6 份作品**計算，Frontier AI 以跨兩課的 **20 份作品**計算；每一份都要完成實作與自查，匯出評審檔，並匯回對目前版本的評審結果。修改作品後，該項會回到修訂狀態。
+在 [學習路徑](index.html#learning-path) 選擇工程方向與階段，依路線直接打開對應作品。Principal 包含 **6 份領導情境作品與 6 份技術策略作品**，Frontier AI 以跨兩課的 **27 份作品**計算；每一份都要完成實作與自查，匯出評審檔，並匯回對目前版本的評審結果。修改作品後，該項會回到修訂狀態。
 
 | 進階專案 | 要完成的工作 | 深入講義 |
 |---|---|---|

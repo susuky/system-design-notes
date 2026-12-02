@@ -15,7 +15,7 @@ const progressSource=fs.readFileSync(path.join(here,'../source/progress-transfer
 const visualsSource=fs.readFileSync(path.join(here,'../source/visuals.js'),'utf8');
 const checks=[];
 function pass(label){checks.push(label);}
-function createEnvironment({denied=false,hash='',mobile=false,saved=null,prepare=null}={}){
+function createEnvironment({denied=false,hash='',mobile=false,saved=null,prepare=null,loaded=true}={}){
   let doc;let seq=0;let nextTimer=1;const timers=new Map();const listeners={};const savedStorage=new Map();if(saved)savedStorage.set('system-design-textbook-v1',saved);
   class TextNode {
     constructor(value){this.nodeType=3;this.value=value;this.parentElement=null;this.order=seq++;}
@@ -75,7 +75,7 @@ function createEnvironment({denied=false,hash='',mobile=false,saved=null,prepare
     showModal(){this.open=true;}close(){if(!this.open)return;this.open=false;const id=nextTimer++;timers.set(id,{fn:()=>this.dispatch('close'),delay:0});}
   }
   function from(node){if(typeof node==='string')return new TextNode(node);const e=new Element(node.tag,node.attrs);e.append(...node.children.map(from));if(e.tagName==='SELECT'){const options=e.querySelectorAll('option');e.value=(options.find(o=>o.hasAttribute('selected'))||options[0])?.attrs.value||'';}return e;}
-  doc=from(tree);doc.documentElement=doc.querySelector('html');doc.body=doc.querySelector('body');doc.activeElement=doc.body;doc.title='';const idIndex=new Map(doc.querySelectorAll('[id]').map(el=>[el.id,el]));doc.getElementById=id=>idIndex.get(id)||doc.querySelector('#'+id);doc.createElement=tag=>new Element(tag);doc.createTextNode=t=>new TextNode(t);doc.addEventListener=(type,fn)=>{(listeners['document:'+type]||=[]).push(fn);};
+  doc=from(tree);doc.documentElement=doc.querySelector('html');doc.body=doc.querySelector('body');doc.activeElement=doc.body;doc.title='';doc.readyState=loaded?'complete':'loading';const idIndex=new Map(doc.querySelectorAll('[id]').map(el=>[el.id,el]));doc.getElementById=id=>idIndex.get(id)||doc.querySelector('#'+id);doc.createElement=tag=>new Element(tag);doc.createTextNode=t=>new TextNode(t);doc.addEventListener=(type,fn)=>{(listeners['document:'+type]||=[]).push(fn);};
   doc.dispatchEvent=event=>{for(const fn of listeners['document:'+event.type]||[])fn(event);return !event.defaultPrevented;};
   doc.createTreeWalker=root=>{const nodes=root.querySelectorAll('*');let i=0;return{nextNode:()=>nodes[i++]||null};};
   prepare?.(doc);
@@ -93,6 +93,11 @@ function createEnvironment({denied=false,hash='',mobile=false,saved=null,prepare
     key(key){const e={key,target:doc.activeElement,preventDefault(){}};for(const f of listeners['document:keydown']||[])f(e);},
   };
 }
+const loading=createEnvironment({hash:'#chapter-01',loaded:false}),loadingChapter=loading.$('chapter-01');
+assert.notEqual(loading.doc.activeElement,loadingChapter);
+loading.doc.readyState='complete';loading.event('load');
+assert.equal(loading.doc.activeElement,loadingChapter);assert.ok(loadingChapter._scroll);
+pass('Initial chapter focus waits for document load, then scrolls and focuses its target');
 const e=createEnvironment();const $=e.$;
 const courseMeta=JSON.parse($('course-meta').textContent), unitCount=courseMeta.reduce((total,chapter)=>total+chapter.topics.length,0);
 assert.equal($('course-home').hidden,false);assert.equal($('reader').hidden,true);assert.equal(e.doc.body.classList.contains('no-js'),false);pass('Home route initializes with all 24 chapters in the embedded DOM');
