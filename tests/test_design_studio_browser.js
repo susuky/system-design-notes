@@ -39,7 +39,7 @@ const html='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name
           assert.equal(await page.locator('[data-ds-stage-status='+stage.id+']').innerText(),'通過',s.id+' '+stage.id);
           if(width<=1000){const box=await page.locator('.ds-results').boundingBox();assert.ok(box.y>=0&&box.y<300,'mobile result scroll '+box.y);}
         }
-        assert.ok((await page.locator('.ds-verdict').innerText()).includes('專題驗收完成'));groups++;
+        assert.ok((await page.locator('.ds-verdict').innerText()).includes('三階段數值通過'));groups++;
         const attempts=await page.evaluate(()=>window.attempts);
         assert.equal(attempts.at(-1).passed,true);assert.equal(attempts.at(-1).score,1);assert.equal(attempts.at(-1).assisted,true);
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'overflow '+width+' '+s.id);groups++;
@@ -69,8 +69,17 @@ const html='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name
       await page.locator('.ds-form button[type=submit]').click();
       await page.locator('.ds-reasoning summary').click();
       for(const [key,text]of Object.entries({requirements:'40 queries/s；只用目前 ACL',estimate:'兩個存活檢索副本：60 queries/s',failure:'資料庫離線時拒絕未授權查詢',validation:'注入刪除與撤銷事件'}))await page.fill('[data-ds-reasoning='+key+']',text);
+      await page.locator('.ds-rubric summary').click();
+      for(const f of studio.reasoningFields){await page.selectOption('[data-ds-review-level='+f.key+']','2');await page.fill('[data-ds-review-evidence='+f.key+']','比較兩個 AZ 的容量、撤銷重播與停止門檻。');}
       await page.locator('[data-ds-action=critique]').click();
       assert.ok((await page.locator('.ds-critique').innerText()).includes('架構追問'));
+      assert.ok((await page.locator('.ds-critique').innerText()).includes('5 / 5'));
+      await page.fill('#ds-notes','匯入的 RAG 設計，改成分批同步撤銷。');
+      await page.locator('[data-ds-action=critique]').click();
+      assert.ok((await page.locator('.ds-critique').innerText()).includes('4 / 5'));
+      assert.equal(await page.locator('[data-ds-review-level=decisions]').inputValue(),'');
+      assert.equal(await page.locator('[data-ds-review-evidence=decisions]').inputValue(),'');
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'reasoning rubric overflow '+width);
       const portfolio=await page.evaluate(()=>DesignStudio.portfolio().find(x=>x.id==='rag'));assert.equal(portfolio.reasoning.failure,'資料庫離線時拒絕未授權查詢');groups++;
       await page.locator('[data-ds-jump=reasoning]').click();
       assert.equal(await page.locator('#ds-notes').evaluate(e=>e===document.activeElement),true);
@@ -80,7 +89,11 @@ const html='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name
       assert.equal(await page.evaluate(()=>window.attempts.length),before);groups++;
       const downloadPromise=page.waitForEvent('download');await page.locator('[data-ds-action=export]').click();const download=await downloadPromise;
       assert.equal(download.suggestedFilename(),'system-design-rag.md');
-      const report=fs.readFileSync(await download.path(),'utf8');assert.ok(report.includes('匯入的 RAG 設計'));assert.ok(report.includes('流量尖峰 | 通過'));groups++;
+      const report=fs.readFileSync(await download.path(),'utf8');assert.ok(report.includes('匯入的 RAG 設計'));assert.ok(report.includes('流量尖峰 | 通過'));assert.ok(report.includes('自評 2 / 3'));assert.ok(report.includes('撤銷重播'));assert.ok(report.includes('設計取捨：尚未自評'));groups++;
+      await page.fill('#ds-field-replicas','5');
+      await page.locator('[data-ds-action=critique]').click();
+      assert.ok((await page.locator('.ds-critique').innerText()).includes('0 / 5'));
+      assert.deepEqual(await page.evaluate(()=>DesignStudio.snapshot().drafts.rag.reasoningReviews),{});groups++;
       await page.evaluate(()=>{document.documentElement.dataset.theme='dark';scrollTo(0,0);});
       await page.screenshot({path:path.join(screenshots,imagePrefix+'dark-'+width+'.png')});
       if(width===1280){
