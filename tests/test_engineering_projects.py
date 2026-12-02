@@ -1,5 +1,7 @@
 """Exercise the engineering projects learners download from the built course."""
 import base64
+import html
+import os
 from contextlib import contextmanager
 from html.parser import HTMLParser
 import io
@@ -11,6 +13,10 @@ import sys
 import tempfile
 import unittest
 import zipfile
+
+BROWSER_CHECKS = "--browser" in sys.argv
+if BROWSER_CHECKS:
+    sys.argv.remove("--browser")
 
 ROOT = Path(__file__).resolve().parents[1]
 ZIP_PREFIX = "data:application/zip;base64,"
@@ -96,6 +102,85 @@ class EngineeringDownloadsTests(unittest.TestCase):
             with self.subTest(project=identifier), self.downloaded(identifier) as project:
                 self.assertTrue((project / "README.md").read_text(encoding="utf-8").strip())
                 self.assertTrue((project / "lesson.html").read_text(encoding="utf-8").strip())
+
+    def test_all_downloaded_lessons_are_standalone_documents(self):
+        """The ZIP's entry page must work without the surrounding textbook."""
+        expected = {
+            json.loads(path.read_text(encoding="utf-8"))["id"]
+            for folder in ("engineering", "capstones")
+            for path in (ROOT / "practice" / folder).glob("*/metadata.json")
+        }
+        self.assertEqual(set(self.downloads), expected)
+        for identifier, links in self.downloads.items():
+            with self.subTest(project=identifier):
+                self.assertEqual(len(links), 1)
+                with zipfile.ZipFile(io.BytesIO(base64.b64decode(links[0].split(",", 1)[1]))) as archive:
+                    metadata = json.loads(archive.read(identifier + "/metadata.json"))
+                    lesson = archive.read(identifier + "/lesson.html").decode("utf-8")
+                self.assertTrue(lesson.lower().startswith("<!doctype html>"))
+                self.assertIn('<meta charset="utf-8">', lesson)
+                self.assertIn('name="viewport" content="width=device-width,initial-scale=1"', lesson)
+                self.assertIn("<title>" + html.escape(metadata["title"]) + "</title>", lesson)
+                self.assertIn("<main>", lesson)
+                self.assertTrue(lesson.rstrip().endswith("</html>"))
+
+    if BROWSER_CHECKS:
+        def test_downloaded_lessons_mobile_and_dark(self):
+            """Open actual extracted packages with a mobile layout viewport."""
+            from playwright.sync_api import sync_playwright
+            with tempfile.TemporaryDirectory(prefix="lesson-browser-") as directory, sync_playwright() as p:
+                browser = p.chromium.launch(
+                    headless=True, executable_path=os.environ.get("CHROMIUM_PATH")
+                )
+                try:
+                    for identifier, links in self.downloads.items():
+                        with zipfile.ZipFile(io.BytesIO(base64.b64decode(links[0].split(",", 1)[1]))) as archive:
+                            archive.extractall(directory)
+                        project = Path(directory) / identifier
+                        metadata = json.loads((project / "metadata.json").read_text(encoding="utf-8"))
+                        for mode, width, mobile in (("light", 390, True), ("dark", 390, True), ("light", 1440, False)):
+                            with self.subTest(project=identifier, mode=mode, width=width):
+                                context = browser.new_context(
+                                    viewport={"width": width, "height": 844},
+                                    is_mobile=mobile, color_scheme=mode, offline=True,
+                                )
+                                try:
+                                    page = context.new_page()
+                                    page.goto((project / "lesson.html").as_uri())
+                                    self.assertEqual(page.title(), metadata["title"])
+                                    self.assertEqual(page.locator("h1").inner_text(), metadata["title"])
+                                    layout = page.evaluate("""() => ({
+                                      width: innerWidth,
+                                      scroll: document.documentElement.scrollWidth,
+                                      fontSize: parseFloat(getComputedStyle(document.body).fontSize),
+                                      paper: getComputedStyle(document.body).backgroundColor,
+                                      ink: getComputedStyle(document.body).color,
+                                      mainWidth: document.querySelector('main').getBoundingClientRect().width,
+                                      text: document.querySelector('main').innerText.length,
+                                      charset: document.characterSet,
+                                      failures: [...document.querySelectorAll('pre,table')].filter(el => {
+                                        const r=el.getBoundingClientRect();
+                                        return r.right>innerWidth+1 || r.left<0;
+                                      }).length
+                                    })""")
+                                    self.assertEqual(layout["width"], width, "Missing mobile viewport")
+                                    self.assertLessEqual(layout["scroll"], width + 1)
+                                    self.assertGreaterEqual(layout["fontSize"], 17)
+                                    self.assertGreater(layout["text"], 100)
+                                    self.assertEqual(layout["charset"], "UTF-8")
+                                    self.assertEqual(layout["failures"], 0)
+                                    self.assertLessEqual(layout["mainWidth"], 900)
+                                    self.assertNotEqual(layout["paper"], layout["ink"])
+                                    if mode == "dark":
+                                        self.assertEqual(layout["paper"], "rgb(23, 33, 30)")
+                                    for box in page.locator("details").all():
+                                        if not box.evaluate("(el) => el.open"):
+                                            box.locator(":scope > summary").click()
+                                        self.assertTrue(box.evaluate("(el) => el.open"))
+                                finally:
+                                    context.close()
+                finally:
+                    browser.close()
 
     def test_career_download_contains_worked_interview_prompts(self):
         with self.downloaded("career") as project:

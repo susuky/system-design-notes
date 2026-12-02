@@ -204,6 +204,50 @@ class ChapterParser(HTMLParser):
             self.in_style = False
 
 
+def standalone_lesson(title, fragment):
+    """Keep exported lessons readable when opened directly outside the reader."""
+    title = html.escape(title)
+    return (
+        '<!doctype html>\n<html lang="zh-Hant"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<title>' + title + '</title><style>\n'
+        ':root{color-scheme:light dark;--paper:#fbfaf7;--ink:#24322f;--muted:#53655f;'
+        '--line:#d7dfd8;--tint:#edf2ed;--link:#17685d;'
+        'font-family:system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif}\n'
+        '*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);'
+        'font-size:18px;line-height:1.85;overflow-wrap:anywhere}'
+        'main{max-width:900px;margin:0 auto;padding:48px 28px 80px}'
+        'h1,h2,h3,h4{line-height:1.45;color:var(--ink);scroll-margin-top:24px}'
+        'h1{font-size:clamp(1.9rem,5vw,2.6rem);margin:0 0 32px}'
+        'h2{margin:48px 0 22px;font-size:1.6rem}h3{margin-top:38px;font-size:1.3rem}'
+        'h4{margin-top:28px;font-size:1.08rem}p,ul,ol{margin:0 0 22px}'
+        'li{margin:10px 0}a{color:var(--link);text-underline-offset:3px}'
+        'a:focus-visible,summary:focus-visible{outline:3px solid var(--link);outline-offset:4px}'
+        'code{font:0.9em/1.7 Consolas,monospace;background:var(--tint);padding:2px 5px;'
+        'border-radius:4px;overflow-wrap:anywhere}'
+        'pre{max-width:100%;overflow:auto;padding:18px;background:var(--tint);'
+        'border:1px solid var(--line);border-radius:6px;line-height:1.65}'
+        'pre code{padding:0;background:none;overflow-wrap:normal;word-break:normal}'
+        'table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;'
+        'margin:26px 0;font-size:0.93rem}'
+        'th,td{min-width:8rem;padding:12px 16px;text-align:left;vertical-align:top;'
+        'border:1px solid var(--line)}th{background:var(--tint)}'
+        'details{margin:24px 0;padding:16px 20px;border:1px solid var(--line);border-radius:6px}'
+        'summary{cursor:pointer;font-weight:600}details[open]>summary{margin-bottom:16px}'
+        'blockquote{margin:24px 0;padding:12px 20px;border-left:3px solid var(--link);'
+        'color:var(--muted)}img,svg,video{max-width:100%;height:auto}'
+        '@media(max-width:600px){body{font-size:17px}main{padding:28px 20px 56px}'
+        'h2{font-size:1.4rem}th,td{min-width:6rem;padding:10px 12px}'
+        'ul,ol{padding-left:24px}pre{padding:14px}}'
+        '@media(prefers-color-scheme:dark){:root{--paper:#17211e;--ink:#e4eee7;'
+        '--muted:#b5c6bd;--line:#3b5046;--tint:#223229;--link:#91d6bb}}'
+        '@media print{body{background:white;color:black;font-size:11pt}'
+        'main{max-width:none;padding:0}pre,table{overflow:visible}a{color:inherit}}\n'
+        '</style></head><body><main><h1>' + title + '</h1>\n'
+        + fragment + '\n</main></body></html>\n'
+    )
+
+
 def engineering_assets(root, course):
     """Embed project lessons and source downloads in the offline reader."""
     import base64
@@ -231,7 +275,9 @@ def engineering_assets(root, course):
                     continue
                 info = zipfile.ZipInfo(str(Path(identifier) / file.relative_to(path.parent)).replace('\\', '/'), (2026, 1, 1, 0, 0, 0))
                 info.compress_type = zipfile.ZIP_DEFLATED
-                bundle.writestr(info, file.read_bytes())
+                content = (standalone_lesson(item['title'], file.read_text(encoding='utf-8')).encode('utf-8')
+                           if file == path.parent / 'lesson.html' else file.read_bytes())
+                bundle.writestr(info, content)
         encoded = base64.b64encode(archive.getvalue()).decode('ascii')
         title = html.escape(item['title'])
         links.append('<li><a href="#eng-reading-' + identifier + '">' + title + '</a></li>')
@@ -315,9 +361,9 @@ def build(root: Path = ROOT, output: Path | None = None):
     replacements.update({
         'PRINCIPAL_READING': (source / 'principal-reading.html').read_text(encoding='utf-8'),
         'TRAINING_HTML': (source / 'training.html').read_text(encoding='utf-8').replace('<!-- ADVANCED_PANE -->', (source / 'principal-lab.html').read_text(encoding='utf-8')),
-        'TRAINING_JS': chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training-core.js', 'practice-data.js', 'recall-practice.js', 'progress-transfer.js', 'learning-path.js', 'course-sync.js', 'design-scenarios.js', 'architecture-workbench.js', 'design-studio.js', 'principal-data.js', 'principal-lab.js', 'engineering-path.js', 'growth-data.js', 'growth-path.js', 'learning-extensions.js', 'training-ui.js']),
+        'TRAINING_JS': chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training-core.js', 'practice-data.js', 'recall-practice.js', 'progress-transfer.js', 'learning-path.js', 'course-sync.js', 'design-scenarios.js', 'architecture-workbench.js', 'design-studio.js', 'principal-data.js', 'principal-lab.js', 'leadership-data.js', 'leadership-studio.js', 'engineering-path.js', 'growth-data.js', 'growth-path.js', 'learning-extensions.js', 'training-ui.js']),
     })
-    replacements['STYLES'] += chr(10) + chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training.css', 'growth-path.css', 'engineering-path.css', 'recall-practice.css', 'principal-lab.css', 'learning-path.css', 'architecture-workbench.css', 'design-studio.css'])
+    replacements['STYLES'] += chr(10) + chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training.css', 'growth-path.css', 'engineering-path.css', 'recall-practice.css', 'principal-lab.css', 'leadership-studio.css', 'learning-path.css', 'architecture-workbench.css', 'design-studio.css'])
     engineering_reading, engineering_data = engineering_assets(root, 'sd')
     replacements['ENGINEERING_READING'] = engineering_reading
     replacements['TRAINING_JS'] = engineering_data + replacements['TRAINING_JS']
