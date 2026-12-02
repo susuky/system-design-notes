@@ -38,3 +38,7 @@ python benchmark.py --module learner --requests 12 --repeats 5 --output latency.
 提交 `learner.py`、兩個未用過 seed 的結果、latency.json 與一頁分析。指出你採用的策略在哪種分布會輸，並給一個能推翻原假說的負載。
 
 主要閱讀：[PagedAttention](https://arxiv.org/abs/2309.06180)、[vLLM 原始碼](https://github.com/vllm-project/vllm)。
+
+### 排程必須推進請求
+
+引擎沒有 active request，且 waiting 裡已有可容納的請求時，`choose_admissions` 必須選入至少一筆。回傳空清單或只有未知 ID，runner 會產生明確的失敗結果。尚未到達的請求會等到 arrival tick；`max_new=0` 的請求立即完成並釋放保留容量。

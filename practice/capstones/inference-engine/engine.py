@@ -44,6 +44,8 @@ def serve(ops, requests, seed=17, blocks=24, block_size=4):
                 waiting.remove(request)
                 result[request['id']] = {'tokens': [], 'reason': 'cancelled', 'finished_tick': tick}
         selected = ops.choose_admissions(waiting, blocks-reserved, block_size)
+        if not active and waiting and not any(r['id'] in selected for r in waiting):
+            raise ValueError('Scheduler made no progress: admit a waiting request when the engine is idle and its KV reservation fits')
         for request in waiting[:]:
             if request['id'] not in selected:
                 continue
