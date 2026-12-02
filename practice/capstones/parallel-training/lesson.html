@@ -1,6 +1,6 @@
 <h3>把同一個梯度拆給不同程序</h3>
 <p>這個專案用兩個真實程序操作同一組小型矩陣。你會實作 tensor parallel、pipeline parallel、expert routing 與 data parallel 的梯度權重。每個結果都對照單程序完整模型，從數值、shape 和訊息傳遞理解大型訓練系統。</p>
-<p>先執行 <code>python evaluate.py --module reference --report parallel-result.json</code>，報告會列出 rank 的 PID、hostname、backend 與各項誤差。複製 starter 成 learner，逐步完成六個介面。預設使用 CPU Gloo，torchrun 入口可把兩個 ranks 放到兩台主機。</p>
+<p>先執行 <code>python evaluate.py --module reference --report parallel-result.json</code>，報告會列出 rank 的 PID、hostname、backend 與各項誤差。複製 starter 成 learner，逐步完成八個介面。預設使用 CPU Gloo，torchrun 入口可把兩個 ranks 放到兩台主機。</p>
 
 <h3>1. Column 與 row sharding 的配對</h3>
 <p>前饋網路寫成 <code>Y = tanh(X W1) W2</code>。X 是 [7,4]，W1 是 [4,8]，W2 是 [8,3]。以兩個 ranks 切 W1 的輸出欄，每份 W1<sub>r</sub> 是 [4,4]；再切 W2 的輸入列，每份 W2<sub>r</sub> 是 [4,3]。</p>
@@ -21,9 +21,18 @@ dW = dW_mb0 + dW_mb1 + dW_mb2</code></pre>
 
 <h3>3. Expert parallel：dispatch、capacity、combine</h3>
 <p>MoE router 為每個 token 選 expert。兩個 experts 分別放在兩個 ranks，token 原本所在 rank 與 expert rank 可以不同。完整路徑是：決定路由、依 expert 整理 token、跨 rank 傳送、執行 expert、回傳結果、還原原順序。</p>
-<p>本例六個 tokens 的 top-1 路由是 [0,1,1,0,0,1]，每個 expert capacity=2，依原始 token 順序接收。第 4 與第 5 個 token 超出容量，expert branch 跳過，residual 保留原值。rank 0 的 token 1、2 會送到 rank 1；rank 1 的 token 3 會送到 rank 0，結果再送回。</p>
+<p>本例八個 tokens 的 top-1 路由是 [0,1,1,0,0,1]，每個 expert capacity=2，依原始 token 順序接收。第 4 與第 5 個 token 超出容量，expert branch 跳過，residual 保留原值。rank 0 的 token 1、2 會送到 rank 1；rank 1 的 token 3 會送到 rank 0，結果再送回。</p>
 <p>固定 capacity 與動態實際 token 數量之間有計算和記憶體取捨。一般公式可寫成 <code>ceil(capacity_factor × tokens / experts)</code>；這裡由題目直接指定 capacity，讓你能追出哪些 token 被接受。容量檢查必須按 expert 的全域 token 順序決定，如果各 rank 各自給同一 expert 一份 capacity，實際總量就會超標。</p>
 <p>runner 用 Gloo 的 tensor send/recv 實作兩方向交換，訊息包含原始 index 與 activation；combine 根據 index 還原。到多 experts 時可改為 all-to-all 的 split sizes。學員要另外評估 router load balance、overflow 比例、被丟棄 token 的資料切片，以及遠端傳輸占比。</p>
+
+<h4>把 gradient 送回真正擁有 token 的 rank</h4>
+<p>對接受的 token，輸出是 <code>Y = X + XW_e</code>。owner 端以完整 batch 的分母計算 dY，再把 expert branch 的 dY 傳到 expert rank。你實作的 <code>expert_backward</code> 回傳 <code>dX_expert = dY W_e^T</code> 與 <code>dW_e = X^T dY</code>；dX_expert 再送回 token owner，與 residual 的 dY 相加。</p>
+<pre><code>dY = 2 (Y - target) / (global_tokens × output_dim)
+dX = dY + dY W_e^T       accepted token
+dX = dY                  overflow token
+dW_e = sum_tokens X^T dY</code></pre>
+<p>兩個 ranks 各自持有 expert 參數。驗收對照完整模型的 autograd：output、各 owner 的 dX、每個 expert 的 dW，以及含既有 momentum 的真正 SGD 更新。capacity=[2,1,0,3] 配上四種 token owners，會遇到跨 rank 回傳、全部 overflow、不同請求所在位置；無 token 的 expert 使用零 gradient 進行本練習的共同 optimizer step。</p>
+<p>通訊 tensor 在程序邊界不保留 Python autograd graph，因此反向傳送必須由程式明確執行。把 forward 的結果傳回原 rank 還不夠，dY 與 dX 也要依同一份 token index mapping 往返。`test_project.py` 加入將 expert dW 固定成零的錯解，驗收必須拒絕它。</p>
 
 <h3>4. Data parallel 的平均到底平均了什麼</h3>
 <p>兩個 ranks 的有效 token 數為 2 與 5。若各自算 mean loss，再讓 all-reduce 梯度除以 2，每個 token 的權重會依 rank 改變。要讓七個 token 同權，local mean loss 應分別乘 <code>4/7</code> 與 <code>10/7</code>。</p>
@@ -35,15 +44,17 @@ global_gradient = average_r(gradient(local_mean_loss_r * scale_r))</code></pre>
 <p>world size 可以拆成 DP×TP×PP；MoE 另外有 expert groups，實際群組設計要畫出每個 rank 的 membership。參數有 N 個、每元素 b bytes，均勻切分下每 rank 的權重約為 <code>N b/(TP×PP)</code>。Optimizer state、gradient、activation 與 workspace 要逐項加入記憶體預算。</p>
 <p>ring all-reduce 每個 rank 傳輸量近似 <code>2(DP−1)/DP × shard_bytes</code>。訊息時間可用 <code>bytes/bandwidth + steps×latency</code> 起算。當 collective 很小而頻繁，頻寬加倍未必能把時間減半，延遲項可能占了大部分。</p>
 <p><code>topology_cost</code> 以 12M parameters、DP=TP=PP=2 為例，float32 權重每 rank 12MB，DP ring 傳輸也是 12MB；再加入題目給定的 TP activation 與 PP 邊界傳輸。這是一個讓你更改參數並比較拓樸的分析模型，實測請使用每次 collective 和計算區間的時間。</p>
+<p>函式的 TP 成本包含一組完整前反向：row forward 的 all-reduce 與 column input backward 的 all-reduce。這個模型分別對 [7,3] 與 [7,4] tensors 做加總歸約；float64、TP=2 時，兩次 ring traffic 為 168 與 224 bytes，合計 392 bytes，共四個 latency steps。呼叫時傳 <code>activation_elements=21, tp_backward_elements=28, bytes_per_element=8</code>。省略 backward size 時才假設兩個方向相同。</p>
+<p>這個估算單位是一個 DP reduction、一組 TP 前反向及指定 PP 邊界的通信。完整模型需要依層數、microbatch 數與排程累加，再扣掉實際重疊區間。`communication_ms` 將本單位通信視為依序執行；用 profiler 取得重疊時間後再調整。</p>
 <p>設計實驗時，同時列出 global batch、有效 tokens、模型形狀、optimizer、通訊 backend 與 interconnect。Weak scaling 固定每 rank 工作量，strong scaling 固定全域工作量；兩種曲線的分母不同。把速度變化連回 compute、communication、bubble、資料供應四項，才能知道下一筆硬體預算該花在哪裡。</p>
 
 <h3>6. 真正中斷程序，再從 checkpoint 繼續</h3>
 <p><code>train.py</code> 用兩個 ranks 訓練相同的小模型，保存參數、momentum、完成 step 與 seed。每個 step 的資料由 seed+step 決定，恢復時不會換一批資料。rank 0 載入 checkpoint 後廣播給其他 ranks，讓 optimizer 與參數從同一狀態開始。</p>
-<pre><code>python train.py --steps 8 --checkpoint run.pt --report full.json
-python train.py --steps 8 --checkpoint interrupted.pt --crash-rank 1 --crash-step 3
-python train.py --steps 8 --resume interrupted.pt --report resumed.json
-python test_recovery.py</code></pre>
-<p>第二個命令會在第 3 個已完成 step 之後讓 rank 1 以 exit 17 結束。測試接著從 checkpoint 重啟，驗證最後參數與 momentum 完全等於不中斷的 8 steps。只保存模型卻漏 optimizer，續跑的梯度動量就會改變；只保存 step 卻換掉資料順序，也會走出另一條訓練軌跡。</p>
+<pre><code>python train.py --module learner --steps 8 --checkpoint run.pt --report full.json
+python train.py --module learner --steps 8 --checkpoint interrupted.pt --crash-rank 1 --crash-step 3
+python train.py --module learner --steps 8 --resume interrupted.pt --report resumed.json
+python test_recovery.py --module learner</code></pre>
+<p>第二個命令會在第 3 個已完成 step 之後讓 rank 1 以 exit 17 結束。測試以同一個 learner 從 checkpoint 重啟，驗證最後參數與 momentum 完全等於不中斷的 8 steps。每次訓練還會獨立跑完整 batch 的 optimizer，對照參數與 momentum；把 token_weight 寫成固定 1.0，所有 ranks 雖然一致，完整 batch oracle 仍會判定失敗。只保存模型卻漏 optimizer，續跑的梯度動量就會改變；只保存 step 卻換掉資料順序，也會走出另一條訓練軌跡。</p>
 <p>分散式 checkpoint 的下一步是分片 ownership 與重分片：TP/PP 拓樸改變時，必須知道每一片原本對應哪個全域參數區間。先列 tensor name、全域 shape、slice 範圍與 optimizer 對應，再設計載入流程；不要依檔案順序猜 shard 身分。</p>
 
 <h3>7. 把相同程式放到兩台主機</h3>

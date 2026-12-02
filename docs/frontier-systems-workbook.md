@@ -9,15 +9,15 @@
 | 推論效能研究 | inference-engine／latency | warmup、多次量測、TTFT、TPOT、吞吐、完成率 |
 | Tensor parallel | parallel-training／tensor | 真實 collective、output、dX、局部 dW |
 | Pipeline parallel | parallel-training／pipeline | activation／gradient send-recv、[2,3,2] microbatches |
-| Expert parallel | parallel-training／experts | 跨 rank dispatch/combine、全域容量與 overflow |
+| Expert parallel | parallel-training／experts | 跨 rank activation／gradient 往返、dX／dW／optimizer、全域容量與 overflow |
 | 拓樸選擇 | parallel-training／topology | DP/TP/PP、ring bytes、bubble、hostname/rank |
-| 故障續訓 | parallel-training／recovery | 真實程序退出、參數和 optimizer 恢復一致 |
+| 故障續訓 | parallel-training／recovery | learner 真實程序退出、續跑與獨立 full-batch optimizer 對齊 |
 
 ## 每個作品要回答什麼
 
 推論作品從固定 KV 預算開始，說明目前占用與未來承諾如何影響 admission。使用同一份模型權重與請求比較兩個方案，逐 token 對齊，並呈現長請求與短請求的延遲分布。用實際工作負載比例決定策略，讓不利於該策略的案例也出現在報告中。
 
-分散式作品先畫出 shape 和 rank ownership。對每一個 collective，說清楚前向與反向是在傳相同資料還是加總不同貢獻。報告要含原始數值誤差、有效 token 分母、參數／optimizer 的恢復結果，以及所有 ranks 實際所在的 hostname。
+分散式作品先畫出 shape 和 rank ownership。對每一個 collective，說清楚前向與反向是在傳相同資料還是加總不同貢獻。TP 成本要分別計算 row forward 和 input backward 的 tensor 大小；EP 讓 dY 跨 rank 到 expert，再將 dX 回傳 owner，並比較各 expert 的 dW 和 optimizer 更新。報告要含原始數值誤差、有效 token 分母、參數／optimizer 的恢復結果，以及所有 ranks 實際所在的 hostname。
 
 兩個教材頁面各有完整計算、反例與推導。程式預設 CPU，可在一般開發電腦跑完；parallel-training 的 torchrun 入口能把相同的兩個 ranks 放到兩台主機。跨主機時，使用教學頁中的 rendezvous、網卡與恢復步驟，重新測量通訊時間。
 
@@ -42,3 +42,7 @@
 ## 回歸命令
 
 先在教材 repo 執行 `python build.py`，再執行 `python tests/test_frontier_systems.py`。測試會從建置後的 HTML 取出真正的專案 ZIP，解壓到暫存目錄，執行多個 seeds、learner 報告、推論 benchmark 及程序故障恢復。
+
+### 驗收自己的 learner
+
+在 parallel-training 專案複製 starter 成 learner 並完成八個介面後，執行 `python test_recovery.py --module learner`。訓練與恢復都會使用同一個 learner；獨立完整 batch oracle 會拒絕所有 ranks 一起算錯的 token weighting。

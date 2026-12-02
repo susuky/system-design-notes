@@ -18,7 +18,7 @@
     "Copy-Item starter.py learner.py",
     "python evaluate.py --module learner --seed 71 --report parallel-result.json",
     "python train.py --module learner --steps 8 --checkpoint run.pt --report train-result.json",
-    "python test_recovery.py"
+    "python test_recovery.py --module learner"
   ],
   "references": [
     {
@@ -105,9 +105,9 @@
       "title": "完成expert dispatch和combine",
       "deliverable": "EP容量與回傳順序案例",
       "criteria": [
-        "跨rank實際傳送tokens與結果",
-        "容量由全域順序計算",
-        "overflow保留residual且計數正確"
+        "跨rank實際傳送activation、dY與dX",
+        "output、input gradient、各expert dW及optimizer更新對齊完整模型",
+        "不同owners與capacity下overflow residual正確"
       ]
     },
     {
@@ -125,9 +125,9 @@
       "title": "故障後恢復同一條訓練軌跡",
       "deliverable": "故障退出、checkpoint與resumed report",
       "criteria": [
-        "真實rank程序退出後可恢復",
-        "最後參數與momentum對齊連續訓練",
-        "說明資料位置和分片ownership"
+        "使用learner進行真實rank故障與恢復",
+        "參數與momentum對齊連續訓練及獨立full-batch optimizer",
+        "錯token_weight明確失敗，說明資料位置和分片ownership"
       ]
     }
   ]

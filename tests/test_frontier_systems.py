@@ -33,7 +33,7 @@ class FrontierSystems(unittest.TestCase):
             report=json.loads((project/'result.json').read_text(encoding='utf-8'))
             self.assertTrue(report['passed']);self.assertEqual(report['implementation'],'learner')
             self.assertEqual(len(report['checks']),5);self.assertEqual(len(set(report['metrics']['processes'])),2)
-            self.execute(project,'test_recovery.py')
+            self.execute(project,'test_recovery.py','--module','learner')
 
 
 if __name__=='__main__':unittest.main(verbosity=2)

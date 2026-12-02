@@ -68,41 +68,86 @@ def expert_parallel(ops,rank,world,seed):
         wanted=sample.argmax(-1).tolist()
         expected=[wanted[:index].count(expert)<capacity for index,expert in enumerate(wanted)]
         assert chosen==wanted and mask==expected
-    # Tokens start on different ranks. Expert rank equals selected expert id.
-    x=torch.randn(6,4,generator=generator,dtype=torch.float64)
-    logits=torch.tensor([[4.,1.],[1.,3.],[1.,2.],[4.,1.],[3.,1.],[1.,2.]],dtype=torch.float64)
-    weights=[torch.randn(4,4,generator=generator,dtype=torch.float64) for _ in range(2)]
-    routes,accepted=ops.route_tokens(logits,2)
-    own=list(range(rank*3,(rank+1)*3));peer=1-rank
-    # Explicit exchanges implement the same dispatch/combine ownership as all-to-all.
-    send_rows=[(index,x[index].tolist()) for index in own if accepted[index] and routes[index]==peer]
+    # Test the learner contracts on both ranks before point-to-point exchanges.
+    probe=torch.ones(1,4,dtype=torch.float64)
+    ops.expert_forward(probe,torch.eye(4,dtype=torch.float64))
+    ops.expert_backward(probe,torch.eye(4,dtype=torch.float64),probe)
+    peer=1-rank
     def exchange(rows):
-        body=torch.tensor([[float(index),*values] for index,values in rows],dtype=torch.float64).reshape(-1,5)
-        count=torch.tensor([len(body)],dtype=torch.long);other_count=torch.empty(1,dtype=torch.long)
+        count=torch.tensor([len(rows)],dtype=torch.long)
+        ids=torch.tensor([index for index,_ in rows],dtype=torch.long)
+        body=torch.stack([value.detach() for _,value in rows]) if rows else torch.empty(0,4,dtype=torch.float64)
         def send():
             dist.send(count,peer)
-            if len(body):dist.send(body.contiguous(),peer)
+            if len(rows):
+                dist.send(ids,peer);dist.send(body.contiguous(),peer)
         def receive():
-            dist.recv(other_count,peer)
-            received=torch.empty(int(other_count.item()),5,dtype=torch.float64)
-            if len(received):dist.recv(received,peer)
-            return [(int(row[0]),row[1:].tolist()) for row in received]
+            other_count=torch.empty(1,dtype=torch.long);dist.recv(other_count,peer)
+            n=int(other_count.item());other_ids=torch.empty(n,dtype=torch.long);other_values=torch.empty(n,4,dtype=torch.float64)
+            if n:
+                dist.recv(other_ids,peer);dist.recv(other_values,peer)
+            return [(int(index),value) for index,value in zip(other_ids,other_values)]
         if rank==0:
             send();received=receive()
         else:
             received=receive();send()
         return received
-    incoming=exchange(send_rows)
-    local_rows=[(index,x[index].tolist()) for index in own if accepted[index] and routes[index]==rank]
-    computed={index:(torch.tensor(values,dtype=torch.float64)@weights[rank]).tolist() for index,values in local_rows+incoming}
-    returning=[(index,values) for index,values in computed.items() if index not in own]
-    computed.update(dict(exchange(returning)));actual=[];expected=[]
-    for index in own:
-        actual.append(x[index]+(torch.tensor(computed[index],dtype=torch.float64) if accepted[index] else 0))
-        expected.append(x[index]+(x[index]@weights[routes[index]] if index in [0,1,2,3] else 0))
-    actual=torch.stack(actual);expected=torch.stack(expected);torch.testing.assert_close(actual,expected,rtol=1e-9,atol=1e-9)
-    assert accepted==[True,True,True,True,False,False]
-    return {'max_error':maximum_error(actual,expected),'dropped_tokens':2,'capacity_per_expert':2,'remote_dispatch_tokens':len(send_rows)}
+    cases=[]
+    scenarios=[(2,[0,0,0,1,1,1]),(1,[0,1,0,1,0,1]),(0,[1,0,0,1,1,0]),(3,[1,0,1,0,1,0])]
+    for capacity,owners in scenarios:
+        x=torch.randn(6,4,generator=generator,dtype=torch.float64)
+        target=torch.randn(6,4,generator=generator,dtype=torch.float64)
+        logits=torch.tensor([[4.,1.],[1.,3.],[1.,2.],[4.,1.],[3.,1.],[1.,2.]],dtype=torch.float64)
+        weights=[torch.randn(4,4,generator=generator,dtype=torch.float64) for _ in range(2)]
+        routes,accepted=ops.route_tokens(logits,capacity)
+        wanted=logits.argmax(-1).tolist()
+        oracle_mask=[wanted[:index].count(expert)<capacity for index,expert in enumerate(wanted)]
+        xr=x.clone().requires_grad_();wr=[w.clone().requires_grad_() for w in weights]
+        reference=torch.stack([xr[index]+(xr[index]@wr[wanted[index]] if oracle_mask[index] else 0) for index in range(len(x))])
+        (reference-target).square().mean().backward()
+        own=[index for index,owner in enumerate(owners) if owner==rank]
+        # Dispatch activations from token owners to the selected expert rank.
+        outgoing=[(index,x[index]) for index in own if accepted[index] and routes[index]==peer]
+        received=exchange(outgoing)
+        expert_rows=sorted([(index,x[index]) for index in own if accepted[index] and routes[index]==rank]+received,key=lambda row:row[0])
+        expert_ids=[index for index,_ in expert_rows]
+        inputs=torch.stack([value for _,value in expert_rows]) if expert_rows else torch.empty(0,4,dtype=torch.float64)
+        weight=weights[rank].clone().requires_grad_()
+        outputs=ops.expert_forward(inputs,weight)
+        expert_outputs={index:value for index,value in zip(expert_ids,outputs)}
+        remote_outputs=exchange([(index,value) for index,value in expert_outputs.items() if owners[index]!=rank])
+        owner_outputs={index:value for index,value in expert_outputs.items() if owners[index]==rank}
+        owner_outputs.update(dict(remote_outputs))
+        actual=torch.stack([x[index]+(owner_outputs[index] if accepted[index] else 0) for index in own])
+        # The full-batch MSE denominator is 6*4, including overflow residuals.
+        output_grads={index:2*(value-target[index])/target.numel() for index,value in zip(own,actual)}
+        remote_grads=exchange([(index,output_grads[index]) for index in own if accepted[index] and routes[index]==peer])
+        expert_grads={index:output_grads[index] for index in own if accepted[index] and routes[index]==rank}
+        expert_grads.update(dict(remote_grads))
+        incoming_grad=torch.stack([expert_grads[index] for index in expert_ids]) if expert_ids else torch.empty(0,4,dtype=torch.float64)
+        input_grad,weight_grad=ops.expert_backward(inputs,weight,incoming_grad)
+        expert_input_grads={index:value for index,value in zip(expert_ids,input_grad)}
+        remote_input_grads=exchange([(index,value) for index,value in expert_input_grads.items() if owners[index]!=rank])
+        owner_input_grads={index:value for index,value in expert_input_grads.items() if owners[index]==rank}
+        owner_input_grads.update(dict(remote_input_grads))
+        actual_dx=torch.stack([output_grads[index]+(owner_input_grads[index] if accepted[index] else 0) for index in own])
+        expected_dw=wr[rank].grad if wr[rank].grad is not None else torch.zeros_like(wr[rank])
+        # Perform a real optimizer step with pre-existing momentum on both paths.
+        optimizer=torch.optim.SGD([weight],lr=.03,momentum=.9)
+        reference_optimizer=torch.optim.SGD([wr[rank]],lr=.03,momentum=.9)
+        momentum=torch.full_like(weight,(rank+1)/100)
+        optimizer.state[weight]['momentum_buffer']=momentum.clone()
+        reference_optimizer.state[wr[rank]]['momentum_buffer']=momentum.clone()
+        weight.grad=weight_grad.detach().clone();wr[rank].grad=expected_dw.detach().clone()
+        optimizer.step();reference_optimizer.step()
+        comparisons=[(actual,reference[own]),(actual_dx,xr.grad[own]),(weight_grad,expected_dw),(weight,wr[rank]),
+                     (optimizer.state[weight]['momentum_buffer'],reference_optimizer.state[wr[rank]]['momentum_buffer'])]
+        # Compare after all exchanges, so either rank can report a bad learner result.
+        for a,b in comparisons:torch.testing.assert_close(a,b,rtol=1e-9,atol=1e-9)
+        cases.append({'capacity':capacity,'owners':owners,'dropped_tokens':len(x)-sum(accepted),'remote_dispatch_tokens':len(outgoing),
+                      'output_max_error':maximum_error(actual,reference[own]),'input_gradient_max_error':maximum_error(actual_dx,xr.grad[own]),
+                      'weight_gradient_max_error':maximum_error(weight_grad,expected_dw),'updated_weight_max_error':maximum_error(weight,wr[rank])})
+    return {'cases':cases,'max_error':max(max(row[key] for key in ['output_max_error','input_gradient_max_error','weight_gradient_max_error','updated_weight_max_error']) for row in cases)}
 
 
 def data_parallel(ops,rank,world,seed):
@@ -120,14 +165,14 @@ def worker(rank,world,module,seed,init_method,report):
     dist.init_process_group('gloo',rank=rank,world_size=world,init_method=init_method,timeout=timedelta(seconds=40))
     ops=importlib.import_module(module);checks=[];metrics={};start=time.perf_counter()
     try:
-        for name,test in [('tensor-parallel forward and backward',tensor_parallel),('pipeline uneven microbatch gradients',pipeline_parallel),('expert dispatch capacity and combine',expert_parallel),('uneven-token data-parallel gradients',data_parallel)]:
+        for name,test in [('tensor-parallel forward and backward',tensor_parallel),('pipeline uneven microbatch gradients',pipeline_parallel),('expert forward backward and optimizer',expert_parallel),('uneven-token data-parallel gradients',data_parallel)]:
             try:
                 detail=test(ops,rank,world,seed);checks.append({'name':name,'passed':True,'detail':detail});metrics[name]=detail
             except Exception as error:checks.append({'name':name,'passed':False,'detail':type(error).__name__+': '+str(error)})
         rows=[None]*world;dist.all_gather_object(rows,{'rank':rank,'host':socket.gethostname(),'pid':os.getpid(),'checks':checks})
         if rank==0:
             combined=[]
-            for i,(name,_) in enumerate([('tensor-parallel forward and backward',None),('pipeline uneven microbatch gradients',None),('expert dispatch capacity and combine',None),('uneven-token data-parallel gradients',None)]):
+            for i,(name,_) in enumerate([('tensor-parallel forward and backward',None),('pipeline uneven microbatch gradients',None),('expert forward backward and optimizer',None),('uneven-token data-parallel gradients',None)]):
                 combined.append({'name':name,'passed':all(r['checks'][i]['passed'] for r in rows),'detail':[r['checks'][i]['detail'] for r in rows]})
             result={'format':'course-capstone-result','version':1,'course':'sd','project':'parallel-training','stage':'distributed','implementation':module,'seed':seed,'generatedAt':datetime.now(timezone.utc).isoformat(),'checks':combined,'passed':all(c['passed'] for c in combined),'metrics':{'world_size':world,'backend':'gloo','hosts':sorted(set(r['host'] for r in rows)),'processes':[r['pid'] for r in rows],'elapsed_seconds':time.perf_counter()-start}}
             text=json.dumps(result,ensure_ascii=False,indent=2);print(text,flush=True)

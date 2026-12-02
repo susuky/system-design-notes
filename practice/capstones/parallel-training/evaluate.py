@@ -14,6 +14,12 @@ def evaluate(module,seed):
         assert abs(cost['pipeline_utilization']-8/9)<1e-12
         slow=ops.topology_cost(12000000,4096,2,2,2,bandwidth_gbps=1,microbatches=8)
         assert slow['communication_ms']>cost['communication_ms']
+        # In this TP MLP, row-forward reduces 7x3 and input-backward reduces 7x4.
+        pair=ops.topology_cost(56,21,1,2,1,bytes_per_element=8,tp_backward_elements=28)
+        assert pair['tp_forward_bytes_per_rank']==168
+        assert pair['tp_backward_bytes_per_rank']==224
+        assert pair['tp_ring_bytes_per_rank']==392
+        assert pair['tp_collectives']==2 and pair['collective_latency_steps']==4
         result['checks'].append({'name':'topology communication memory and bubbles','passed':True,'detail':cost})
     except Exception as error:result['checks'].append({'name':'topology communication memory and bubbles','passed':False,'detail':str(error)})
     result['passed']=all(c['passed'] for c in result['checks']);return result
