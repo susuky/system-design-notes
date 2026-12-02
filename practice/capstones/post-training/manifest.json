@@ -1,0 +1,21 @@
+{
+  "id": "post-training",
+  "title": "後訓練：偏好、反例與發布決策",
+  "description": "親手訓練 DPO，再用陌生情境抓出品質退步",
+  "minutes": 480,
+  "command": "python evaluate.py --module learner --seed 173 --report implementation.json",
+  "skills": [
+    "實作穩定 DPO loss、response mask 與有限差分",
+    "以來源群組切分並做配對 bootstrap 與切片評測",
+    "重現長度捷徑及 reward hacking，提出修正實驗",
+    "把品質、延遲與成本轉成可執行發布決策"
+  ],
+  "phases": [
+    "定義偏好與來源切分",
+    "實作穩定 DPO 與真實梯度",
+    "做配對群組評測",
+    "用反例抓出獎勵捷徑",
+    "決定發布、暫緩或撤回"
+  ],
+  "checks": 8
+}

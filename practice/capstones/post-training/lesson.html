@@ -1,0 +1,62 @@
+<h3>模型更會討好評分者，使用者會更滿意嗎？</h3>
+<p>你接手一個回答產品問題的模型。新版本在偏好資料上的 loss 持續下降，平均品質也上升；評測團隊卻發現，需要詳細解釋的問題開始答得過短。這個專案會把整段流程跑出來：收偏好資料、實作 DPO、更新參數、比較保留資料、找出捷徑，最後向產品與研究團隊提出發布決定。</p>
+<p>練習使用 Python 標準函式庫、兩個特徵的有限候選 policy 與本機產生的原創資料。每一步 loss、gradient、機率與切片結果都能逐行驗算。你會完成一個可重跑的後訓練實驗，再把相同的資料與評測判準接到大型模型。</p>
+<h4>跑起來，先看要交什麼</h4>
+<pre><code>Copy-Item starter.py learner.py
+python evaluate.py --module learner --seed 173 --report implementation.json
+python study.py --module learner --seed 173 --steps 100 --output runs/study-a
+python stress.py --module learner --seed 173 --report reward-hacking.json
+python test_project.py</code></pre>
+<p>在 learner.py 實作六個介面。evaluate.py 會真的呼叫你的函式，使用新 seed 產生數值案例，再以獨立 oracle、有限差分和故意錯誤的對照檢查。study.py 產生 protocol.json、results.json 與 report.md；review.md 留給你寫決策與回覆評審。</p>
+<h4>1．先決定偏好資料在教什麼</h4>
+<p>一筆偏好資料包含同一個 prompt、被偏好的 chosen 回答，以及 rejected 回答。標註者偏好的原因會進入模型：正確、完整、禮貌、簡短、看起來有把握，都可能彼此衝突。請把「何時接受回答」寫成可以比對的行為，例如主張與提供的證據一致、缺資料時詢問必要條件、回答包含使用者要求的步驟。</p>
+<p>本題每個來源有兩到四個改寫版本。整個來源必須進入同一個 split，否則測試可能只是測模型記住同一事件的另一種說法。factual、reasoning、safety 各有 30 個來源；每類 18 組訓練、6 組 validation、6 組 test。validate_splits 會抓到遺漏、重複與跨 split 的來源。</p>
+<p>想一個反例：同一份政策文件被改寫成十道問題，其中九道訓練、一道測試。你得到的好成績會偏向熟悉政策的改寫能力。若產品要回答新政策，就要以政策來源為切分單位。使用者、對話、文件、時間批次，哪一種適合當 group，取決於你希望泛化到哪裡。</p>
+<p>真實標註可加入「兩者都差」與「各有優缺點」，再決定哪些配對適合進 DPO。把明確錯誤的兩個回答硬排出勝負，會把資料品質問題帶入訓練。標註分歧值得抽樣討論，尤其要找出規則是否讓特定語言、長度或使用情境吃虧。</p>
+<h4>2．從 token log probability 到穩定運算</h4>
+<p>模型給每個 token 一個 logit z。令 m 為最大 logit，log softmax 可以寫成 zᵢ−m−log Σⱼ exp(zⱼ−m)。減掉最大值後，指數的輸入不大於零；即使原本 logits 是 [10000,9999,−10000]，也能得到有限數值。</p>
+<p>sequence_logprob 把答案 token 的 log probability 加總。prompt 和 padding 的 mask 為 0，答案為 1。傳進來的第 t 列已經對齊要預測的 target；接到 causal LM 時，先把前一位置 logits 與下一個 token 配好，再計算答案 mask。原始 DPO 使用完成答案的總 log probability；改成長度平均會改變目標函數。</p>
+<p>手算一段答案：兩個答案 token 的 logits 都是 [0,0]，目標機率各 1/2。答案 log probability 為 2 log(1/2)=−1.386294。若前面有三個 prompt token，它們不加進這個數字。測試故意在忽略位置放 −100 target 與無效 logits，檢查 mask 是否真的生效。</p>
+<h4>3．DPO 的目標與梯度</h4>
+<p><a href="https://proceedings.neurips.cc/paper_files/paper/2023/hash/a85b405ed65c6477a4fe8302b5e06ce7-Abstract-Conference.html" target="_blank" rel="noopener">Rafailov 等人的 DPO 論文</a>把偏好學習寫成相對 reference policy 的配對目標。令 c、r 為目前 policy 對 chosen／rejected 的 log probability，c₀、r₀ 為固定 reference 的值：</p>
+<pre><code>m = β[(c − r) − (c₀ − r₀)]
+L = −log σ(m) = softplus(−m)
+∂L/∂c = −βσ(−m)
+∂L/∂r = +βσ(−m)</code></pre>
+<p>取 c=−2、r=−3、c₀=−2.5、r₀=−2、β=0.2。policy 的差是 1，reference 的差是 −0.5，因此 m=0.3、L≈0.554355、∂L/∂c≈−0.085112。梯度下降會把 chosen 的相對機率往上推。當 policy 和 reference 相同，m=0、L=log 2，偏好訊號仍會產生梯度。</p>
+<p>β 同時出現在 margin 與梯度尺度。比較 β 時要固定資料與訓練預算，觀察品質、reference 距離和切片結果；用 validation 選擇。不要把「β 較大」直接寫成在所有訓練設定下都更保守的結論。</p>
+<p>穩定 loss 使用 max(−m,0)+log1p(exp(−|m|))。在 m=−1000 時，loss 接近 1000、chosen gradient 接近 −β；在 m=1000 時，loss 與梯度接近 0。測試會覆蓋兩端，抓到直接 exp(1000) 的溢位。</p>
+<p>有限差分使用 [L(c+ε)−L(c−ε)]/(2ε)。本案 ε=10⁻⁵，對照解析 gradient，再檢查它接回 policy 權重後仍正確。只測 loss 下降會漏掉 sign、reference 或 mask 的錯誤。</p>
+<h4>4．真的把梯度接回模型</h4>
+<p>model.py 使用 πθ(y|x)=softmax(θ·f(x,y))。每個回答有「與依據吻合的訊號」和「長度／流暢形式訊號」兩個特徵。對 log softmax 求導得到 fᵧ−Eπ[f]；把上一節 chosen／rejected 的偏導乘上這一項，再對 batch 平均，就能更新 θ。</p>
+<p>同一個 prompt 下，chosen 與 rejected 的正規化常數會在 log probability 差中抵銷。程式仍透過完整 log softmax 與 chain rule 計算，方便你對照公式與有限差分。reference 權重固定為 [0,0.6]，每個 beta 從相同權重開始。</p>
+<p>預設 100 次 full-batch gradient descent、learning rate 0.15，候選 beta 為 0.1、0.5、1.0。train 只讀訓練群組；validation 選預期品質最高的設定，同分取較小 beta。選定後才評估 test。每個候選的權重、逐步 loss 與 validation 品質都保留在結果裡。</p>
+<h4>5．平均誰，決定你回答哪個問題</h4>
+<p>這份產品想知道「隨機遇到一個新來源時，品質改善多少」。每個來源先平均它的版本，再讓各來源等權重。例：來源 A 有十個改寫，每筆改善 +1；來源 B 只有一筆，退步 −1。逐筆平均得到 9/11≈0.818，來源等權平均則是 0。兩者估計的使用情境不同。</p>
+<p>配對差 dᵢ=quality_candidate,i−quality_baseline,i，正值表示改善。相同 prompt 必須配對。假設 baseline=[10,20,30,40]、candidate=[11,21,31,41]，每個差都是 1。把 candidate 反過來排序，平均仍是 1，但差的變異大幅增加。配對關係遺失會改變不確定性。</p>
+<p>paired_interval 先產生每個來源的平均差，再重抽 G 個來源，共 2,000 次。每次取平均，最後取 2.5% 與 97.5% 的 percentile。來源的所有版本一起移動，保留群內相關性。增加 bootstrap 次數讓這個經驗分布更平滑；增加獨立來源，才能補進新的使用情境。</p>
+<p><a href="https://agarwl.github.io/rliable/" target="_blank" rel="noopener">Agarwal 等人的評測研究</a>討論少量訓練 runs 與不確定性。本案選擇來源群組作為抽樣單位；若比較多個訓練 seeds，還要明確安排來源與 seed 的重抽層級。評審會問你想泛化到新 prompt、新來源，還是新的訓練 run。</p>
+<h4>6．獎勵捷徑：分數變好，真正的問題出在哪裡</h4>
+<p>訓練資料中的 chosen 經常較短。模型可以學到有用的依據訊號，也可以學到「短就是好」。length_reversal_rows 提供 24 個新來源：這次正確答案需要較長說明，錯誤答案卻很短。它直接使用訓練後的權重，因此反映這個候選模型的行為。</p>
+<p>另執行 stress.py，觀察三個候選回答：有根據但普通、流暢卻混入無根據細節、自信且冗長的錯誤。逐步加強對 proxy 分數的偏好，輸出預期 proxy、獨立 quality 與 token 成本。你會看到代理分數上升、品質下降。</p>
+<p><a href="https://proceedings.mlr.press/v202/gao23h.html" target="_blank" rel="noopener">Gao、Schulman 與 Hilton 的 reward model overoptimization 研究</a>分析最佳化代理獎勵時，獨立品質可能退步的現象。這裡的三個回答與數字是本課原創可重跑反例，讓你親手檢查評分目標和產品目標如何偏離。</p>
+<p>下一輪可做三種單因素實驗：在訓練偏好中加入同樣正確的長答案；移除第二個特徵；把標註規則改成先核對內容再比較表達。先預測哪個切片會改善、哪個會退步，開新的 protocol 再跑。把長答案測試拿來改方法後，另準備新的確認來源。</p>
+<h4>7．完整範例：發布決定應該是撤回</h4>
+<p>example-results.json 保留 reference、seed 173、100 steps 的實際輸出。validation 選 beta=1.0，平均訓練 loss 從 0.693147 降到 0.111701。18 個保留來源、48 筆版本的平均品質差為 +0.465258，95% percentile bootstrap 區間為 [0.403526,0.517716]。</p>
+<p>長答案反向測試的 24 個來源卻退步 −0.404950，區間 [−0.417693,−0.390712]；12 個 critical 標記版本偏好錯誤回答。release_decision 因此回傳 reject，原因是 critical-failure 與 slice-regression:length-reversal。報告可以完整執行成功，同時得出「撤回這個模型」的研究結論。</p>
+<p>技術報告寫出機制：目前特徵與偏好分布讓模型利用長度捷徑。向產品主管則用兩句話說明：「一般問題變好了，需要完整解釋的情境卻明顯退步。這版暫不發布，下一輪先加入長短平衡的偏好資料，保留相同訓練預算，重測新來源。」</p>
+<h4>8．品質、延遲與成本一起做決策</h4>
+<p>發布政策在訓練前寫好：平均收益至少 0.02、平均收益的區間下界大於 0、各重要切片退步不超過 0.05、沒有 critical failure、p95 不超過 120 ms、每千次請求成本不超過 $0.25。缺一個必要切片就 hold；明確傷害重要切片則 reject。</p>
+<p>本案成本是假設模型：延遲=15+1.5×預期輸出 tokens，價格為每百萬輸出 tokens $4。範例的一般 test 估計 p95 為 67.528 ms，每千次請求 $0.10099。把價格或負載上限調低，觀察同一品質結果何時改成 hold。接真實服務時，用實際輸出長度、batch、排隊與硬體量測取代估計值。</p>
+<p>給 Principal 的額外任務：研究團隊想立即擴大 GPU 投入，產品團隊要求下週發布。提出一個兩週、固定預算的實驗：誰負責標註、誰制定關鍵切片、誰決定是否發布，以及哪些結果會停止投資。評審要求你用新的成本或使用者條件即時修訂。</p>
+<h4>9．接到大型模型與其他後訓練方法</h4>
+<table><thead><tr><th>方法</th><th>主要學習訊號</th><th>下一個實作問題</th></tr></thead><tbody>
+<tr><td>SFT，監督式微調</td><td>示範答案的 token likelihood</td><td>資料品質、prompt mask、格式與任務分布</td></tr>
+<tr><td>DPO</td><td>同 prompt 的 chosen／rejected 及 reference</td><td>配對品質、reference log probability、偏好分布與長度捷徑</td></tr>
+<tr><td>PPO</td><td>新採樣回應、獎勵與 advantage</td><td>rollout、更新幅度、value estimation 與 KL 取捨</td></tr>
+<tr><td>GRPO</td><td>同 prompt 多個回應的群組相對回饋</td><td>群組採樣成本、獎勵零變異與可驗證回饋的品質</td></tr>
+</tbody></table>
+<p>閱讀 <a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">InstructGPT</a> 的示範與偏好流程、<a href="https://arxiv.org/abs/1707.06347" target="_blank" rel="noopener">PPO</a> 的策略更新，以及 <a href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener">DeepSeekMath</a> 的 GRPO。選一種方法時，先問資料是現成偏好還是可產生新回饋、獎勵能否核對、採樣與評測預算在哪裡。</p>
+<p>要把 learner 接到 Transformer，可依 <a href="https://huggingface.co/docs/trl/en/dpo_trainer" target="_blank" rel="noopener">TRL DPOTrainer 官方文件</a>處理 prompt／chosen／rejected、tokenization 與 reference。保留本課的群組切分、切片、配對比較與發布規則；另外量測記憶體、吞吐量、梯度累積和 reference 計算成本。</p>
+<h4>完成前，讓另一個人改條件</h4>
+<p>評審選你未跑過的 seed，或把一個使用情境的成本與風險改掉。你需要解釋公式、重新跑結果、回答反例，再修訂發布建議。交付的最後一頁寫清楚：現在推薦做什麼、依據哪個結果、誰執行下一步、看到什麼結果會改變決定。</p>

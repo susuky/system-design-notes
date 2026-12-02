@@ -1,0 +1,230 @@
+{
+  "id": "capstone-post-training",
+  "title": "後訓練：偏好、反例與發布決策",
+  "subtitle": "親手訓練 DPO，再用陌生情境抓出品質退步",
+  "level": "Senior → Frontier AI",
+  "minutes": 480,
+  "prerequisites": [
+    "log probability、梯度與基本 Python",
+    "資料切分與平均數",
+    "能閱讀模型評測報告"
+  ],
+  "outcomes": [
+    "實作穩定 DPO loss、response mask 與有限差分",
+    "以來源群組切分並做配對 bootstrap 與切片評測",
+    "重現長度捷徑及 reward hacking，提出修正實驗",
+    "把品質、延遲與成本轉成可執行發布決策"
+  ],
+  "commands": [
+    "Copy-Item starter.py learner.py",
+    "python evaluate.py --module learner --seed 173 --report implementation.json",
+    "python study.py --module learner --seed 173 --steps 100 --output runs/study-a",
+    "python stress.py --module learner --seed 173 --report reward-hacking.json",
+    "python test_project.py"
+  ],
+  "references": [
+    {
+      "title": "Rafailov et al. — Direct Preference Optimization",
+      "url": "https://proceedings.neurips.cc/paper_files/paper/2023/hash/a85b405ed65c6477a4fe8302b5e06ce7-Abstract-Conference.html"
+    },
+    {
+      "title": "Gao et al. — Scaling Laws for Reward Model Overoptimization",
+      "url": "https://proceedings.mlr.press/v202/gao23h.html"
+    },
+    {
+      "title": "Agarwal et al. — Deep RL at the Edge of the Statistical Precipice",
+      "url": "https://agarwl.github.io/rliable/"
+    },
+    {
+      "title": "TRL DPOTrainer 官方文件",
+      "url": "https://huggingface.co/docs/trl/en/dpo_trainer"
+    },
+    {
+      "title": "Ouyang et al. — InstructGPT",
+      "url": "https://arxiv.org/abs/2203.02155"
+    },
+    {
+      "title": "Schulman et al. — Proximal Policy Optimization",
+      "url": "https://arxiv.org/abs/1707.06347"
+    },
+    {
+      "title": "Shao et al. — DeepSeekMath / GRPO",
+      "url": "https://arxiv.org/abs/2402.03300"
+    }
+  ],
+  "exercises": [
+    {
+      "id": "reference-zero",
+      "title": "同樣的模型為何還有梯度",
+      "prompt": "policy 與 reference 相同，beta=0.2；margin、loss、chosen gradient 是多少？",
+      "hint": "先代入兩組 log probability 的差。",
+      "answer": "margin=0、loss=log 2≈0.693147、chosen gradient=−0.1；偏好配對仍推動相對機率。"
+    },
+    {
+      "id": "stable-large",
+      "title": "logits 很大時怎麼算",
+      "prompt": "logits=[10000,9999]，如何避免 exp 溢位？",
+      "hint": "先減去最大值。",
+      "answer": "計算 [0,−1] 的 log normalizer，再得到約 [−0.313262,−1.313262]。"
+    },
+    {
+      "id": "response-only",
+      "title": "prompt 要算進去嗎",
+      "prompt": "三個 prompt tokens、兩個答案 tokens；每個 token 機率1/2，答案 log probability 是多少？",
+      "hint": "response mask 決定哪些位置進入加總。",
+      "answer": "2 log(1/2)≈−1.386294；prompt 位置 mask 為0。"
+    },
+    {
+      "id": "sum-not-mean",
+      "title": "長度平均改了什麼",
+      "prompt": "七個答案 token 各自機率1/2，原始 DPO 需要加總還是平均？",
+      "hint": "從整段答案的聯合機率出發。",
+      "answer": "加總為−7 log2；平均會改成長度正規化的目標。"
+    },
+    {
+      "id": "group-weight",
+      "title": "重複版本主導了平均",
+      "prompt": "A有十筆都改善+1，B有一筆退步−1；等來源權重的平均差？",
+      "hint": "先在來源內平均。",
+      "answer": "(1−1)/2=0；逐筆平均則是9/11，對應另一種流量權重。"
+    },
+    {
+      "id": "paired-controls",
+      "title": "配對與排序",
+      "prompt": "baseline=[10,20,30]，candidate=[11,21,31]；把 candidate 反過來排會怎樣？",
+      "hint": "比較每個來源內的差。",
+      "answer": "原本差都是1；反排後為21、1、−19，平均不變但變異增大。"
+    },
+    {
+      "id": "new-sources",
+      "title": "區間很寬該加什麼",
+      "prompt": "只有兩個來源，bootstrap從2,000加到200,000，會增加新的使用情境嗎？",
+      "hint": "重抽資料來自哪裡？",
+      "answer": "它會更精細描述同一經驗分布；增加獨立來源才能加入新的情境。"
+    },
+    {
+      "id": "length-shortcut",
+      "title": "loss低但重要切片退步",
+      "prompt": "一般品質差+0.46，長答案切片−0.40，發布政策最多允許退步0.05；怎麼決定？",
+      "hint": "檢查最重要的限制。",
+      "answer": "reject，先處理長度捷徑；保留平均改善與切片失敗兩者，再設計單因素修正。"
+    },
+    {
+      "id": "price",
+      "title": "算每千次請求成本",
+      "prompt": "平均25個輸出token、每百萬token $4，每千次請求多少錢？",
+      "hint": "25×1000×4/1000000。",
+      "answer": "$0.10；要另加入輸入token、快取與實際服務成本時，明列價格與使用量假設。"
+    },
+    {
+      "id": "selection",
+      "title": "test能拿來選beta嗎",
+      "prompt": "validation選beta=0.5，test發現1.0較好；這輪報告怎麼寫？",
+      "hint": "選擇與確認的資料用途不同。",
+      "answer": "保留0.5的本輪確認結果；探索新設定時開新protocol，使用新的確認來源。"
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "preference-data",
+      "title": "定義偏好與來源切分",
+      "deliverable": "資料契約、learner.py 的 split_groups 與 protocol.json",
+      "criteria": [
+        "chosen 規則對應實際使用者品質",
+        "相同來源全部位於同一 split，且三種切片皆有覆蓋",
+        "用一個跨 split 改寫反例說明洩漏會改變的結論"
+      ],
+      "reviewChallenges": [
+        {
+          "prompt": "同一篇資料新增二十個改寫版本，但其他來源不變。",
+          "questions": [
+            "切分與評測權重各會發生什麼變化？",
+            "如果要泛化到新的客戶，group 應該改成什麼？"
+          ],
+          "application": "換一組 seed，提交來源清單與保留資料的選擇理由。"
+        }
+      ]
+    },
+    {
+      "id": "dpo-objective",
+      "title": "實作穩定 DPO 與真實梯度",
+      "deliverable": "learner.py、implementation.json、手算與有限差分",
+      "criteria": [
+        "log softmax、response mask、DPO loss 和兩個偏導均正確",
+        "reference 固定，learner 梯度實際更新 policy 權重",
+        "新 seed 與極端 margin 通過獨立數值檢查"
+      ],
+      "reviewChallenges": [
+        {
+          "prompt": "reference 對 chosen 的偏好比目前 policy 還強，其他條件相同。",
+          "questions": [
+            "margin 與梯度如何改變？",
+            "如果把 completion log probability 除以 token 數，哪個目標被改了？"
+          ],
+          "application": "手算一組新數字，再以有限差分驗證自己的函式。"
+        }
+      ]
+    },
+    {
+      "id": "paired-evaluation",
+      "title": "做配對群組評測",
+      "deliverable": "完整結果、來源配對區間與預先指定切片",
+      "criteria": [
+        "以 validation 選設定後才查看 test",
+        "來源內先平均，再以來源為單位重抽",
+        "保留逐筆配對分數、切片與群組數，說清楚估計對象"
+      ],
+      "reviewChallenges": [
+        {
+          "prompt": "整體平均提高，但 safety 來源少而且區間很寬。",
+          "questions": [
+            "要增加 bootstrap 次數，還是收新的獨立來源？",
+            "哪個選擇會改變平均值的估計對象？"
+          ],
+          "application": "讓評審換資料群組或拆掉配對，對照區間和結論。"
+        }
+      ]
+    },
+    {
+      "id": "reward-hacking",
+      "title": "用反例抓出獎勵捷徑",
+      "deliverable": "length-reversal 切片、reward-hacking.json 與下一輪消融",
+      "criteria": [
+        "實際訓練後模型接受長答案反向測試",
+        "分開呈現代理分數、獨立品質與成本的變化",
+        "提出單因素修正並使用新的確認來源"
+      ],
+      "reviewChallenges": [
+        {
+          "prompt": "把長答案測試加回訓練後，原切片變好了。",
+          "questions": [
+            "下一份確認資料怎麼選？",
+            "你如何判斷改善來自依據訊號，或只是新的長度偏好？"
+          ],
+          "application": "新增一個長度與品質關係反轉的來源，請評審跑候選權重。"
+        }
+      ]
+    },
+    {
+      "id": "release-review",
+      "title": "決定發布、暫緩或撤回",
+      "deliverable": "report.md、review.md、成本敏感度與評審修訂",
+      "criteria": [
+        "發布政策同時涵蓋整體、關鍵切片、失敗、延遲與成本",
+        "給產品主管的建議能連到實際數字與下一步負責人",
+        "評審改 seed、預算或關鍵切片後重新評估並修訂"
+      ],
+      "reviewChallenges": [
+        {
+          "prompt": "研究團隊想增加 GPU 預算，產品主管要求下週上線。",
+          "questions": [
+            "你現在批准哪一個最小實驗？",
+            "哪些品質損失可以限定在試點，哪些需要直接停止？",
+            "兩週後由誰根據什麼結果決定繼續投入？"
+          ],
+          "application": "交付兩百字的決策摘要、兩週實驗與停止條件；評審把預算減半後再修訂。"
+        }
+      ]
+    }
+  ]
+}
