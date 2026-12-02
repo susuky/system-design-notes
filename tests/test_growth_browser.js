@@ -73,8 +73,8 @@ const shots=process.env.COURSE_TEST_ARTIFACT_DIR||path.join(require('node:os').t
    await page.locator('#growth-report-file').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...report,passed:false}))});
    await page.waitForFunction(()=>document.getElementById('growth-status').textContent.includes('不一致'));assert.equal((await page.evaluate(()=>GrowthPath.snapshot())).reports.length,1);
   });
-  await check('finished daily recall leads to a real coding or architecture action',async()=>{
-   await page.evaluate(()=>{let s=TrainingCore.initial(CoursePractice.course);const now=Date.now();for(const q of CoursePractice.questions)s=TrainingCore.record(s,q,{valid:true,correct:true,answer:q.answer,assisted:false},now);localStorage.setItem(CoursePractice.course+'-training-v1',JSON.stringify(s));});
+  await check('finished daily recall without a career goal leads to a real coding or architecture action',async()=>{
+   await page.evaluate(()=>{localStorage.removeItem(CoursePractice.course+'-growth-path-v1');let s=TrainingCore.initial(CoursePractice.course);const now=Date.now();for(const q of CoursePractice.questions)s=TrainingCore.record(s,q,{valid:true,correct:true,answer:q.answer,assisted:false},now);localStorage.setItem(CoursePractice.course+'-training-v1',JSON.stringify(s));});
    await page.reload();await go('learning-hub');assert.equal(await page.locator('#training-start').innerText(),'開始今天的實作');await page.locator('#training-start').click();await page.locator('#engineering-workshop').waitFor({state:'visible'});
   });
   await check('all flows finish without application errors',async()=>assert.deepEqual(errors,[]));

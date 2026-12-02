@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..'),parent=path.dirname(root),course=require('../source/practice-data.js').course;
 const output=process.env.COURSE_TEST_ARTIFACT_DIR||path.join(require('node:os').tmpdir(),'course-advanced-curriculum');fs.mkdirSync(output,{recursive:true});
-const expected=course==='dsa'?['capstone-autograd-engine']:['capstone-principal-strategy','capstone-inference-engine','capstone-parallel-training','capstone-research-reproduction'];
+const expected=course==='dsa'?['capstone-autograd-engine']:['capstone-principal-leadership','capstone-principal-strategy','capstone-inference-engine','capstone-parallel-training','capstone-research-reproduction','capstone-post-training'];
 (async()=>{
  const server=http.createServer((req,res)=>{const file=path.join(parent,decodeURIComponent(new URL(req.url,'http://localhost').pathname));try{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(fs.readFileSync(file));}catch(e){res.statusCode=404;res.end('Missing course');}});await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
@@ -18,13 +18,13 @@ const expected=course==='dsa'?['capstone-autograd-engine']:['capstone-principal-
   await check('advanced work progress is readable on desktop and narrow phones',async()=>{
    for(const width of [1440,390,320])for(const theme of ['light','dark']){
     await page.setViewportSize({width,height:900});await page.locator('#theme-select').selectOption(theme);await openPath();
-    const principal=page.locator('[data-growth-track="principal"]'),frontier=page.locator('[data-growth-track="frontier"]');assert.equal(await principal.locator('progress').getAttribute('max'),'6');assert.equal(await frontier.locator('progress').getAttribute('max'),'20');assert.equal(await frontier.locator('progress').getAttribute('value'),'0');
+    const principal=page.locator('[data-growth-track="principal"]'),frontier=page.locator('[data-growth-track="frontier"]');assert.equal(await page.locator('[data-growth-track="leadership"] progress').getAttribute('max'),'6');assert.equal(await principal.locator('progress').getAttribute('max'),'6');assert.equal(await frontier.locator('progress').getAttribute('max'),'27');assert.equal(await frontier.locator('progress').getAttribute('value'),'0');
     await frontier.locator('summary').focus();assert.equal(await frontier.locator('summary').evaluate(e=>e===document.activeElement),true);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(width<=600){const title=await frontier.locator('summary strong').boundingBox(),status=await frontier.locator('summary .training-small').boundingBox();assert(title.width>width/2,'title keeps a readable line width');assert(status.y>=title.y+title.height-1,'review count sits below the title');}
     await frontier.scrollIntoViewIfNeeded();await page.screenshot({path:path.join(output,course+'-advanced-'+width+'-'+theme+'.jpg'),type:'jpeg',quality:78});
    }
   });
   await check('each new local project opens from the actual advanced route and downloads',async()=>{
-   for(const id of expected){await openPath();const row=page.locator('[data-curriculum-project="'+id+'"]').first(),step=await row.getAttribute('data-curriculum-step');await row.locator('a').click();await page.locator('[data-eng-checkpoint="'+step+'"]').waitFor({state:'visible'});assert.equal(await page.locator('[data-eng-project="'+id+'"]').getAttribute('aria-pressed'),'true');assert.match(await page.locator('[data-eng-checkpoint="'+step+'"] summary').textContent(),/尚未開始/);
+   for(const id of expected){await openPath();const row=page.locator('[data-curriculum-project="'+id+'"]').first(),step=await row.getAttribute('data-curriculum-step');await row.locator('a').click();await page.locator('[data-eng-checkpoint="'+step+'"]').waitFor({state:'visible'});assert.equal(await page.locator('[data-eng-project="'+id+'"]').getAttribute('aria-pressed'),'true');assert.match(await page.locator('[data-eng-checkpoint="'+step+'"] > summary').textContent(),/尚未開始/);
     const download=page.waitForEvent('download');await page.locator('#engineering-path-content').getByRole('link',{name:/下載專案 ZIP/}).click();const file=await download;await file.saveAs(path.join(output,course+'-'+id+'.zip'));assert((await file.failure())===null);
    }
   });

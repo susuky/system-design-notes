@@ -143,12 +143,12 @@
     if (followup) { startQuestions([followup.question.id], 'transfer-repair'); return; }
     const goal = window.GrowthPath?.goalWork(state);
     if (goal) { window.GrowthPath.openGoalWork(goal); return; }
-    const pending = core.select(questions, state, {mode:'daily', track:state.settings.track}, Date.now());
+    const pending = core.select(window.GrowthPath?.practicePool(state) || questions, state, {mode:'daily', track:state.settings.track}, Date.now());
     if (!pending.length) {
       const next = core.recommendWork(catalogue(), state, questions);
       if (next) { openWork(next.id); return; }
     }
-    start('daily', null, true);
+    startQuestions(pending, 'daily');
   }
   function advancedActivity() {
     const events=[];
@@ -397,7 +397,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   function buildBundle() {
-    const bundle = {format: 'course-learning-progress', version: 1, course: data.course, exportedAt: new Date().toISOString(), training: state, storage: {}};
+    const bundle = {format: 'course-learning-progress', version: 1, course: data.course, exportedAt: new Date().toISOString(), training: state, storage: {}, inventory: Object.fromEntries((window.EngineeringData?.modules || []).map(m => [m.id, m.checkpoints.map(c => ({id:c.id,title:c.title}))]))};
     const liveWorkshop = (window.CodeArena || window.DesignStudio)?.snapshot?.();
     const liveReader = window.CourseReaderState?.snapshot?.();
     for (const [key, live] of [[workshopStorageKey, liveWorkshop], [readerStorageKey, liveReader], ...extensionModules().map(m=>[m.storageKey,m.snapshot?.()])]) {
