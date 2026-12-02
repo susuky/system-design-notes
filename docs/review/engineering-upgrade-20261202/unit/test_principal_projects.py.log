@@ -1,0 +1,9 @@
+test_ablation_improves_the_intended_slices (__main__.DownloadedProjectsTests.test_ablation_improves_the_intended_slices) ... ok
+test_downloaded_references_are_executable (__main__.DownloadedProjectsTests.test_downloaded_references_are_executable) ... ok
+test_priority_tradeoff_is_visible_in_the_delivered_experiment (__main__.DownloadedProjectsTests.test_priority_tradeoff_is_visible_in_the_delivered_experiment) ... ok
+test_starters_reproduce_the_documented_behavior_failures (__main__.DownloadedProjectsTests.test_starters_reproduce_the_documented_behavior_failures) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 3.604s
+
+OK

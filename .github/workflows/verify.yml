@@ -25,6 +25,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_build.py'
           python tests/test_content.py --html index.html
           python tests/test_principal_projects.py
+          python tests/test_engineering_projects.py
           node --check source/reader.js
           node --check source/scenes.js
           node --check source/simulations.js
@@ -40,6 +41,7 @@ jobs:
           node tests/test_design_studio.js
           node tests/test_principal_reasoning.js
           node tests/test_principal_lab.js
+          node tests/test_engineering_path.js
           node tests/test_architecture_workbench.js
       - name: Verify learning flows in Chromium
         env:
@@ -60,6 +62,25 @@ jobs:
           node tests/test_recall_browser.js
           node tests/test_learning_extensions_browser.js
           node tests/test_course_sync_browser.js
+          node tests/test_engineering_browser.js
+          node tests/test_engineering_storage_browser.js
           node tests/test_browser.js
       - name: Check generated HTML
         run: git diff --exit-code -- index.html
+
+  training-cpu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Install CPU training runtime
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Verify causal training, resume and distributed updates
+        working-directory: practice/engineering/ml_systems
+        run: |
+          python test_torch.py
+          python test_text.py
+          python ddp_lab.py --world 2
+          python ddp_lab.py --world 2 --uneven

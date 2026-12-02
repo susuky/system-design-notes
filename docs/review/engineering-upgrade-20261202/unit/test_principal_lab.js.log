@@ -1,0 +1,13 @@
+PASS every scenario accepts its stated calculation and all valid policy alternatives
+PASS blank, nonfinite and unlisted answers cannot pass
+PASS numeric tolerance is explicit and wrong policies receive useful feedback
+PASS open writing remains explicit self-review with evidence, not automatic semantic grading
+PASS reference viewing and repeated attempts are not reported as first independent passes
+PASS editing an answer invalidates a stale successful submission
+PASS a week review becomes due only after every stage has been submitted
+PASS merging separate-stage edits keeps both decisions and newer notes
+PASS exports retain the actual answers, self-review provenance, sources and later reflection
+PASS same-module and same-stage merge preserves the other draft through round trips and export
+PASS blank and null self-ratings stay unreviewed
+PASS all module and case links name real curriculum items
+{"suite":"principal-lab","groups":12,"modules":12,"cases":8,"stages":24}

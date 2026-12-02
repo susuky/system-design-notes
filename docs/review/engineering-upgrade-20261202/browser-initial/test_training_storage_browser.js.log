@@ -1,0 +1,5 @@
+PASS blocked writes export live workshop, notebook, and reader bookmarks
+PASS workshop write failure preserves every old state; cancel and retry succeed
+PASS workshop removal failure preserves every old state; retry removes the old draft
+PASS workshop read failure preserves every old state; cancel and retry succeed
+{"course":"sd","checks":4,"errors":[]}

@@ -1,0 +1,80 @@
+[
+  {
+    "test": "test_architecture_browser.js",
+    "exit": 0,
+    "seconds": 19.59,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\browser\\test_architecture_browser.js.log"
+  },
+  {
+    "test": "test_browser.js",
+    "exit": 0,
+    "seconds": 24.69,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\browser\\test_browser.js.log"
+  },
+  {
+    "test": "test_course_sync_browser.js",
+    "exit": 0,
+    "seconds": 1.14,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\browser\\test_course_sync_browser.js.log"
+  },
+  {
+    "test": "test_design_studio_browser.js",
+    "exit": 0,
+    "seconds": 23.81,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\browser\\test_design_studio_browser.js.log"
+  },
+  {
+    "test": "test_first_action_browser.js",
+    "exit": 0,
+    "seconds": 4.02,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\browser\\test_first_action_browser.js.log"
+  },
+  {
+    "test": "test_learning_coach_browser.js",
+    "exit": 1,
+    "seconds": 35.38,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\browser\\test_learning_coach_browser.js.log"
+  },
+  {
+    "test": "test_learning_experience.js",
+    "exit": 1,
+    "seconds": 1.89,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\browser\\test_learning_experience.js.log"
+  },
+  {
+    "test": "test_learning_extensions_browser.js",
+    "exit": 0,
+    "seconds": 11.27,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\browser\\test_learning_extensions_browser.js.log"
+  },
+  {
+    "test": "test_principal_browser.js",
+    "exit": 0,
+    "seconds": 37.73,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\browser\\test_principal_browser.js.log"
+  },
+  {
+    "test": "test_principal_reading_browser.js",
+    "exit": 0,
+    "seconds": 4.44,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\browser\\test_principal_reading_browser.js.log"
+  },
+  {
+    "test": "test_recall_browser.js",
+    "exit": 0,
+    "seconds": 6.83,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\browser\\test_recall_browser.js.log"
+  },
+  {
+    "test": "test_training_browser.js",
+    "exit": 1,
+    "seconds": 42.77,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\browser\\test_training_browser.js.log"
+  },
+  {
+    "test": "test_training_storage_browser.js",
+    "exit": 0,
+    "seconds": 9.11,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\browser\\test_training_storage_browser.js.log"
+  }
+]

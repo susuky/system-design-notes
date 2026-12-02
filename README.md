@@ -1,14 +1,29 @@
 # 系統設計
 
-[完整升級與驗收 · 2026-12-02](docs/principal-upgrade-2026-12-02.md) · [先前升級紀錄 · 2026-12-02](docs/product-upgrade-2026-12-02.md)
+[工程實戰與再審驗收 · 2026-12-02](docs/engineering-upgrade-2026-12-02.md) · [完整升級與驗收 · 2026-12-02](docs/principal-upgrade-2026-12-02.md) · [先前升級紀錄 · 2026-12-02](docs/product-upgrade-2026-12-02.md)
 
-[線上閱讀](https://susuky.github.io/system-design-notes/) · [學習路徑](index.html#learning-path) · [設計工作室](index.html#engineering-workshop) · [單檔 HTML](index.html) · [原始碼 ZIP](system-design-notes-source.zip)
+[線上閱讀](https://susuky.github.io/system-design-notes/) · [學習路徑](index.html#learning-path) · [設計工作室](index.html#engineering-workshop) · [工程實戰](index.html#engineering-path) · [單檔 HTML](index.html) · [原始碼 ZIP](system-design-notes-source.zip)
 
 **24 章、122 個閱讀單元、134 道練習題、20 個可編輯的架構專題。** 從流量估算、快取、佇列、儲存引擎、重試與冪等，走到分散式交易、授權、多區域復原與大型 AI／LLM 服務。原課綱的 81 個主題與 24 個 AI／LLM 延伸主題都保留在課程中。
 
 整套筆記圍繞同一個場景：使用者上傳一份 PDF，系統如何接受、處理、保存，最後讓有權限的人取得結果？每個單元從具體問題出發，例如舊讀取為什麼把已刪快取填回來、增加 Worker 為什麼仍清不完佇列，或三層重試如何把一次請求放大成 27 次查詢。正文、狀態圖、計算與練習共用案件數據。
 
 直接開啟 `index.html` 即可離線閱讀、練題與操作所有實驗。手機與桌面使用同一份教材；有網路時也可以開啟線上版。
+
+## 工程實戰：讓設計經過程序、網路與 GPU
+
+從側欄或訓練導覽進入 [工程實戰](index.html#engineering-path)。每個專案都有「教學」「作品與評審」「推理練習」，可直接下載離線 ZIP。
+
+| 專案 | 實際操作與交付 |
+|---|---|
+| [三程序 Raft 與故障恢復](practice/engineering/raft_kv/README.md) | 三個真實 HTTP 程序；選舉、持久化、多數提交、分區、leader 中斷、重啟與重試去重。 |
+| [上線、觀測與值班演練](practice/engineering/production_service/README.md) | 啟動服務、送負載、注入慢依賴與 503；分析使用者 SLI、burn rate、p99、父子 trace 與 OTLP 匯出。 |
+| [從反向傳播到分散式訓練](practice/engineering/ml_systems/README.md) | 手寫 autograd、因果 Transformer、文字訓練與續跑、配對 seed 消融、CPU／CUDA profiling、二／四程序 DDP。 |
+| [面試與工程交付](practice/engineering/career/README.md) | 六週交付可重現專案；練付款重試、LLM 事故、研究評審、英文說明、跨團隊分歧與投資決策。 |
+
+共 20 個作品交付階段、24 道開放推理題。完成作品與條件自查後，可下載含該版本作品的評審 HTML；評審離線填寫並下載 JSON，再由作者匯回。修改作品會要求重新自查，前一版評語留在歷史紀錄。計時面試保存草稿、提示使用與每一輪結果；七天後回顧已交付的作品。
+
+工程進度接入「今天」「我的進展」、全站搜尋與 JSON／Markdown 匯出。課文另有靜態閱讀與列印入口。從工程量測繼續進入 [Principal](index.html#principal-lab)，把結果寫進 RFC、事故決策、研究投資與跨團隊採用計畫。
 
 ## Principal Engineer：從技術方案走到跨團隊交付
 
@@ -249,6 +264,8 @@ node tests/test_dom.mjs
 node tests/test_training.js
 node tests/test_learning_coach.js
 node tests/test_progress_transfer.js
+node tests/test_engineering_path.js
+python tests/test_engineering_projects.py
 node tests/test_design_studio.js
 node tests/test_architecture_workbench.js
 ```
@@ -272,6 +289,8 @@ node tests/test_design_studio_browser.js index.html
 node tests/test_architecture_browser.js
 node tests/test_learning_experience.js
 node tests/test_course_sync_browser.js
+node tests/test_engineering_browser.js
+node tests/test_engineering_storage_browser.js
 ```
 
 | 測試 | 範圍 |

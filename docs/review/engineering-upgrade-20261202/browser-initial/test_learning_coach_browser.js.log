@@ -1,0 +1,13 @@
+PASS 1440 daily action opens its exact suggested work
+PASS 1440 every chapter has a working engineering entry
+PASS 1440 AI dashboard counts and practice use the same scope
+PASS 1440 changing track preserves the draft until starting a new group
+PASS 1440 completing a quiz leads to a matching engineering task
+PASS 1440 historical achievements survive a later failed experiment and reload
+page.waitForFunction: Timeout 30000ms exceeded.
+    at D:\course-materials\learn_cs\system-design-notes\tests\test_learning_coach_browser.js:100:53
+    at async check (D:\course-materials\learn_cs\system-design-notes\tests\test_learning_coach_browser.js:13:31)
+    at async D:\course-materials\learn_cs\system-design-notes\tests\test_learning_coach_browser.js:91:21 {
+  log: [],
+  name: 'TimeoutError'
+}

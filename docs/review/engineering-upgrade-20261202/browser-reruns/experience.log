@@ -1,0 +1,19 @@
+PASS first visit opens one learning plan and a visible primary action
+PASS roadmap includes every chapter, unit, prerequisite and real exercise
+PASS reading one unit leaves the rest of its chapter unread
+PASS reader practice targets this exact unit and preserves reading context
+PASS different devices merge answers, both notes and unfinished sessions
+PASS wrong-course import leaves the current work intact
+PASS 320px and 390px learning, roadmap, practice and reader stay usable
+PASS same-concept follow-up changes the problem and keeps the earlier session
+PASS dark mode, restored unit progress and app errors
+PASS cross-course projects link to the chapters used by their tasks
+PASS AI track recommends its actual first lesson and survives reload
+PASS independently answering the recommended lesson advances to the next lesson
+PASS AI recommendation repairs in-track mistakes and excludes other-track mistakes
+PASS a correct answer after opening a hint remains the recommended repair lesson
+PASS completed AI lessons review the earliest due lesson within the selected track
+PASS two reader tabs preserve both completions and refresh without changing routes or themes
+PASS a stale reader tab preserves bookmark additions, removals and unread edits when saving
+PASS the last deliberate lesson change survives scrolling and a stale-tab save and restores the resume link
+{"course":"sd","checks":18,"errors":[],"shots":"C:/Users/hpisj/learn_cs/.acceptance-6b8d9e48/ai-ui-review/system-design-notes-regression"}

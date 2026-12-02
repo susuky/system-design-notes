@@ -1,0 +1,32 @@
+PASS all twenty open reference architectures complete real event sequences
+PASS starters fail with actionable feedback instead of free passes
+PASS network flow counts shared capacity once
+PASS alternative parallel route restores capacity after single route deletion
+PASS API bypass and disconnected routes are rejected
+PASS partition removes one failure domain and enforces majority
+PASS duplicate replay creates repeated side effects when deduplication is removed
+PASS disabled commit quorum exposes partition writes
+PASS consumer lag builds FIFO backlog and recovers using net capacity
+PASS disconnected queue cannot magically buffer traffic
+PASS non-durable queue loses accepted backlog during failure
+PASS contract JSON, tenant key, primary index and service time affect verdict
+PASS invalid editable values produce visible errors
+PASS all current learning units have substantive retrievable questions
+PASS new distributed-systems topics each have two independent variants
+PASS public GET redirects accept 302 without tenant or mutation keys
+PASS query scenarios do not turn partition reads into writes
+PASS retries use capacity and accumulate in a saturated durable queue
+PASS a disconnected graph fails every required service gate
+PASS a worker failure cannot discard a healthy queue backlog
+PASS six workloads use the stated units, normal rates and peak factors
+PASS lowering offered load cannot pass the original scenario
+PASS legacy 1800 req/s redirect design fails the 6000 and 12000 workload
+PASS orders require the full one-minute peak and failure tests retain peak load
+PASS training throughput derives from the 70B compute budget in tokens per second
+PASS RAG synchronous ACL dependency limits capacity and prevents responses while unavailable
+PASS RAG authorization latency counts before retrieval and generation
+PASS an unavailable durable queue cannot accept new work
+PASS healthy persistence accepts backlog during worker outage and drains after recovery
+PASS API outage blocks new admission while accepted queue work continues
+PASS search authorization is a live dependency and workload units follow the case
+{"groups":31,"scenarios":20,"questions":134,"units":122}

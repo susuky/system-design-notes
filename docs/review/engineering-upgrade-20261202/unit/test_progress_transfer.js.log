@@ -1,0 +1,14 @@
+PASS merge keeps independent answers and is idempotent
+PASS a later error takes precedence over older mastery
+PASS two notes survive repeated merge including long drafts
+PASS unfinished sessions from both devices are resumable
+PASS conflicting drafts of the same unfinished session are both kept once
+PASS reading and bookmark removals use the latest edit
+PASS JS and Python draft updates merge independently
+PASS architecture drafts follow the latest project edit
+PASS lesson selection only returns that lesson even in an AI track
+PASS cross-device merge keeps both language passes and the latest assistance date
+PASS older correctness-only credit does not become a new complexity pass
+PASS merging different design reasoning invalidates only changed reviews
+PASS legacy notes changing reviewed decisions require another review
+13 progress-transfer checks passed

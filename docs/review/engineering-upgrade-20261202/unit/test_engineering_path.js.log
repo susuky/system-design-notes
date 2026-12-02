@@ -1,0 +1,25 @@
+PASS self-check requires actual artifact and every criterion
+PASS editing a completed artifact invalidates its old completion and current review
+PASS restore retains drafts and due dates and removes an impossible completion
+PASS merging from an empty device preserves work and different-device edits remain recoverable
+PASS review import validates course and project, keeps old-version feedback without promoting it
+PASS next task prioritizes due work and interview timer survives reload by wall time
+PASS late feedback on an old device never replaces a newer artifact
+PASS same-version reflection and review schedule survive unrelated newer feedback
+PASS feedback received without a local draft cannot promote an empty artifact on restore
+PASS same-round assistance is monotone without promoting a stale answer
+PASS new rounds clear every cue and timer while retaining completed history
+PASS normal reload keeps the active round and its hidden answer state
+PASS late writes to an earlier round stay in history instead of replacing current practice
+PASS weekly completions preserve both activity dates and cannot repeat the same round
+PASS editing a completed answer preserves its prior completion and assistance
+PASS timer events merge independently from answer edits
+PASS exercise history roundtrips and preserves archived alternative drafts
+PASS project navigation uses the shared hash router and browser history
+PASS merging durable state preserves live project and editor object identities
+PASS merged review and alternative order is deterministic across tabs
+PASS save merges newer durable work and storage reconciliation does not bounce navigation
+PASS continuing a stale focused artifact preserves the closed peer version
+PASS continuing stale reasoning or reflection retains the peer draft across restore and merge
+PASS live typing does not turn each character into an alternative, but backups preserve versions
+{"suite":"engineering-path","groups":24}

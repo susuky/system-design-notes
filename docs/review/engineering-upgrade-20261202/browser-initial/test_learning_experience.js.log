@@ -1,0 +1,15 @@
+PASS first visit opens one learning plan and a visible primary action
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+4 !== 3
+
+    at D:\course-materials\learn_cs\system-design-notes\tests\test_learning_experience.js:42:11
+    at async check (D:\course-materials\learn_cs\system-design-notes\tests\test_learning_experience.js:14:32)
+    at async D:\course-materials\learn_cs\system-design-notes\tests\test_learning_experience.js:37:2 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 4,
+  expected: 3,
+  operator: 'strictEqual',
+  diff: 'simple'
+}

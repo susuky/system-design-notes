@@ -1,0 +1,110 @@
+[
+  {
+    "test": "test_build.py",
+    "exit": 0,
+    "seconds": 11.81,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\unit\\test_build.py.log"
+  },
+  {
+    "test": "test_content.py",
+    "exit": 0,
+    "seconds": 0.62,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\unit\\test_content.py.log"
+  },
+  {
+    "test": "test_engineering_projects.py",
+    "exit": 0,
+    "seconds": 24.44,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\unit\\test_engineering_projects.py.log"
+  },
+  {
+    "test": "test_principal_projects.py",
+    "exit": 0,
+    "seconds": 3.7,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\unit\\test_principal_projects.py.log"
+  },
+  {
+    "test": "test_ai_labs.js",
+    "exit": 0,
+    "seconds": 0.05,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\unit\\test_ai_labs.js.log"
+  },
+  {
+    "test": "test_architecture_workbench.js",
+    "exit": 0,
+    "seconds": 0.19,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\unit\\test_architecture_workbench.js.log"
+  },
+  {
+    "test": "test_design_studio.js",
+    "exit": 0,
+    "seconds": 0.11,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\unit\\test_design_studio.js.log"
+  },
+  {
+    "test": "test_dom.mjs",
+    "exit": 0,
+    "seconds": 8.73,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\unit\\test_dom.mjs.log"
+  },
+  {
+    "test": "test_engineering_path.js",
+    "exit": 0,
+    "seconds": 0.05,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\unit\\test_engineering_path.js.log"
+  },
+  {
+    "test": "test_labs.js",
+    "exit": 0,
+    "seconds": 5.72,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\unit\\test_labs.js.log"
+  },
+  {
+    "test": "test_learning_coach.js",
+    "exit": 0,
+    "seconds": 0.05,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\unit\\test_learning_coach.js.log"
+  },
+  {
+    "test": "test_principal_lab.js",
+    "exit": 0,
+    "seconds": 0.05,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\unit\\test_principal_lab.js.log"
+  },
+  {
+    "test": "test_principal_reasoning.js",
+    "exit": 0,
+    "seconds": 0.06,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\unit\\test_principal_reasoning.js.log"
+  },
+  {
+    "test": "test_progress_transfer.js",
+    "exit": 0,
+    "seconds": 0.05,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\unit\\test_progress_transfer.js.log"
+  },
+  {
+    "test": "test_recall_practice.js",
+    "exit": 0,
+    "seconds": 0.05,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\unit\\test_recall_practice.js.log"
+  },
+  {
+    "test": "test_scenes.js",
+    "exit": 0,
+    "seconds": 0.14,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\unit\\test_scenes.js.log"
+  },
+  {
+    "test": "test_simulations.js",
+    "exit": 0,
+    "seconds": 0.03,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\unit\\test_simulations.js.log"
+  },
+  {
+    "test": "test_training.js",
+    "exit": 0,
+    "seconds": 0.06,
+    "log": "D:\\course-materials\\learn_cs\\.acceptance-6b8d9e48\\upgrade\\system-design-notes\\unit\\test_training.js.log"
+  }
+]

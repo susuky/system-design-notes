@@ -1,0 +1,17 @@
+{
+  "course": "sd",
+  "unit_suites": 18,
+  "unit_passed": 18,
+  "engineering_browser_groups": 28,
+  "engineering_storage_groups": 3,
+  "engineering_model_groups": 24,
+  "viewports": [
+    1440,
+    390,
+    320
+  ],
+  "legacy_browser_initial": "browser-initial/summary.json",
+  "legacy_browser_reruns": "browser-reruns/",
+  "new_browser_result": "engineering-browser.log",
+  "storage_result": "engineering-storage-browser.log"
+}

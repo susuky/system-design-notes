@@ -1,0 +1,16 @@
+PASS architecture attempts survive save, reload and progress merge
+PASS exploring a failing alternative preserves earned independent evidence and the latest failure
+PASS assisted retries preserve past independent evidence without awarding a spaced pass
+PASS a week-later independent result earns a revisit while same-day repeats do not
+PASS a transfer requires independent success on both base and extension in order
+PASS first assisted then independent is a visible learning transition
+PASS daily recommendations continue a failed task before unrelated new ones
+PASS daily recommendations respect the AI track despite out-of-track failures
+PASS a completed lesson leads to a real task in the same chapter
+PASS earned base recommends an unseen extension
+PASS independent work comes back after a week for retrieval
+PASS scoped quiz metrics exclude answers from other tracks
+PASS overdue retention has the same earned count in summary and chapter views
+PASS unsubmitted drafts create no independent achievement
+PASS merging design notes preserves both devices without changing the newer architecture
+{"course":"sd","checks":15}

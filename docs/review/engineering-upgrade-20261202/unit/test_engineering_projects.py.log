@@ -1,0 +1,14 @@
+test_career_download_contains_worked_interview_prompts (__main__.EngineeringDownloadsTests.test_career_download_contains_worked_interview_prompts) ... ok
+test_downloads_contain_the_complete_projects (__main__.EngineeringDownloadsTests.test_downloads_contain_the_complete_projects) ... ok
+test_ml_download_keeps_the_successful_learner_workflow_green (__main__.EngineeringDownloadsTests.test_ml_download_keeps_the_successful_learner_workflow_green) ... ok
+test_ml_download_runs_stdlib_core_and_reference_checks (__main__.EngineeringDownloadsTests.test_ml_download_runs_stdlib_core_and_reference_checks) ... ok
+test_ml_original_starter_exposes_gradient_attention_and_collective_bugs (__main__.EngineeringDownloadsTests.test_ml_original_starter_exposes_gradient_attention_and_collective_bugs) ... ok
+test_production_download_runs_service_and_reference_exercise_suites (__main__.EngineeringDownloadsTests.test_production_download_runs_service_and_reference_exercise_suites) ... ok
+test_production_original_exercises_require_learner_implementation (__main__.EngineeringDownloadsTests.test_production_original_exercises_require_learner_implementation) ... ok
+test_raft_download_runs_real_process_and_reference_exercise_suites (__main__.EngineeringDownloadsTests.test_raft_download_runs_real_process_and_reference_exercise_suites) ... ok
+test_raft_original_exercises_require_learner_implementation (__main__.EngineeringDownloadsTests.test_raft_original_exercises_require_learner_implementation) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 24.348s
+
+OK

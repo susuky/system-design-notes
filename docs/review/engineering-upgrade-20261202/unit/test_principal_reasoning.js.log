@@ -1,0 +1,6 @@
+PASS nonempty prose and passing simulations do not silently become reviewed reasoning
+PASS a rationale self-review requires its chosen level and supporting evidence
+PASS changed capacity is recalculated against old successful test results
+PASS out-of-range self-ratings are not accepted, and all rubric levels are actionable
+PASS portfolio and markdown preserve self-review provenance and evidence
+{"suite":"principal-reasoning","groups":5}
