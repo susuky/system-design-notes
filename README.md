@@ -1,6 +1,6 @@
 # 系統設計
 
-[先前升級紀錄 · 2026-12-02](docs/product-upgrade-2026-12-02.md)
+[完整升級與驗收 · 2026-12-02](docs/principal-upgrade-2026-12-02.md) · [先前升級紀錄 · 2026-12-02](docs/product-upgrade-2026-12-02.md)
 
 [線上閱讀](https://susuky.github.io/system-design-notes/) · [學習路徑](index.html#learning-path) · [設計工作室](index.html#engineering-workshop) · [單檔 HTML](index.html) · [原始碼 ZIP](system-design-notes-source.zip)
 
@@ -9,6 +9,39 @@
 整套筆記圍繞同一個場景：使用者上傳一份 PDF，系統如何接受、處理、保存，最後讓有權限的人取得結果？每個單元從具體問題出發，例如舊讀取為什麼把已刪快取填回來、增加 Worker 為什麼仍清不完佇列，或三層重試如何把一次請求放大成 27 次查詢。正文、狀態圖、計算與練習共用案件數據。
 
 直接開啟 `index.html` 即可離線閱讀、練題與操作所有實驗。手機與桌面使用同一份教材；有網路時也可以開啟線上版。
+
+## Principal Engineer：從技術方案走到跨團隊交付
+
+[Principal Engineer](index.html#principal-lab) 提供 **12 個模組、8 個決策案例、24 個階段、89 個客觀題與 24 份開放決策**。每個模組都有原創教學、練習、參考產出、四級評審與原始技術來源。
+
+| 模組群 | 需要交付什麼 |
+|---|---|
+| 問題定義、經濟與容量、RFC | 可推翻的假設、TCO 與機會成本、替代方案、跨組責任與退出條件 |
+| 資料遷移、事故指揮、效能 | 單一寫入權威、切流與恢復順序、錯誤預算、容量與量測報告 |
+| AI 評估、研究重現 | 保留集、切片與失敗成本、配對比較、消融、下一輪實驗預算 |
+| 路線圖、技術影響力、平台、綜合專題 | 採用率與價值、停止投資、責任交接、供應商退出及整合決策 |
+
+課內附六份完整示範：RFC、遷移計畫、事故指揮紀錄、效能報告、研究投資備忘錄與季度路線圖。決策案例會逐階段改變需求、成本或故障條件；15 題政策選擇接受多個可行答案，再要求寫清楚各自成立的前提。
+
+畫面分開呈現計算驗證與理由自評。修改答案或理由後，需要重新檢查對應成果；草稿、支持自評的證據、提示使用與合併時保留的版本都能保存及匯出。完成案例會安排一週後回顧，首頁提供到期入口。全書搜尋可直接找到模組與案例，網址能回到指定階段。
+
+### 三份可執行工程專題
+
+從 Principal 的「工程專題」下載 ZIP，即可在本機執行；完整包已嵌入離線 HTML。
+
+| 專題 | 實際驗證的行為 |
+|---|---|
+| [HTTP 帳務遷移](practice/principal/ledger_migration/README.md) | SQLite 交易、ACK 遺失、重啟、並行重送、事件版本與刪除 |
+| [故障與排程](practice/principal/fault_simulation/README.md) | 准入、期限、優先序、故障恢復與一般工作的等待成本 |
+| [RAG 消融評估](practice/principal/experiment_ablation/README.md) | 真實詞彙檢索、租戶隔離、版本／時效、刪除、繁中與拒答 |
+
+在解壓後的專題資料夾執行 `python test_project.py`，修正 starter 並重新測試；`python test_project.py --reference` 可執行參考實作。每包另附可填寫的決策文件。排程專題用 `python compare.py` 比較故障與公平性，RAG 用 `python ablation.py` 逐項觀察策略對保留集的影響。
+
+### 閉卷回想與每天的學習
+
+全部 122 個閱讀單元都有「閉卷說一遍」：寫出推理、條件變更與具體證據，再展開原題推導與自評。回顧依 1、3、7、14、30 天安排，同日重做不跳級。閉卷回想與 Principal 成果都會計入每日活動，備份也包含這些草稿與回顧紀錄。
+
+Principal 正文、完整示範、案例與推導也包含在無 JavaScript 閱讀版及列印版。課程對應與來源見 [Principal 課程說明](docs/principal-curriculum.md)。
 
 ## 從一個單元開始，接到完整設計
 
@@ -170,6 +203,7 @@ RAG 的同步授權資料庫同時參與吞吐與延遲計算；授權服務失�
 建置使用 **Python 3.10 以上**與標準函式庫；模型與介面測試使用 **Node.js 22 以上**。在原始碼資料夾執行：
 
 ```sh
+python tools/build_principal_assets.py
 python build.py
 ```
 
