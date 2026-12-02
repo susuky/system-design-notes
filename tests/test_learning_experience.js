@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..'),data=require('../source/practice-data.js'),course=data.course;
 const core=require('../source/training-core.js');
-const shots=path.join(root,'docs','review','upgrade-20261202');fs.mkdirSync(shots,{recursive:true});
+const shots=process.env.COURSE_TEST_ARTIFACT_DIR||path.join(root,'docs','review','upgrade-20261202');fs.mkdirSync(shots,{recursive:true});
 (async()=>{
  const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(fs.readFileSync(path.join(root,'index.html')));});await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const url='http://127.0.0.1:'+server.address().port+'/index.html';
@@ -39,7 +39,12 @@ const shots=path.join(root,'docs','review','upgrade-20261202');fs.mkdirSync(shot
    assert.equal(await page.locator('.path-chapter').count(),meta.length);
    assert.equal(await page.locator('.path-unit').count(),meta.flatMap(c=>c.topics).length);
    const invalid=await page.locator('#learning-path a[href^="#"]').evaluateAll(links=>links.filter(a=>!document.getElementById(a.hash.slice(1))).map(a=>a.hash));assert.deepEqual(invalid,[]);
-   assert.equal(await page.locator('.path-project').count(),3);await capture('path-desktop');
+   assert.equal(await page.locator('.path-projects > .path-project').count(),3);
+    const engineeringEntry=page.locator('#learning-path-content > .path-project a[href="#engineering-path"]');
+    assert.equal(await engineeringEntry.count(),1);await engineeringEntry.click();
+    await page.locator('#engineering-path').waitFor({state:'visible'});
+    assert(await page.locator('#engineering-path [data-eng-project]').count()>0,'engineering entry opens executable projects');
+    await go('learning-path');await capture('path-desktop');
  });
  const first=meta[0].topics[0].id,second=meta[0].topics[1].id;
  await check('reading one unit leaves the rest of its chapter unread',async()=>{
@@ -112,7 +117,7 @@ const shots=path.join(root,'docs','review','upgrade-20261202');fs.mkdirSync(shot
    const expected=course==='dsa'?[[3,12,21,25],[7,24,25],[3,21,23]]:[[16,19,20,22],[2,19,22],[6,7,9,13,16]];
    await go('learning-path');
    for(let i=0;i<expected.length;i++){
-     const anchors=await page.locator('.path-project').nth(i).locator('.training-small a').evaluateAll(links=>links.map(a=>a.hash));
+     const anchors=await page.locator('.path-projects > .path-project').nth(i).locator('.training-small a').evaluateAll(links=>links.map(a=>a.hash));
      assert.deepEqual(anchors,expected[i].map(n=>'#'+meta.find(c=>c.id==='chapter-'+String(n).padStart(2,'0')).topics[0].id));
    }
  });

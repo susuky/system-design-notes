@@ -152,7 +152,7 @@
     }
   }
   function route() {
-    const hash = safeHash();
+    const hash = safeHash(), routeURL = location.href;
     let target = $(hash || 'learning-hub');
     if (!target || target.closest('dialog')) target = $('course-home');
     if (pendingSearchTarget?.id === hash) target = pendingSearchTarget.node;
@@ -208,6 +208,10 @@
       while (ancestor && ancestor !== document.body) { if (ancestor.tagName === 'DETAILS') ancestor.open = true; ancestor = ancestor.parentElement; }
       window.SystemDesignVisuals?.reveal(target);
       requestAnimationFrame(() => {
+        if (location.href !== routeURL) return;
+        const active = document.activeElement;
+        const editing = active?.matches('input, textarea, select') || active?.isContentEditable;
+        if (editing && target.contains(active)) return;
         let scrollTarget = target;
         if (target.matches('[data-sd-simulation]')) scrollTarget = $('system-labs');
         else if (target.matches('[data-sd-lab]')) scrollTarget = document.querySelector('#system-labs .trace-title') || target;
@@ -289,7 +293,7 @@
     if (printing) return;
     printing = true;
     printDetails.length = 0;
-    document.querySelectorAll('#chapters details, #principal-reading details').forEach(detail => { if (!detail.open) { printDetails.push(detail); detail.open = true; } });
+    document.querySelectorAll('#chapters details, #principal-reading details, #engineering-reading details').forEach(detail => { if (!detail.open) { printDetails.push(detail); detail.open = true; } });
   }
   function afterPrint() { printDetails.splice(0).forEach(detail => { detail.open = false; }); printing = false; }
   document.querySelector('.skip-link').addEventListener('click', event => { event.preventDefault(); $('main-content').focus({preventScroll: true}); });

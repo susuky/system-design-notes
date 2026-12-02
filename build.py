@@ -203,6 +203,47 @@ class ChapterParser(HTMLParser):
         if tag == 'style':
             self.in_style = False
 
+
+def engineering_assets(root, course):
+    """Embed project lessons and source downloads in the offline reader."""
+    import base64
+    import io
+    import zipfile
+    base = root / 'practice' / 'engineering'
+    order = {'runtime': 0, 'codebase': 1, 'raft_kv': 0, 'production_service': 1, 'ml_systems': 2, 'career': 10}
+    paths = sorted(base.glob('*/metadata.json'), key=lambda p: (order.get(p.parent.name, 9), p.parent.name))
+    modules, sections, links = [], [], []
+    for path in paths:
+        item = json.loads(path.read_text(encoding='utf-8'))
+        identifier = item['id']
+        if any(m['id'] == identifier for m in modules):
+            raise ValueError('工程專題 id 重複: ' + identifier)
+        lesson = (path.parent / 'lesson.html').read_text(encoding='utf-8')
+        prefix = 'eng-content-' + identifier + '-'
+        lesson = re.sub(r'\bid="([^"]+)"', lambda m: 'id="' + prefix + m.group(1) + '"', lesson)
+        lesson = re.sub(r'href="#([^"]+)"', lambda m: 'href="#' + prefix + m.group(1) + '"', lesson)
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED) as bundle:
+            for file in sorted(path.parent.rglob('*')):
+                if not file.is_file() or any(part in ('__pycache__', '.venv', 'outputs', 'runs', 'logs') for part in file.relative_to(path.parent).parts):
+                    continue
+                if file.suffix.lower() not in ('.py', '.md', '.json', '.html', '.toml', '.yaml', '.yml', '.txt', '.sh', '.ps1', '.csv') and file.name not in ('Dockerfile', 'Makefile'):
+                    continue
+                info = zipfile.ZipInfo(str(Path(identifier) / file.relative_to(path.parent)).replace('\\', '/'), (2026, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                bundle.writestr(info, file.read_bytes())
+        encoded = base64.b64encode(archive.getvalue()).decode('ascii')
+        title = html.escape(item['title'])
+        links.append('<li><a href="#eng-reading-' + identifier + '">' + title + '</a></li>')
+        sections.append('<section class="eng-reading-unit" id="eng-reading-' + identifier + '"><h2>' + title + '</h2>'
+            '<div class="eng-reading-actions"><a href="#engineering-path" class="js-only">回工程實戰</a>'
+            '<a id="eng-download-' + identifier + '" href="data:application/zip;base64,' + encoded + '" download="' + identifier + '.zip">下載專案 ZIP</a></div>'
+            '<div class="eng-lesson" id="eng-lesson-' + identifier + '">' + lesson + '</div></section>')
+        modules.append(item)
+    reading = '<section id="engineering-reading" class="engineering-reading"><h2>工程實戰教學</h2><nav aria-label="工程實戰教材"><ul>' + ''.join(links) + '</ul></nav>' + ''.join(sections) + '</section>'
+    data = json.dumps({'course': course, 'modules': modules}, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
+    return reading, 'window.EngineeringData=' + data + ';\n'
+
 def build(root: Path = ROOT, output: Path | None = None):
     root = Path(root)
     output = Path(output) if output else root / 'index.html'
@@ -274,9 +315,12 @@ def build(root: Path = ROOT, output: Path | None = None):
     replacements.update({
         'PRINCIPAL_READING': (source / 'principal-reading.html').read_text(encoding='utf-8'),
         'TRAINING_HTML': (source / 'training.html').read_text(encoding='utf-8').replace('<!-- ADVANCED_PANE -->', (source / 'principal-lab.html').read_text(encoding='utf-8')),
-        'TRAINING_JS': chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training-core.js', 'practice-data.js', 'recall-practice.js', 'progress-transfer.js', 'learning-path.js', 'course-sync.js', 'design-scenarios.js', 'architecture-workbench.js', 'design-studio.js', 'principal-data.js', 'principal-lab.js', 'learning-extensions.js', 'training-ui.js']),
+        'TRAINING_JS': chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training-core.js', 'practice-data.js', 'recall-practice.js', 'progress-transfer.js', 'learning-path.js', 'course-sync.js', 'design-scenarios.js', 'architecture-workbench.js', 'design-studio.js', 'principal-data.js', 'principal-lab.js', 'engineering-path.js', 'learning-extensions.js', 'training-ui.js']),
     })
-    replacements['STYLES'] += chr(10) + chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training.css', 'recall-practice.css', 'principal-lab.css', 'learning-path.css', 'architecture-workbench.css', 'design-studio.css'])
+    replacements['STYLES'] += chr(10) + chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training.css', 'engineering-path.css', 'recall-practice.css', 'principal-lab.css', 'learning-path.css', 'architecture-workbench.css', 'design-studio.css'])
+    engineering_reading, engineering_data = engineering_assets(root, 'sd')
+    replacements['ENGINEERING_READING'] = engineering_reading
+    replacements['TRAINING_JS'] = engineering_data + replacements['TRAINING_JS']
     rendered = (source / 'shell.html').read_text(encoding='utf-8')
     for key, value in replacements.items():
         rendered = rendered.replace('{{' + key + '}}', value)

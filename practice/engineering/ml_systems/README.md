@@ -2,11 +2,11 @@
 
 這組實驗讓你親手回答五個問題：梯度怎麼沿著共用節點相加、Transformer 怎麼避免偷看未來、改動是否真的改善保留資料、GPU 為什麼可能比 CPU 慢、多程序訓練是否得到與單程序相同的更新。
 
-建議分六次完成，每次 45–60 分鐘。第一次使用 Python 標準函式庫；後半段使用 PyTorch。所有資料由程式生成，執行時不用下載資料集。
+建議分六次完成，每次 45–60 分鐘。第一次使用 Python 標準函式庫；後半段使用 PyTorch。消融與注意力實驗使用程式生成的合成資料；文字訓練附帶 24 段原創工程語料。執行時不用下載資料集。
 
 ## 開始
 
-在解壓後的 ml_systems 目錄執行：
+在解壓後的專案目錄執行：
 
 ~~~powershell
 python test_core.py
@@ -16,7 +16,7 @@ python experiment.py --quick
 python check_exercises.py --solution starter
 ~~~
 
-前三個指令應成功。最後一個指令會指出 starter.py 的六個行為錯誤；修好三個函式後重跑。比較自己的答案時用：
+前四個指令應成功。最後一個指令會指出 starter.py 的六個行為錯誤；修好三個函式後重跑。比較自己的答案時用：
 
 ~~~powershell
 python check_exercises.py --solution reference

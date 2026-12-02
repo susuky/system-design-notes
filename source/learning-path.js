@@ -81,6 +81,7 @@
     container.replaceChildren();
     const legend=el('p','讀完的單元會留下閱讀進度；獨立答對與到期重答，會累積在能力進度。','training-small');
     container.append(legend);
+    const engineering=el('section',null,'path-project');engineering.append(el('h3','把知識做成作品'),el('p','從並行與程式碼維護，走到分散式系統、營運與模型訓練。每個專題都有可執行程式、故障案例與評審任務。'),link('進入工程實戰','#engineering-path'));container.append(engineering);
     const list=el('ol',null,'learning-path-list');let opened=false;
     for(const [name, numbers, outcome] of phases[opts.data.course]) {
       const item=el('li'), section=el('details',null,'path-phase'), summary=el('summary'), heading=el('span');

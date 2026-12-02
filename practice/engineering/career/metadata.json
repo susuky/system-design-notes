@@ -1,0 +1,178 @@
+{
+  "id": "career",
+  "title": "面試與工程交付",
+  "subtitle": "六週累積一份可展示的工程作品，練習追問、英文說明與跨團隊決策。",
+  "level": "Junior → Principal",
+  "minutes": 810,
+  "interview": true,
+  "prerequisites": [
+    "完成一個本課程的工程專題",
+    "能執行測試並解釋一次實際修改"
+  ],
+  "outcomes": [
+    "以作品說明正確性、效能、故障與取捨",
+    "在追問中調整設計並用英文解釋",
+    "完成評審、修訂、交接和季度投資計畫"
+  ],
+  "commands": [],
+  "references": [
+    {
+      "title": "Google code review",
+      "url": "https://google.github.io/eng-practices/review/reviewer/looking-for.html"
+    },
+    {
+      "title": "Google SRE incident response",
+      "url": "https://sre.google/workbook/incident-response/"
+    },
+    {
+      "title": "OpenAI interview guide",
+      "url": "https://openai.com/interview-guide/"
+    },
+    {
+      "title": "Amazon interview preparation",
+      "url": "https://amazon.jobs/content/en-gb/how-we-hire/interview-prep/software-development-topics"
+    }
+  ],
+  "exercises": [
+    {
+      "id": "payment-retry",
+      "title": "付款成功，但回應遺失",
+      "minutes": 40,
+      "prompt": "設計付款 API。用戶端送出後逾時並重送；同一筆付款可能同時抵達兩個副本。請說明 API 契約、資料交易、事件發送與對帳方式。",
+      "hint": "把「請求是否重複」、「款項是否已移動」、「事件是否送出」各自追到持久化狀態。",
+      "answer": "用商業操作 id／idempotency key 指認同一付款，並以唯一約束與交易保存處理狀態及結果；同 key 不同內容回報衝突。款項與 outbox 在同一交易提交，消費者以事件 id 去重。回應遺失時重送讀回已保存結果；外部支付仍在未知狀態時，保留 pending 並查詢／對帳，不直接再扣一次。提供異常對帳與人工處理入口，測並行重送、程序中止、重複事件與補償。",
+      "followups": [
+        "跨區域斷線時仍要接受付款，哪個行為需要限制？",
+        "資料庫已提交但 outbox worker 中止，如何恢復？",
+        "key 保存一天夠嗎？如何從業務重送窗口推導？"
+      ]
+    },
+    {
+      "id": "serving-incident",
+      "title": "LLM 服務突然變慢",
+      "minutes": 40,
+      "prompt": "同樣的 RPS 下，P99 從 2 秒升到 15 秒，GPU 利用率上升，成功率尚未下降。你有 15 分鐘降低用戶等待，請提出排查與處置順序。",
+      "hint": "RPS 沒變時，還要看輸入／輸出 token、排隊、批次、模型版本與下游依賴。",
+      "answer": "先拆解 queue time、prefill、decode 與下游耗時，對照近期發布、token 分布和批次大小。限制可承受的 token 工作量與排隊期限，必要時降低輸出上限、暫緩低優先工作或回復模型版本。以端到端有效請求的延遲與錯誤預算判斷恢復；測到瓶頸前不直接把副本或 batch 加倍。處置後看重試流量與積壓，安排固定工作負載重現。",
+      "followups": [
+        "長請求只占 5%，卻用掉 60% token，怎麼定義公平？",
+        "切回舊模型會降低答案品質，誰決定？",
+        "要擴 GPU 前，如何估算一小時內能得到的效益？"
+      ]
+    },
+    {
+      "id": "research-review",
+      "title": "準確率變好，該發布嗎？",
+      "minutes": 35,
+      "prompt": "新檢索流程在 500 題評估集多答對 12 題。團隊已用這 500 題調參一個月，且新版延遲增加 40%。請規劃下一個能支持發布決定的實驗。",
+      "hint": "追蹤樣本如何影響調參；把品質改善的成本和使用者切片一起看。",
+      "answer": "這份集合已參與調參，應另保留新測試資料；預先定義主要指標、失敗切片與發布門檻。用相同樣本做配對比較，檢視哪些題目改善／退步，報告不確定性。消融檢索、重排和 prompt 變更，隔離改善來源；以真實長度分布量 P50／P95／P99、token 成本與吞吐。試點觀察線上失敗與拒答，發布與回復條件同時定義。",
+      "followups": [
+        "只能再標 100 題，你會如何抽樣？",
+        "平均改善但少數語言明顯退步，如何決策？",
+        "只有一個隨機種子變好，下一輪預算怎麼分？"
+      ]
+    },
+    {
+      "id": "english-decision",
+      "title": "English technical deep dive",
+      "minutes": 15,
+      "prompt": "Explain a performance decision from your project in English. Describe the workload, the invariant you preserved, the evidence, and a tradeoff. Use your actual measurements.",
+      "hint": "Use five short parts: context, constraint, decision, evidence, next experiment.",
+      "answer": "A strong explanation identifies the bottleneck and names a competing option. For example: “I chose a bounded queue because downstream capacity was fixed. Extra workers increased waiting time in our test. Admission reduced timeouts at the cost of more immediate rejections. I would measure the retry traffic before expanding the rollout.” Replace the example with your own conditions and measurements.",
+      "followups": [
+        "Why did you reject the alternative?",
+        "The workload is ten times larger. Which assumption breaks first?",
+        "How would you explain the same choice to a product manager?"
+      ]
+    },
+    {
+      "id": "disagreement",
+      "title": "意見不同時，怎麼推動決策？",
+      "minutes": 15,
+      "prompt": "選一個你實際參與的技術分歧。用 STAR 說明背景、你的責任、你的行動與結果；讓評審知道哪一步是你做的。",
+      "hint": "找出雙方真正不同的假設，再描述你如何驗證。",
+      "answer": "有力的回答會呈現雙方成立的條件、你補上的資料或實驗、決定如何形成，以及後來是否需要調整。結果可以包含「放棄我的原方案」，只要你能說明什麼證據改變了判斷。回答追問時，指出你會提早做的具體動作。",
+      "followups": [
+        "如果對方描述這件事，會和你哪裡不同？",
+        "若當時只剩兩天，你會怎麼縮小決策？",
+        "你後來如何知道團隊確實採用了這個決定？"
+      ]
+    },
+    {
+      "id": "principal-investment",
+      "title": "共用平台值得做嗎？",
+      "minutes": 25,
+      "prompt": "三個團隊想統一推論平台。開發需 12 工程師週，遷移需 4 工程師週；預估每週省 18 小時維護工作。寫出投資、試點與停止條件，並說明採用率只有一半、每週節省工時也減半時怎麼調整。",
+      "hint": "先計算工時回收，再把事故風險、交付速度與採用成本放進決策。",
+      "answer": "初始 16×40=640 小時；省 18 小時／週時約 35.6 週回收，若採用率一半使節省工時降為 9 小時／週，則約 71.1 週。可先挑一組試點，量接入時間、部署／回復流程和實際省下的工時。若共用介面讓另外兩組成本大增，縮小共用層或停止擴張。季度計畫要給出負責人、試點期限、擴大條件與退出成本。",
+      "followups": [
+        "產品團隊要求兩週內上線，你會刪掉什麼？",
+        "第一組說很好用，第二組不願採用；先驗證哪件事？",
+        "當季事故數增加但開發速度提升，怎麼決定下一季預算？"
+      ]
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "brief",
+      "title": "第 1 週：問題與基準",
+      "deliverable": "選一個可執行專題，重現問題；交付一頁需求、資料流、實際輸出與成功條件。",
+      "criteria": [
+        "說明使用者與必須保留的行為",
+        "另一人能用相同命令重現問題",
+        "列出規模、成本與最可能推翻方案的假設"
+      ]
+    },
+    {
+      "id": "implementation",
+      "title": "第 2 週：實作與 code review",
+      "deliverable": "交付可跑的修正、會攔住原問題的測試，以及一段說明設計取捨的 PR 描述。",
+      "criteria": [
+        "原錯誤能讓測試失敗，修正後通過",
+        "包含空輸入、錯誤路徑與核心邊界",
+        "根據一次具體評審意見修訂程式"
+      ]
+    },
+    {
+      "id": "failure",
+      "title": "第 3 週：故障與恢復",
+      "deliverable": "注入一種程序、網路、佇列或資料故障，提供時間線、使用者影響和恢復命令。",
+      "criteria": [
+        "驗證故障前後的不變量",
+        "以使用者可見結果判斷恢復",
+        "回復流程包含積壓與重試造成的第二波負載"
+      ]
+    },
+    {
+      "id": "experiment",
+      "title": "第 4 週：效能與消融",
+      "deliverable": "以相同工作負載比較兩個方案，附量測環境、輸出、圖表或表格及成本分析。",
+      "criteria": [
+        "說明資料切分、工作負載與重跑方式",
+        "同時比較正確性、延遲、資源與成本",
+        "指出結論成立的範圍，以及何種結果會改變決定"
+      ]
+    },
+    {
+      "id": "adoption",
+      "title": "第 5 週：採用與評審",
+      "deliverable": "讓另一位工程師按照 README 操作；將卡住的步驟與評審意見轉成修正。",
+      "criteria": [
+        "評審取得可執行專案與驗收條件",
+        "回饋能指到具體作品位置和行為",
+        "附修訂後成果與仍需下一次驗證的項目"
+      ]
+    },
+    {
+      "id": "handover",
+      "title": "第 6 週：交接與技術深談",
+      "deliverable": "完成操作手冊、五分鐘展示與英文技術說明；提出下一季投資、採用與停止條件。",
+      "criteria": [
+        "另一位工程師能依手冊完成部署／操作／恢復",
+        "能回應三個限制改變的追問",
+        "季度計畫包含成本、負責人、試點和退出條件"
+      ]
+    }
+  ]
+}

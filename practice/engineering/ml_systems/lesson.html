@@ -73,5 +73,5 @@ python collectives.py --world 8 --gradient-mib 400</code></pre>
 
 <h3 id="ml-review">把實驗交給另一位工程師重跑</h3>
 <p>report.md 要包含假設、切分、設定、全部 seeds、失敗樣本、CPU／GPU profiling、DDP 參數差異與擴充成本。Reviewer 重跑兩個命令並改一個條件，提出一個反例；你修正實作或縮小採用條件，再重跑驗證。</p>
-<p>完成這條路徑後，把合成任務換成一份有實際來源與使用權的資料，補上資料載入、checkpoint 恢復與推論服務。每週用一份可重跑的實驗回答一個明確問題；一個月後回看哪些決策被新證據改變。</p>
+<p>完成這條路徑後，換上自己的文字語料，沿用資料切分與 checkpoint 續訓，再把 generate_text.py 接成可量測的推論服務，觀察 batching 對延遲與吞吐的影響。每週用一份可重跑的實驗回答一個明確問題；一個月後回看哪些決策被新證據改變。</p>
 </section>

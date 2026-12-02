@@ -11,7 +11,7 @@
   const readerStorageKey = data.course === 'sd' ? 'system-design-textbook-v1' : 'dsa-course-state-v1';
   let state = core.initial(data.course), workshopMounted = false, activePane = 'learning-today';
   let restoreCandidate = null, activeLesson = null;
-  const extensionModules = () => [window.RecallPractice, window.TransferLab || window.PrincipalLab].filter(Boolean);
+  const extensionModules = () => [window.RecallPractice, window.TransferLab || window.PrincipalLab, window.EngineeringPath].filter(Boolean);
   const extraStorageKeys = () => extensionModules().map(m => m.storageKey).filter(Boolean);
   function el(tag, text, className) {
     const node = document.createElement(tag);
@@ -143,6 +143,7 @@
     for(const [id,lesson] of Object.entries(recall?.lessons||{}))for(const review of lesson.reviews||[])events.push({id:'recall-'+id,when:review.when});
     for(const attempt of window.TransferLab?.snapshot?.().attempts||[])events.push({id:'transfer-'+attempt.family,when:attempt.at});
     for(const event of state.workHistory||[])if(event.id.startsWith('principal-'))events.push({id:event.id,when:event.when});
+    events.push(...(window.EngineeringPath?.activities?.() || []));
     return events;
   }
   function renderGrowth() {
@@ -157,6 +158,7 @@
     second.append(el('h3',dsa?'陌生題與工程實作':'Principal Engineer'),el('p',dsa?'構造反例、診斷程式，完成可執行工程專題。':'在成本、事故與需求變動中，交付可評審的技術決策。'),link(dsa?'挑戰陌生題':'進入進階課程',dsa?'transfer-lab':'principal-lab'));
     if(revisit.length){const resume=link('回顧 '+revisit[0].title,'principal-lab');resume.onclick=event=>{event.preventDefault();window.PrincipalLab.open({caseId:revisit[0].id,tab:'cases'});setHash('principal-lab');};second.replaceChildren(el('h3','Principal Engineer'),el('p',revisit.length+' 個決策案例到期回顧'),resume);}
     container.replaceChildren(first,second);
+    window.EngineeringPath?.recommendation(container);
   }
   function renderDashboard() {
     const now = Date.now(), pool = questions.filter(q => core.matchesTrack(q,data.course,state.settings.track)), summary = core.summary(pool, state, now);
@@ -358,6 +360,10 @@
     const principal=window.PrincipalLab?.progress?.(), transfer=window.TransferLab?.snapshot?.();
     if(principal)advanced.textContent+=' Principal：'+principal.objectivePassed+' / '+principal.totalStages+' 階段計算通過 · '+principal.selfReviewed+' 階段理由自評完成。';
     if(transfer){const independent=new Set(transfer.attempts.filter(a=>a.passed&&!a.assisted).map(a=>a.family));advanced.textContent+=' 陌生題：'+independent.size+' / '+window.TransferLab.families.length+' 類型曾獨立通過。';}
+    const engineering=window.EngineeringPath?.summary?.();
+    let projectProgress=$('learning-engineering-progress');
+    if(!projectProgress){projectProgress=el('p',null,'training-small');projectProgress.id='learning-engineering-progress';advanced.after(projectProgress);}
+    if(engineering){projectProgress.replaceChildren(document.createTextNode('工程作品：'+engineering.completed+' / '+engineering.total+' 項自查完成 · '+engineering.reviewed+' 項有本版回饋 · '+engineering.due+' 項到期回顧。 '),link('繼續工程實戰','engineering-path'));}
     const work = Object.values(state.work).sort((a, b) => b.last - a.last);
     $('training-work-progress').replaceChildren(...(work.length ? work.map(item => {
       const row = el('div', null, 'training-work-row');
@@ -388,7 +394,7 @@
   function exportProgress() {
     const bundle = buildBundle();
     download(data.course + '-learning-progress.json', JSON.stringify(bundle, null, 2), 'application/json');
-    $('training-import-status').textContent = '已匯出練習、複習時間、筆記與工作室草稿。';
+    $('training-import-status').textContent = '已匯出練習、複習時間、工程作品、評審回饋與草稿。';
   }
   function mergeBundle(local, remote) {
     const result = {...local, training: window.ProgressTransfer.training(local.training, remote.training, core, questions), storage: {}};
@@ -481,6 +487,7 @@
       if (activePane === 'recall-practice') window.RecallPractice?.mount($('recall-content'));
       if (activePane === 'transfer-lab') window.TransferLab?.mount($('transfer-lab-content'));
       if (activePane === 'principal-lab') window.PrincipalLab?.mount($('principal-lab-content'));
+      if (activePane === 'engineering-path') window.EngineeringPath?.mount($('engineering-path-content'));
       if (activePane === 'learning-path') window.LearningPath?.mount($('learning-path-content'), {data, meta, state, start, startQuestions, openWork});
       if (activePane === 'engineering-workshop' && !workshopMounted) {
         (window.CodeArena || window.DesignStudio)?.mount($('workshop-content')); workshopMounted = true;
@@ -521,7 +528,13 @@
       const candidate = core.restore(bundle.training, data.course, questions);
       restoreCandidate = {state: candidate, storage: bundle.storage || {}};
       const count = core.summary(questions, candidate, Date.now());
-      output.textContent = '檔案包含 ' + count.practiced + ' 題練習與 ' + Object.keys(candidate.notes).length + ' 則筆記。';
+      const projects = Object.values(bundle.storage?.[data.course + '-engineering-path-v1']?.projects || {});
+      const checkpoints = projects.flatMap(project => Object.values(project.checkpoints || {}));
+      const artifacts = checkpoints.filter(row => typeof row.artifact === 'string' && row.artifact.trim()).length;
+      const feedback = checkpoints.reduce((total, row) => total + (Array.isArray(row.feedback) ? row.feedback.length : 0), 0);
+      const reasoning = projects.flatMap(project => Object.values(project.exercises || {})).flatMap(row => [row, ...(Array.isArray(row.history) ? row.history : [])]).filter(row => typeof row.answer === 'string' && row.answer.trim()).length;
+      const engineering = artifacts || feedback || reasoning ? '；工程實戰含 ' + artifacts + ' 份作品、' + feedback + ' 份評審回饋、' + reasoning + ' 份推理紀錄' : '';
+      output.textContent = '檔案包含 ' + count.practiced + ' 題練習與 ' + Object.keys(candidate.notes).length + ' 則筆記' + engineering + '。';
       const keepBoth = button('合併兩份進度', () => {
         const local = buildBundle(), remote = restoreCandidate;
         if (!remote) return;
