@@ -42,6 +42,7 @@ jobs:
           node tests/test_principal_reasoning.js
           node tests/test_principal_lab.js
           node tests/test_engineering_path.js
+          node tests/test_growth_path.js
           node tests/test_architecture_workbench.js
       - name: Verify learning flows in Chromium
         env:
@@ -64,6 +65,9 @@ jobs:
           node tests/test_course_sync_browser.js
           node tests/test_engineering_browser.js
           node tests/test_engineering_storage_browser.js
+          node tests/test_growth_browser.js
+          node tests/test_interview_browser.js
+          node tests/test_ux_review_browser.js
           node tests/test_browser.js
       - name: Check generated HTML
         run: git diff --exit-code -- index.html
@@ -77,6 +81,15 @@ jobs:
           python-version: '3.12'
       - name: Install CPU training runtime
         run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Rebuild downloadable training projects
+        run: |
+          python tools/build_principal_assets.py
+          python build.py
+      - name: Verify downloaded capstone primitives, training and recovery
+        run: python tests/test_capstone_projects.py
+      - name: Verify token-weighted distributed capstone
+        working-directory: practice/capstones/research-stack
+        run: python distributed.py --module reference --world 2 --device cpu --report "$RUNNER_TEMP/research-stack-ddp.json"
       - name: Verify causal training, resume and distributed updates
         working-directory: practice/engineering/ml_systems
         run: |
