@@ -31,3 +31,11 @@
 @media(max-width:380px){.eng-interview-picker{gap:10px}.eng-interview-picker select{padding-left:8px;font-size:.84rem}}
 
 .eng-projects{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(15rem,22rem);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:thin;margin-bottom:22px}.eng-project{scroll-snap-align:start;min-height:88px}.eng-projects:focus-within{scroll-snap-type:none}@media(max-width:600px){.eng-projects{grid-template-columns:none;grid-auto-columns:82%;margin-bottom:18px}.eng-project{padding:12px 16px}}
+
+/* Evidence stays next to the criterion it supports. */
+.eng-feedback>section{padding:8px 0 20px}.eng-feedback>section+section{border-top:1px solid var(--line)}
+.eng-evaluation{list-style:none;padding:0;margin:18px 0}.eng-evaluation li{padding:14px 0;border-top:1px solid var(--line);font-size:.9rem;overflow-wrap:anywhere}.eng-evaluation strong{display:block;line-height:1.7}.eng-evaluation p{margin:8px 0 0}.eng-review-level{display:inline-block;color:var(--accent);font-size:.78rem;margin-top:6px}
+.eng-defense{border:1px solid var(--line);border-radius:6px;padding:0 16px;margin:18px 0}.eng-defense summary{cursor:pointer;padding:12px 0;font-size:.9rem}.eng-defense h5,.eng-application h5{font-size:.88rem;margin:18px 0 8px}.eng-defense p{margin:8px 0 18px}.eng-application{background:var(--tint);padding:4px 16px 12px;border-radius:6px;overflow-wrap:anywhere}
+@media(max-width:380px){.eng-defense,.eng-application{padding-left:12px;padding-right:12px}}
+
+.eng-checkpoint{scroll-margin-top:calc(var(--topbar-height) + 24px)}

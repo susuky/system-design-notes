@@ -88,6 +88,20 @@
         "output、dX、局部dW都對齊完整模型",
         "至少兩個新seeds",
         "說明copy與sum兩個autograd primitive"
+      ],
+      "reviewChallenges": [
+        {
+          "prompt": "模型寬度無法被 rank 數整除，並且含一個共享權重。",
+          "questions": [
+            "定義切分或 padding 的行為，逐層核對輸出與梯度。"
+          ]
+        },
+        {
+          "prompt": "各 rank 使用不同 batch 大小，要求對齊全域平均梯度。",
+          "questions": [
+            "應用樣本數還是 rank 數加權？用兩個小 batch 直接計算。"
+          ]
+        }
       ]
     },
     {
@@ -98,6 +112,20 @@
         "真正跨程序傳activation和gradient",
         "2/3/2微批次梯度等於全batch",
         "分析bubble與最慢stage"
+      ],
+      "reviewChallenges": [
+        {
+          "prompt": "最後一個 microbatch 只有一筆，其他都是四筆。",
+          "questions": [
+            "核對累積梯度的權重，追蹤每個 stage 的空閒時間。"
+          ]
+        },
+        {
+          "prompt": "某一個 stage 的計算時間變為原本三倍。",
+          "questions": [
+            "比較重新切層、增加 microbatch 與重算，指出記憶體代價。"
+          ]
+        }
       ]
     },
     {
@@ -108,6 +136,20 @@
         "跨rank實際傳送activation、dY與dX",
         "output、input gradient、各expert dW及optimizer更新對齊完整模型",
         "不同owners與capacity下overflow residual正確"
+      ],
+      "reviewChallenges": [
+        {
+          "prompt": "七成 token 被路由到同一個 expert。",
+          "questions": [
+            "報告負載、丟棄或重路由政策，並確認 combine 還原原順序。"
+          ]
+        },
+        {
+          "prompt": "兩個 expert 的 top-k 分數平手，某 rank 沒有收到 token。",
+          "questions": [
+            "你採什麼穩定規則？空分片的前反向與 collective 如何結束？"
+          ]
+        }
       ]
     },
     {
@@ -118,6 +160,20 @@
         "列明DP/TP/PP群組與有效token分母",
         "比較頻寬和延遲主導的案例",
         "報告實際hostname、rank與backend"
+      ],
+      "reviewChallenges": [
+        {
+          "prompt": "把一組 GPU 搬到跨主機慢連線，總 GPU 數維持不變。",
+          "questions": [
+            "哪種平行方式最受影響？用通訊量與實測解釋拓撲選擇。"
+          ]
+        },
+        {
+          "prompt": "量測發現 all-reduce 與計算重疊不如預期。",
+          "questions": [
+            "先提出可被 trace 推翻的假說，避免只看平均 GPU 利用率。"
+          ]
+        }
       ]
     },
     {
@@ -128,6 +184,20 @@
         "使用learner進行真實rank故障與恢復",
         "參數與momentum對齊連續訓練及獨立full-batch optimizer",
         "錯token_weight明確失敗，說明資料位置和分片ownership"
+      ],
+      "reviewChallenges": [
+        {
+          "prompt": "在 optimizer 更新後、checkpoint 完成前中止一個 rank。",
+          "questions": [
+            "定義各 rank 恢復到哪一步，對照連續訓練的參數與資料位置。"
+          ]
+        },
+        {
+          "prompt": "恢復時 world size 改變，但要求保留訓練樣本語義。",
+          "questions": [
+            "哪些狀態可重新切分？哪些隨機性與順序必須明確處理？"
+          ]
+        }
       ]
     }
   ]

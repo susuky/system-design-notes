@@ -10,6 +10,27 @@
   const time = value => Number.isFinite(value) && value >= 0 ? value : 0;
   const text = value => typeof value === 'string' ? value : '';
   const stamp = (value,key,fallback=0) => Object.prototype.hasOwnProperty.call(value,key) ? time(value[key]) : fallback;
+  const reviewLevels = ['尚未示範','需要提示','獨立完成並解釋','換條件後能修正'];
+  function feedbackRecord(value) {
+    const result={version:value.version===2?2:1,reviewer:text(value.reviewer),comment:text(value.comment),verdict:value.verdict,
+      artifact:text(value.artifact),submittedAt:time(value.submittedAt),at:time(value.at)};
+    if(result.version===2){
+      result.evaluation=Array.isArray(value.evaluation)?value.evaluation.map(item=>({criterion:text(item?.criterion),level:Number.isInteger(item?.level)?item.level:-1,evidence:text(item?.evidence)})):[];
+      result.defense={prompt:text(value.defense?.prompt),response:text(value.defense?.response),observation:text(value.defense?.observation)};
+      if(value.application)result.application={setting:text(value.application.setting),observation:text(value.application.observation),nextStep:text(value.application.nextStep)};
+    }
+    return result;
+  }
+  function validateEvaluation(packet, definition) {
+    const rows=packet.evaluation;
+    if(!Array.isArray(rows)||rows.length!==definition.criteria.length||rows.some((row,i)=>row?.criterion!==definition.criteria[i]||!Number.isInteger(row.level)||row.level<0||row.level>3||!text(row.evidence).trim()))
+      throw new Error('請逐項評量目前版本的驗收條件，填入具體觀察。');
+    if(!text(packet.defense?.prompt).trim()||!text(packet.defense?.response).trim()||!text(packet.defense?.observation).trim())
+      throw new Error('請補上改變的條件、學員回答與評審觀察。');
+    if(packet.application&&(!['simulation','project','workplace'].includes(packet.application.setting)||!text(packet.application.observation).trim()||!text(packet.application.nextStep).trim()))
+      throw new Error('請填入採用情境、觀察結果與下一步。');
+    if(packet.verdict==='ready'&&rows.some(row=>row.level<2))throw new Error('仍有項目需要提示；請選擇修改後再評審，並指出下一次要驗證的部分。');
+  }
   function initial(course, modules) {
     return {version:1, course, selected:modules[0]?.id || '', tab:'learn', projects:{}};
   }
@@ -23,7 +44,9 @@
       artifactAt:stamp(d,'artifactAt',time(d.updatedAt) || complete),
       reflectionAt:stamp(d,'reflectionAt',text(d.reflection) ? time(d.updatedAt) : 0),
       scheduleAt:stamp(d,'scheduleAt',Math.max(complete, ...((d.revisits || []).map?.(x=>time(x?.at)) || []))),
-      updatedAt:time(d.updatedAt), feedback:Array.isArray(d.feedback) ? d.feedback.filter(x=>x && text(x.reviewer) && text(x.comment) && ['revise','ready'].includes(x.verdict)).map(x=>({reviewer:x.reviewer,comment:x.comment,verdict:x.verdict,artifact:text(x.artifact),submittedAt:time(x.submittedAt),at:time(x.at)})) : [],
+      practice:d.practice&&typeof d.practice==='object'&&!Array.isArray(d.practice)?copy(d.practice):null,
+      practiceAt:stamp(d,'practiceAt',d.practice?time(d.updatedAt):0),
+      updatedAt:time(d.updatedAt), feedback:Array.isArray(d.feedback) ? d.feedback.filter(x=>x && text(x.reviewer) && text(x.comment) && ['revise','ready'].includes(x.verdict)).map(feedbackRecord) : [],
       alternatives:Array.isArray(d.alternatives) ? d.alternatives.filter(x=>x && text(x.artifact)).map(x=>({artifact:x.artifact,updatedAt:time(x.updatedAt)})) : []};
   }
   function exerciseRound(value) {
@@ -141,6 +164,8 @@
         row.reflection=reflection.reflection;row.reflectionAt=reflection.reflectionAt;
         const schedule=choose(sameVersion(x)?x:null,sameVersion(y)?y:null,'scheduleAt',r=>r.dueAt);
         row.dueAt=schedule.dueAt;row.scheduleAt=schedule.scheduleAt;
+        const practice=choose(x,y,'practiceAt',r=>r.practice);
+        row.practice=copy(practice.practice);row.practiceAt=practice.practiceAt;
         row.updatedAt=Math.max(x?.updatedAt||0,y?.updatedAt||0);
         row.feedback=unique([...(x?.feedback||[]),...(y?.feedback||[])]);
         row.revisits=unique([...(x?.revisits||[]),...(y?.revisits||[])]).sort((p,q)=>p.at-q.at);
@@ -183,13 +208,15 @@
     if(row.completedAt)return row;
     return {...row,artifactAt:now,completedAt:now,dueAt:now+7*DAY,scheduleAt:now,updatedAt:now};
   }
-  function matchingFeedback(row) {return row.feedback.filter(f=>f.artifact===row.artifact && f.submittedAt===row.completedAt && row.completedAt);}
+  function matchingFeedback(row) {return (row.feedback||[]).filter(f=>f.artifact===row.artifact && f.submittedAt===row.completedAt && row.completedAt);}
+  function latestFeedback(row) {return matchingFeedback(row).sort((a,b)=>b.at-a.at||String(a.reviewer).localeCompare(String(b.reviewer)))[0]||null;}
   function receiveFeedback(state, packet, course, modules, now) {
     const m=modules.find(x=>x.id===packet?.project), c=m?.checkpoints.find(x=>x.id===packet?.checkpoint);
-    if(packet?.format!=='engineering-feedback'||packet.version!==1||packet.course!==course||!c)throw new Error('請選擇這份教材的工程評審回饋檔。');
+    if(packet?.format!=='engineering-feedback'||![1,2].includes(packet.version)||packet.course!==course||!c)throw new Error('請選擇這份教材的工程評審回饋檔。');
     if(!text(packet.reviewer).trim()||!text(packet.comment).trim()||!['ready','revise'].includes(packet.verdict)||!text(packet.artifact).trim()||!time(packet.submittedAt))throw new Error('回饋需要評審姓名、具體意見、結論與對應作品。');
+    if(packet.version===2){validateEvaluation(packet,c);if(reviewChallenges(m,c).some(item=>item.application)&&!packet.application)throw new Error('這項作品需要採用或交接後的觀察與下一步。');}
     const row=checkpoint(state.projects[m.id]?.checkpoints[c.id],c);
-    const feedback={reviewer:packet.reviewer.trim(),comment:packet.comment.trim(),verdict:packet.verdict,artifact:packet.artifact,submittedAt:packet.submittedAt,at:time(packet.at)||now};
+    const feedback=feedbackRecord({...packet,reviewer:packet.reviewer.trim(),comment:packet.comment.trim(),at:time(packet.at)||now});
     row.feedback=unique([...row.feedback,feedback]);row.updatedAt=now;
     state.projects[m.id] ||= {checkpoints:{},exercises:{}};
     state.projects[m.id].checkpoints[c.id]=row;
@@ -197,13 +224,42 @@
   }
   function nextAction(state, modules, now) {
     const rows=modules.flatMap(m=>m.checkpoints.map(c=>({module:m,checkpoint:c,row:state.projects[m.id]?.checkpoints[c.id]})));
-    return rows.filter(x=>x.row?.completedAt&&x.row.dueAt<=now).sort((a,b)=>a.row.dueAt-b.row.dueAt).map(x=>({...x,kind:'review'}))[0]
+    return rows.filter(x=>x.row&&latestFeedback(x.row)?.verdict==='revise').map(x=>({...x,kind:'revise'}))[0]
+      || rows.filter(x=>x.row?.completedAt&&x.row.dueAt<=now).sort((a,b)=>a.row.dueAt-b.row.dueAt).map(x=>({...x,kind:'review'}))[0]
       || modules.flatMap(m=>m.exercises.map(e=>({module:m,exercise:e,row:state.projects[m.id]?.exercises[e.id]}))).filter(x=>x.row?.reviewedAt&&x.row.dueAt<=now).sort((a,b)=>a.row.dueAt-b.row.dueAt).map(x=>({...x,kind:'practice'}))[0]
       || rows.filter(x=>x.module.id===state.selected&&!x.row?.completedAt).map(x=>({...x,kind:'build'}))[0]
       || rows.filter(x=>!x.row?.completedAt).map(x=>({...x,kind:'build'}))[0]
       || rows.sort((a,b)=>(a.row?.dueAt||Infinity)-(b.row?.dueAt||Infinity)).map(x=>({...x,kind:'scheduled'}))[0];
   }
   function timerSeconds(session, now) {return Math.max(0,Math.floor((session.elapsed+(session.runningSince?Math.max(0,now-session.runningSince):0))/1000));}
+  function reviewChallenges(module, definition) {
+    const options=definition.reviewChallenges||module.reviewChallenges||[];
+    return options.filter(item=>item&&text(item.prompt).trim()).map(item=>({prompt:item.prompt,questions:(item.questions||[]).filter(q=>typeof q==='string'),application:text(item.application)}));
+  }
+  function esc(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  function reviewPage(course,m,c,row) {
+    const packet={format:'engineering-feedback',version:2,course,project:m.id,checkpoint:c.id,artifact:row.artifact,submittedAt:row.completedAt};
+    const challenges=reviewChallenges(m,c),application=challenges.find(item=>item.application)?.application||'';
+    const serial=value=>JSON.stringify(value).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
+    const evaluation=c.criteria.map((criterion,i)=>`<fieldset class="criterion"><legend>${esc(criterion)}</legend><label>完成程度<select id="level-${i}" required><option value="">請選擇</option>${reviewLevels.map((label,level)=>`<option value="${level}">${level} · ${label}</option>`).join('')}</select></label><label>你實際看到的證據<textarea id="evidence-${i}" required rows="3" placeholder="指出操作、輸出或決策中的具體位置；需要修改時，說明怎樣才算完成。"></textarea></label></fieldset>`).join('');
+    const script=`const base=${serial(packet)},criteria=${serial(c.criteria)},challenges=${serial(challenges)},needsApplication=${Boolean(application)};
+const text=value=>typeof value==='string'?value:'';
+${validateEvaluation.toString()}
+const get=id=>document.getElementById(id),form=get('review'),status=get('status');
+get('challenge-choice').onchange=()=>{const challenge=challenges[Number(get('challenge-choice').value)];get('defense-prompt').value=challenge?.prompt||'';const list=get('questions');list.replaceChildren();for(const question of challenge?.questions||[]){const item=document.createElement('li');item.textContent=question;list.append(item);}};
+get('challenge-choice').dispatchEvent(new Event('change'));
+form.onsubmit=event=>{event.preventDefault();const evaluation=criteria.map((criterion,i)=>({criterion,level:Number(get('level-'+i).value),evidence:get('evidence-'+i).value.trim()}));const result={...base,reviewer:get('name').value.trim(),comment:get('comment').value.trim(),verdict:get('verdict').value,evaluation,defense:{prompt:get('defense-prompt').value.trim(),response:get('defense-response').value.trim(),observation:get('defense-observation').value.trim()},at:Date.now()};
+if(needsApplication)result.application={setting:get('application-setting').value,observation:get('application-observation').value.trim(),nextStep:get('application-next').value.trim()};
+try{if(!result.reviewer||!result.comment)throw new Error('請填入評審姓名與下一步回饋。');if(criteria.some((_,i)=>get('level-'+i).value===''))throw new Error('請完成每一項評量。');validateEvaluation(result,{criteria});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));a.download=base.project+'-'+base.checkpoint+'-feedback.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);status.textContent='已下載回饋，請交回作品作者匯入。';}catch(error){status.textContent=error.message;status.focus();}};`;
+    return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(m.title)} · 作品評審</title><style>body{max-width:820px;margin:32px auto;padding:0 20px;font:17px/1.7 system-ui;color:#20342e;background:#fbfaf7}*{box-sizing:border-box}h1,h2,legend{line-height:1.4;overflow-wrap:anywhere}h1{font-size:1.8rem}h2{font-size:1.3rem;margin-top:34px}pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:20px;background:#eef3ed}label{display:flex;flex-direction:column;gap:8px;margin:18px 0}input,textarea,select,button{width:100%;font:inherit;padding:12px;min-width:0;min-height:44px;border:1px solid #95aaa2;border-radius:5px;background:#fff;color:inherit}textarea{resize:vertical}button{background:#17655c;color:white;border:0;cursor:pointer}fieldset{min-width:0;border:1px solid #bdccc6;border-radius:8px;padding:14px 18px;margin:22px 0}legend{font-weight:650;padding:0 8px}input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #17655c;outline-offset:2px}#status{color:#17655c;white-space:pre-wrap}small{color:#536b61}ul{padding-left:22px}@media(max-width:420px){body{padding:0 14px;margin:20px auto;font-size:16px}fieldset{padding:10px 12px}h1{font-size:1.5rem}}@media print{button{display:none}}</style></head><body><main><h1>${esc(m.title)}</h1><h2>${esc(c.title)}</h2><p>${esc(c.deliverable)}</p><pre>${esc(row.artifact)}</pre><form id="review"><label>評審姓名<input id="name" required autocomplete="name"></label><h2>逐項看作品</h2><p>2 分：獨立完成並解釋。3 分：遇到改變的條件，能修正方案並驗證結果。</p>${evaluation}<h2>換一個條件，再問一次</h2><label>答辯情境<select id="challenge-choice">${challenges.map((item,i)=>`<option value="${i}">情境 ${i+1}：${esc(item.prompt)}</option>`).join('')}<option value="-1">由評審出題</option></select></label><label>臨時改變的條件<textarea id="defense-prompt" required rows="3" placeholder="給一個作品沒有處理過的限制，例如不同負載、反對理由或資源削減。"></textarea></label><ul id="questions"></ul><label>學員如何回答或操作<textarea id="defense-response" required rows="4" placeholder="保留關鍵推理、修改與實際結果。"></textarea></label><label>評審的觀察<textarea id="defense-observation" required rows="3" placeholder="哪個假設有調整？能否提出反例並驗證？下一次要補什麼？"></textarea></label>${application?`<h2>採用與交接的結果</h2><p>${esc(application)}</p><label>練習情境<select id="application-setting"><option value="simulation">角色扮演</option><option value="project">共同專案</option><option value="workplace">工作現場</option></select></label><label>他人接手後發生了什麼<textarea id="application-observation" required rows="4" placeholder="誰做了哪個決定、遇到什麼阻力、實際結果如何？"></textarea></label><label>下一次要驗證什麼<textarea id="application-next" required rows="3" placeholder="寫出負責人、觀察期限與繼續／調整的條件。"></textarea></label>`:''}<h2>交回下一步</h2><label>具體回饋<textarea id="comment" required rows="4" placeholder="先說最值得保留的做法，再指出最需要修訂的位置與下一次驗收方式。"></textarea></label><label>結論<select id="verdict"><option value="revise">修改後再評審</option><option value="ready">可以進入下一階段</option></select></label><button type="submit">下載回饋 JSON</button><p id="status" role="status" tabindex="-1"></p></form></main><script>${script}<'+'/script></body></html>`.replace("<'+'/script>",'<'+'/script>');
+  }
+  function feedbackMarkdown(feedback) {
+    const lines=[];
+    for(const item of feedback.evaluation||[])lines.push('- '+item.criterion+'：'+reviewLevels[item.level], '  '+item.evidence);
+    if(feedback.defense)lines.push('','答辯條件：'+feedback.defense.prompt,'','回答與操作：'+feedback.defense.response,'','評審觀察：'+feedback.defense.observation);
+    if(feedback.application)lines.push('','採用情境：'+({simulation:'角色扮演',project:'共同專案',workplace:'工作現場'}[feedback.application.setting]||feedback.application.setting),'',feedback.application.observation,'','下一步：'+feedback.application.nextStep);
+    return lines;
+  }
   function mountApp(win, data) {
     const modules=data.modules, course=data.course, storageKey=course+'-engineering-path-v1', doc=win.document;
     const editorId=win.crypto.randomUUID();
@@ -241,10 +297,22 @@
       url.hash='engineering-path';const previous=win.location.href;
       if(url.href!==previous)win.history.pushState(null,'',url);save();
       win.dispatchEvent(new win.HashChangeEvent('hashchange',{oldURL:previous,newURL:url.href}));
-      $('engineering-path')?.scrollIntoView({block:'start'});
-      $('engineering-path')?.focus({preventScroll:true});
+      if(!(state.tab==='build'&&step)){
+        $('engineering-path')?.scrollIntoView({block:'start'});
+        $('engineering-path')?.focus({preventScroll:true});
+      }
     }
     function syncURL(){const params=new URL(win.location.href).searchParams;if(modules.some(m=>m.id===params.get('project')))state.selected=params.get('project');if(['learn','build','practice'].includes(params.get('projectTab')))state.tab=params.get('projectTab');}
+    function focusCheckpoint(target){
+      if(target?.id!=='engineering-path'||state.tab!=='build'||!host)return false;
+      const step=new URL(win.location.href).searchParams.get('projectStep');
+      if(!step)return false;
+      const section=[...host.querySelectorAll('[data-eng-checkpoint]')].find(node=>node.dataset.engCheckpoint===step);
+      if(!section)return false;
+      const margin=parseFloat(win.getComputedStyle(section).scrollMarginTop)||0;
+      win.scrollTo({top:section.getBoundingClientRect().top+win.scrollY-margin,behavior:'auto'});
+      section.querySelector('summary')?.focus({preventScroll:true});return true;
+    }
     function mount(target){host=target;syncURL();render();}
     function render(){
       if(!host)return;if(interval){clearInterval(interval);interval=null;}host.replaceChildren();
@@ -272,24 +340,40 @@
       const source=$('eng-lesson-'+m.id);if(source){const lesson=source.cloneNode(true);lesson.removeAttribute('id');lesson.classList.add('eng-lesson');for(const node of lesson.querySelectorAll('[id]'))node.id='eng-live-'+node.id;for(const a of lesson.querySelectorAll('a[href^="#"]'))a.href='#eng-live-'+a.getAttribute('href').slice(1);host.append(lesson);}
       const actions=el('div',null,'training-actions');actions.append(btn('開始第一項實作',()=>open(m.id,'build'), 'button primary'),btn(m.interview?'開始模擬面試':'用新情境練一次',()=>open(m.id,'practice')));host.append(actions);
     }
-    const checkpointLabel=row=>row.completedAt?'自查完成':(row.artifact.trim()||row.checks.some(Boolean))?'進行中':'尚未開始';
+    const checkpointLabel=row=>latestFeedback(row)?.verdict==='revise'?'待修訂':latestFeedback(row)?.verdict==='ready'?'評審通過':row.completedAt?'自查完成':(row.artifact.trim()||row.checks.some(Boolean))?'進行中':'尚未開始';
     function renderBuild(m){
       const progress=el('p',m.checkpoints.filter(c=>getCheckpoint(m,c).completedAt).length+' / '+m.checkpoints.length+' 項自查完成','eng-progress');host.append(progress);
       const next=nextAction(state,[m],Date.now()), wanted=new URL(win.location.href).searchParams.get('projectStep')||next?.checkpoint?.id||m.checkpoints[0]?.id;
       for(const [i,c] of m.checkpoints.entries()){
         let row=getCheckpoint(m,c);const section=el('details',null,'eng-checkpoint');section.open=c.id===wanted;section.dataset.engCheckpoint=c.id;
         const summary=el('summary');summary.append(el('strong',String(i+1).padStart(2,'0')+'　'+c.title),el('span',checkpointLabel(row)));section.append(summary);
-        const body=el('div',null,'eng-checkpoint-body');body.append(el('p',c.deliverable));
+        const body=el('div',null,'eng-checkpoint-body');body.append(el('p',c.deliverable));let refreshFeedback=()=>{};
+        const studioHost=el('div');body.append(studioHost);
         const label=el('label','作品與執行結果');const input=el('textarea');input.rows=8;input.value=row.artifact;input.placeholder='貼上程式或作品位置、實際輸出，以及你做這個決定的理由。';input.dataset.engArtifact=c.id;label.append(input);body.append(label);
         const saved=el('p','草稿會隨輸入儲存。','eng-save');saved.setAttribute('role','status');
-        let visibleArtifact=row.artifact;input.oninput=()=>{saveCheckpoint(m,c,{artifact:input.value},visibleArtifact);visibleArtifact=input.value;summary.lastChild.textContent=checkpointLabel(getCheckpoint(m,c));saved.textContent=storageError||'草稿已儲存';};
+        let visibleArtifact=row.artifact;input.oninput=()=>{saveCheckpoint(m,c,{artifact:input.value},visibleArtifact);visibleArtifact=input.value;summary.lastChild.textContent=checkpointLabel(getCheckpoint(m,c));refreshFeedback();saved.textContent=storageError||'草稿已儲存';};
+        win.LeadershipStudio?.mount(studioHost,{project:m.id,checkpoint:c.id,definition:c,artifact:row.artifact,
+          getPractice:()=>copy(getCheckpoint(m,c).practice),
+          savePractice:value=>saveCheckpoint(m,c,{practice:copy(value),practiceAt:Math.max(Date.now(),getCheckpoint(m,c).practiceAt+1)}),
+          applyArtifact:value=>{input.value=value;input.oninput();input.focus();}});
         const checks=el('fieldset',null,'eng-checks');checks.append(el('legend','驗收條件'));
-        c.criteria.forEach((criterion,index)=>{const l=el('label'),check=el('input');check.type='checkbox';check.checked=row.checks[index];check.dataset.engCheck=String(index);check.onchange=()=>{const current=getCheckpoint(m,c),values=current.checks.slice();values[index]=check.checked;saveCheckpoint(m,c,{checks:values});summary.lastChild.textContent=checkpointLabel(getCheckpoint(m,c));saved.textContent=storageError||'草稿已儲存';};l.append(check,el('span',criterion));checks.append(l);});body.append(checks,saved);
+        c.criteria.forEach((criterion,index)=>{const l=el('label'),check=el('input');check.type='checkbox';check.checked=row.checks[index];check.dataset.engCheck=String(index);check.onchange=()=>{const current=getCheckpoint(m,c),values=current.checks.slice();values[index]=check.checked;saveCheckpoint(m,c,{checks:values});summary.lastChild.textContent=checkpointLabel(getCheckpoint(m,c));refreshFeedback();saved.textContent=storageError||'草稿已儲存';};l.append(check,el('span',criterion));checks.append(l);});body.append(checks,saved);
         const actions=el('div',null,'training-actions');actions.append(btn('完成自查',()=>{try{project(m).checkpoints[c.id]=complete(getCheckpoint(m,c),Date.now());save();render();status('自查完成，七天後回顧這份作品。');}catch(e){saved.textContent=e.message;}} ,'button primary'));
-        actions.append(btn('下載評審頁',()=>{const current=getCheckpoint(m,c);if(!current.completedAt){saved.textContent='完成自查後，就能把這個版本交給評審。';return;}download(m.id+'-'+c.id+'-review.html',reviewPage(m,c,current),'text/html;charset=utf-8');saved.textContent='已下載評審頁；評審可離線填寫並下載回饋。';}));body.append(actions);
+        actions.append(btn('下載評審頁',()=>{const current=getCheckpoint(m,c);if(!current.completedAt){saved.textContent='完成自查後，就能把這個版本交給評審。';return;}download(m.id+'-'+c.id+'-review.html',reviewPage(course,m,c,current),'text/html;charset=utf-8');saved.textContent='已下載評審頁；評審可離線填寫並下載回饋。';}));body.append(actions);
         const importLabel=el('label','匯入評審回饋','eng-import');const file=el('input');file.type='file';file.accept='.json,application/json';file.dataset.engFeedback=c.id;importLabel.append(file);body.append(importLabel);
         file.onchange=async()=>{try{const selected=file.files[0];if(!selected)return;const packet=JSON.parse(await selected.text());if(packet.project!==m.id||packet.checkpoint!==c.id)throw new Error('這份回饋屬於另一項作品，請到對應項目匯入。');const result=receiveFeedback(state,packet,course,modules,Date.now());save();open(m.id,'build',c.id);host.querySelector('[data-eng-checkpoint="'+c.id+'"] .eng-feedback')?.scrollIntoView({block:'nearest'});status(result.current?'回饋已加入這個版本。':'回饋已保留在歷史，對應的是較早的作品版本。');}catch(e){saved.textContent=e.message;}};
-        const feedback=el('div',null,'eng-feedback');for(const f of row.feedback){const entry=el('section'),current=f.artifact===row.artifact&&f.submittedAt===row.completedAt;entry.append(el('h4',f.reviewer+' · '+(f.verdict==='ready'?'可以進入下一階段':'建議修改')+(current?'':' · 較早版本')),el('p',f.comment));feedback.append(entry);}if(row.feedback.length)body.append(feedback);
+        const feedback=el('div',null,'eng-feedback'),latest=latestFeedback(row),headings=[];
+        for(const f of row.feedback.slice().sort((a,b)=>b.at-a.at)){
+          const entry=el('section'),current=f.artifact===row.artifact&&f.submittedAt===row.completedAt;
+          const heading=el('h4');headings.push({heading,review:f});entry.append(heading,el('p',f.comment));
+          if(f.evaluation?.length){const list=el('ul',null,'eng-evaluation');for(const item of f.evaluation){const li=el('li');li.append(el('strong',item.criterion),el('span',reviewLevels[item.level],'eng-review-level'),el('p',item.evidence));list.append(li);}entry.append(list);}
+          if(f.defense){const defense=el('details',null,'eng-defense');defense.open=current&&f===latest&&f.verdict==='revise';defense.append(el('summary','條件改變與答辯'),el('h5','評審出題'),el('p',f.defense.prompt),el('h5','回答與操作'),el('p',f.defense.response),el('h5','評審觀察'),el('p',f.defense.observation));entry.append(defense);}
+          if(f.application){const application=el('div',null,'eng-application');application.append(el('h5','採用與交接 · '+({simulation:'角色扮演',project:'共同專案',workplace:'工作現場'}[f.application.setting]||f.application.setting)),el('p',f.application.observation),el('p','下一步：'+f.application.nextStep));entry.append(application);}
+          if(current&&f===latest&&f.verdict==='revise')entry.append(btn('修改這份作品',()=>{input.focus();input.setSelectionRange(input.value.length,input.value.length);input.scrollIntoView({block:'center'});}));
+          feedback.append(entry);
+        }
+        refreshFeedback=()=>{const current=getCheckpoint(m,c),latest=latestFeedback(current);for(const {heading,review:f}of headings){const same=f.artifact===current.artifact&&f.submittedAt===current.completedAt,isLatest=same&&f.at===latest?.at&&f.reviewer===latest?.reviewer&&f.comment===latest?.comment;heading.textContent=f.reviewer+' · '+(f.verdict==='ready'?'可以進入下一階段':'建議修改')+(same?(isLatest?'':' · 已有後續評審'):' · 較早版本');}};refreshFeedback();
+        if(row.feedback.length)body.append(feedback);
         if(row.completedAt){const review=el('div',null,'eng-revisit');review.append(el('h4',row.dueAt<=Date.now()?'這份作品到期回顧了':'隔週回顧 · '+new Date(row.dueAt).toLocaleDateString('zh-TW')));const l=el('label','換一個限制：現在會怎麼改？'),area=el('textarea');area.rows=4;area.value=row.reflection;area.oninput=()=>{const r=getCheckpoint(m,c);r.reflection=area.value;r.reflectionAt=Date.now();r.updatedAt=r.reflectionAt;save();};l.append(area);review.append(l,btn('完成這次回顧',()=>{const r=getCheckpoint(m,c),now=Date.now();if(now<r.dueAt){saved.textContent='回顧安排在 '+new Date(r.dueAt).toLocaleDateString('zh-TW')+'，現在可以先補充想法。';return;}if(!r.reflection.trim()){saved.textContent='寫下條件改變後的推理，再完成回顧。';return;}r.revisits.push({at:now,text:r.reflection});r.reflection='';r.reflectionAt=now;r.dueAt=now+14*DAY;r.scheduleAt=now;r.updatedAt=now;save();render();status('回顧已完成，下次安排在兩週後。');}));body.append(review);}
         if(row.alternatives.length){const alt=el('details');alt.append(el('summary','其他裝置的草稿'));for(const draft of row.alternatives){const pre=el('pre',draft.artifact);alt.append(pre,btn('使用這份草稿',()=>{const old=getCheckpoint(m,c);const others=old.alternatives.filter(x=>x.artifact!==draft.artifact);if(old.artifact)others.push({artifact:old.artifact,updatedAt:old.updatedAt});saveCheckpoint(m,c,{artifact:draft.artifact,alternatives:unique(others)});render();}));}body.append(alt);}
         section.append(body);host.append(section);
@@ -412,15 +496,10 @@
       }
       if(m.interview)interval=setInterval(()=>{for(const e of visibleExercises){const clock=host?.querySelector('[data-eng-clock="'+e.id+'"]');if(!clock)continue;const s=getExercise(m,e),used=timerSeconds(s,Date.now()),budget=(e.minutes||20)*60,n=used>=budget?used:budget-used;clock.textContent=(used>=budget?'時間到 · 已練習 ':'剩餘 ')+Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}},1000);
     }
-    function esc(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-    function reviewPage(m,c,row){
-      const packet={format:'engineering-feedback',version:1,course,project:m.id,checkpoint:c.id,artifact:row.artifact,submittedAt:row.completedAt};
-      return '<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(m.title)+' · 作品評審</title><style>body{max-width:820px;margin:32px auto;padding:0 20px;font:17px/1.7 system-ui;color:#20342e;background:#fbfaf7}pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:20px;background:#eef3ed}label{display:block;margin:20px 0}input,textarea,select,button{box-sizing:border-box;width:100%;font:inherit;padding:12px}button{background:#17655c;color:white;border:0;cursor:pointer}textarea{min-height:170px}h1{line-height:1.3}</style><main><h1>'+esc(m.title)+'</h1><h2>'+esc(c.title)+'</h2><p>'+esc(c.deliverable)+'</p><pre>'+esc(row.artifact)+'</pre><h2>評審條件</h2><ul>'+c.criteria.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul><form id="review"><label>評審姓名<input id="name" required autocomplete="name"></label><label>具體回饋<textarea id="comment" required placeholder="指出作品中的具體位置、需要修改的原因，以及下一步驗證方式。"></textarea></label><label>下一步<select id="verdict"><option value="revise">修改後再評審</option><option value="ready">可以進入下一階段</option></select></label><button>下載回饋 JSON</button><p id="status" role="status"></p></form></main><script>const base='+JSON.stringify(packet).replace(/</g,'\\u003c')+';document.getElementById("review").onsubmit=e=>{e.preventDefault();const reviewer=document.getElementById("name").value.trim(),comment=document.getElementById("comment").value.trim();if(!reviewer||!comment)return;const result={...base,reviewer,comment,verdict:document.getElementById("verdict").value,at:Date.now()},a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"}));a.download=base.project+"-"+base.checkpoint+"-feedback.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);document.getElementById("status").textContent="已下載回饋，請交回作品作者匯入。"};<'+'/script></html>';
-    }
-    function exportMarkdown(){const lines=['## 工程實戰作品',''];for(const m of modules){lines.push('### '+m.title,'');for(const c of m.checkpoints){const r=getCheckpoint(m,c);if(!r.artifact&&!r.feedback.length)continue;lines.push('#### '+c.title,'',r.completedAt?'自查完成：'+new Date(r.completedAt).toLocaleDateString('zh-TW'):'草稿','',r.artifact,'','驗收：',...c.criteria.map((s,i)=>'- ['+(r.checks[i]?'x':' ')+'] '+s),'');for(const f of r.feedback)lines.push('評審：'+f.reviewer+'；'+(f.verdict==='ready'?'進入下一階段':'建議修改')+(matchingFeedback(r).includes(f)?'':'（較早版本）'),'',f.comment,'');for(const review of r.revisits)lines.push('隔週回顧：'+new Date(review.at).toLocaleDateString('zh-TW'),'',review.text,'');for(const alternative of r.alternatives)lines.push('另一份草稿：','',alternative.artifact,'');}for(const e of m.exercises){const r=getExercise(m,e);for(const [i,round]of [...r.history,r].entries()){if(!hasRoundWork(round))continue;lines.push('#### '+e.title+' · 第 '+(i+1)+' 輪','',e.prompt,'',round.reviewedAt?'完成：'+new Date(round.reviewedAt).toLocaleDateString('zh-TW'):'草稿','',round.answer,'',round.hinted||round.revealed||round.viewedHistory?'本輪曾參考提示、推導或先前解法':'本輪未開啟提示、推導與先前解法','',round.reflection,'');for(const alternative of round.alternatives)lines.push('另一份解法：','',alternative.answer,'',alternative.reflection,'');}}}return lines.join('\n');}
+    function exportMarkdown(){const lines=['## 工程實戰作品',''];for(const m of modules){lines.push('### '+m.title,'');for(const c of m.checkpoints){const r=getCheckpoint(m,c);if(!r.artifact&&!r.feedback.length&&!r.practice)continue;lines.push('#### '+c.title,'',r.completedAt?'自查完成：'+new Date(r.completedAt).toLocaleDateString('zh-TW'):'草稿','',r.artifact,'','驗收：',...c.criteria.map((s,i)=>'- ['+(r.checks[i]?'x':' ')+'] '+s),'');for(const f of r.feedback)lines.push('評審：'+f.reviewer+'；'+(f.verdict==='ready'?'進入下一階段':'建議修改')+(matchingFeedback(r).includes(f)?'':'（較早版本）'),'',f.comment,'',...feedbackMarkdown(f),'');const practice=win.LeadershipStudio?.exportPractice(m.id,c.id,r.practice);if(practice)lines.push(practice,'');for(const review of r.revisits)lines.push('隔週回顧：'+new Date(review.at).toLocaleDateString('zh-TW'),'',review.text,'');for(const alternative of r.alternatives)lines.push('另一份草稿：','',alternative.artifact,'');}for(const e of m.exercises){const r=getExercise(m,e);for(const [i,round]of [...r.history,r].entries()){if(!hasRoundWork(round))continue;lines.push('#### '+e.title+' · 第 '+(i+1)+' 輪','',e.prompt,'',round.reviewedAt?'完成：'+new Date(round.reviewedAt).toLocaleDateString('zh-TW'):'草稿','',round.answer,'',round.hinted||round.revealed||round.viewedHistory?'本輪曾參考提示、推導或先前解法':'本輪未開啟提示、推導與先前解法','',round.reflection,'');for(const alternative of round.alternatives)lines.push('另一份解法：','',alternative.answer,'',alternative.reflection,'');}}}return lines.join('\n');}
     function activities(){const events=[];for(const m of modules){for(const c of m.checkpoints){const r=project(m).checkpoints[c.id];if(r?.completedAt)events.push({id:'project-'+m.id+'-'+c.id,when:r.completedAt});for(const v of r?.revisits||[])events.push({id:'project-review-'+m.id+'-'+c.id,when:v.at});}}events.push(...exerciseActivities(state,modules));return events;}
-    function summary(){const rows=modules.flatMap(m=>m.checkpoints.map(c=>getCheckpoint(m,c)));return {total:rows.length,completed:rows.filter(r=>r.completedAt).length,reviewed:rows.filter(r=>matchingFeedback(r).length).length,due:rows.filter(r=>r.completedAt&&r.dueAt<=Date.now()).length};}
-    function recommendation(container){const next=nextAction(state,modules,Date.now());if(!next)return;const reviewing=['review','practice'].includes(next.kind),s=el('section');s.append(el('h3',reviewing?'回顧工程作品':'把知識做成作品'),el('p',next.module.title+' · '+(next.checkpoint?.title||next.exercise.title)));const b=link(reviewing?'開始回顧':'繼續工程實戰','#engineering-path');b.onclick=e=>{e.preventDefault();open(next.module.id,next.kind==='practice'?'practice':'build',next.checkpoint?.id,next.exercise?.id);};s.append(b);container.append(s);}
+    function summary(){const rows=modules.flatMap(m=>m.checkpoints.map(c=>getCheckpoint(m,c)));return {total:rows.length,completed:rows.filter(r=>r.completedAt).length,reviewed:rows.filter(r=>matchingFeedback(r).length).length,revisions:rows.filter(r=>latestFeedback(r)?.verdict==='revise').length,due:rows.filter(r=>r.completedAt&&r.dueAt<=Date.now()).length};}
+    function recommendation(container){const next=nextAction(state,modules,Date.now());if(!next)return;const reviewing=['review','practice'].includes(next.kind),s=el('section');s.append(el('h3',next.kind==='revise'?'依評審意見修訂':reviewing?'回顧工程作品':'把知識做成作品'),el('p',next.module.title+' · '+(next.checkpoint?.title||next.exercise.title)));const b=link(next.kind==='revise'?'修訂這份作品':reviewing?'開始回顧':'繼續工程實戰','#engineering-path');b.onclick=e=>{e.preventDefault();open(next.module.id,next.kind==='practice'?'practice':'build',next.checkpoint?.id,next.exercise?.id);};s.append(b);container.append(s);}
     function readingRoute(){const hash=win.location.hash.slice(1);doc.body.classList.toggle('engineering-reading-active',hash==='engineering-reading'||hash.startsWith('eng-reading-'));}
     win.addEventListener('hashchange',()=>{readingRoute();if(win.location.hash!=='#engineering-path'&&interval){clearInterval(interval);interval=null;}});readingRoute();
     win.addEventListener('popstate',()=>{if(win.location.hash==='#engineering-path'){syncURL();win.dispatchEvent(new win.HashChangeEvent('hashchange',{newURL:win.location.href}));}});
@@ -433,8 +512,8 @@
         else if(editing)status(storageError||'另一分頁的進度已合併，現在可以繼續編輯。');
       }catch(_){}
     });
-    return {storageKey,mount,open,snapshot:()=>copy(state),merge:(a,b)=>merge(a,b,course,modules),exportMarkdown,activities,summary,recommendation,
+    return {storageKey,mount,open,focusCheckpoint,snapshot:()=>copy(state),merge:(a,b)=>merge(a,b,course,modules),exportMarkdown,activities,summary,recommendation,
       searchEntries:()=>modules.map(m=>({id:'engineering-path',chapter:'工程實戰',title:m.title,text:$('eng-lesson-'+m.id)?.textContent||m.subtitle,keywords:m.outcomes.join(' '),nodes:[],href:(()=>{const u=new URL(win.location.href);u.searchParams.set('project',m.id);u.searchParams.set('projectTab','learn');u.hash='engineering-path';return u.href;})(),activate:()=>open(m.id,'learn')}))};
   }
-  return {DAY,initial,restore,merge,mergeInto,checkpoint,exercise,updateCheckpoint,complete,receiveFeedback,matchingFeedback,nextAction,timerSeconds,startRound,updateExercise,finishRound,exerciseActivities,mountApp};
+  return {DAY,initial,restore,merge,mergeInto,checkpoint,exercise,updateCheckpoint,complete,receiveFeedback,matchingFeedback,latestFeedback,reviewLevels,reviewPage,validateEvaluation,feedbackMarkdown,nextAction,timerSeconds,startRound,updateExercise,finishRound,exerciseActivities,mountApp};
 });

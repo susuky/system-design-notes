@@ -93,6 +93,20 @@
         "8 組獨立數值／梯度／資料邊界測試通過",
         "使用至少兩個未用過 seed",
         "說明資料分組和 UTF-8 roundtrip"
+      ],
+      "reviewChallenges": [
+        {
+          "prompt": "Tokenizer 遇到未見過的字元，注意力輸入又含全 padding 列。",
+          "questions": [
+            "定義每一層的行為，測試有限輸出與遮罩不洩漏。"
+          ]
+        },
+        {
+          "prompt": "把 softmax 輸入放大一千倍，再用有限差分對照梯度。",
+          "questions": [
+            "指出數值誤差與公式錯誤如何區分。"
+          ]
+        }
       ]
     },
     {
@@ -103,6 +117,20 @@
         "validation loss 實際下降",
         "連訓與續訓參數對齊",
         "只以 validation 選設定，最後才開 test"
+      ],
+      "reviewChallenges": [
+        {
+          "prompt": "在更新 optimizer 後中止，再以相同資料續跑。",
+          "questions": [
+            "核對參數、optimizer、資料位置與亂數狀態。"
+          ]
+        },
+        {
+          "prompt": "資料最後一個 batch 比其他 batch 小，並使用梯度累積。",
+          "questions": [
+            "如何讓更新對應相同的每樣本平均損失？"
+          ]
+        }
       ]
     },
     {
@@ -113,6 +141,20 @@
         "兩個真實程序完成 collective",
         "逐參數梯度對照全 batch",
         "解釋不等量 token 的 scaling"
+      ],
+      "reviewChallenges": [
+        {
+          "prompt": "兩個 rank 的樣本數不同，其中一個提前讀完。",
+          "questions": [
+            "確保 collective 順序一致，並對齊正確的全域梯度。"
+          ]
+        },
+        {
+          "prompt": "同樣 seed 在單程序與多程序產生不同參數更新。",
+          "questions": [
+            "找出資料順序、reduction 或亂數狀態中最先分歧的位置。"
+          ]
+        }
       ]
     },
     {
@@ -123,6 +165,20 @@
         "strided、非二次方與大 logits 通過",
         "固定 shape/dtype/硬體比較中位數",
         "指出收益消失的負載條件"
+      ],
+      "reviewChallenges": [
+        {
+          "prompt": "固定工作負載中多數矩陣很小，GPU kernel 平均更快但端到端更慢。",
+          "questions": [
+            "分解啟動、拷貝、同步與計算，決定哪條路徑值得保留。"
+          ]
+        },
+        {
+          "prompt": "改為不連續的 tensor layout，再比較輸出與效能。",
+          "questions": [
+            "你的 kernel 假設了哪些 strides？新增最小對照測試。"
+          ]
+        }
       ]
     },
     {
@@ -133,6 +189,22 @@
         "全部 seeds 可重跑",
         "改一個資料切片或模型因素",
         "根據結果提出採用或撤回決策"
+      ],
+      "reviewChallenges": [
+        {
+          "prompt": "評審改變 batch 與 seed，結果沒有重現原改善。",
+          "questions": [
+            "用實際輸出縮小主張，再提出最少的後續驗證。"
+          ],
+          "application": "讓另一人從乾淨環境重跑，觀察說明是否足以重建實驗。"
+        },
+        {
+          "prompt": "評審要求在相同 token 預算下加入一個新 baseline。",
+          "questions": [
+            "你如何避免只挑有利設定？把選擇規則交給對方重跑。"
+          ],
+          "application": "用共同專案中的重跑結果檢查原結論，寫明保留、修改與停止的部分。"
+        }
       ]
     }
   ]

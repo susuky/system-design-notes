@@ -5,6 +5,7 @@ const root=path.resolve(__dirname,'..'),course=require('../source/practice-data.
 const output=process.env.SCREENSHOT_DIR||path.join(os.tmpdir(),'learn-cs-engineering-qa');
 fs.mkdirSync(output,{recursive:true});
 const base=pathToFileURL(path.join(root,'index.html')).href;
+const expectedModules=['engineering','capstones'].flatMap(folder=>fs.readdirSync(path.join(root,'practice',folder),{withFileTypes:true}).filter(entry=>entry.isDirectory()).map(entry=>path.join(root,'practice',folder,entry.name,'metadata.json')).filter(file=>fs.existsSync(file)).map(file=>JSON.parse(fs.readFileSync(file,'utf8')).id)).sort();
 const wait=page=>page.waitForFunction(()=>window.EngineeringPath&&window.CourseTraining);
 async function fits(page,label){assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),label+' must fit viewport');}
 async function opened(section){if(!await section.evaluate(el=>el.open))await section.locator('summary').first().click();}
@@ -18,7 +19,7 @@ async function download(page,action,filename){const event=page.waitForEvent('dow
   await page.locator('.training-nav a[href="#engineering-path"]').click();
   await page.locator('#engineering-path-content .eng-project').first().waitFor({state:'visible'});
   const modules=await page.evaluate(()=>window.EngineeringData.modules.map(m=>({id:m.id,title:m.title,checkpoints:m.checkpoints,exercises:m.exercises,interview:!!m.interview})));
-  assert.deepEqual(modules.map(m=>m.id).sort(),(course==='dsa'?['runtime-engineering','codebase-engineering','career','capstone-mixed-systems','capstone-autograd-engine']:['raft-kv','production-service','ml-systems','career','capstone-reliable-worker','capstone-research-stack','capstone-principal-strategy','capstone-inference-engine','capstone-parallel-training','capstone-research-reproduction']).sort());
+  assert.deepEqual(modules.map(m=>m.id).sort(),expectedModules);
   const first=modules[0];
   for(const m of modules){
    await page.locator('[data-eng-project="'+m.id+'"]').click();
@@ -53,6 +54,10 @@ async function download(page,action,filename){const event=page.waitForEvent('dow
   const reviewer=await context.newPage();reviewer.on('pageerror',e=>errors.push(e.message));await reviewer.goto(pathToFileURL(review).href);
   assert.equal(await reviewer.locator('pre').textContent(),artifact);
   await reviewer.locator('#name').fill('獨立評審');await reviewer.locator('#comment').fill('並行失敗案例能重現；請補上相同負載下的效能比較。');
+  for(let i=0;i<c.criteria.length;i++){await reviewer.locator('#level-'+i).selectOption('1');await reviewer.locator('#evidence-'+i).fill('需要提示才找到競爭時序；請加入可控制的交錯測試。');}
+  await reviewer.locator('#defense-prompt').fill('在資料提交後、回應前中止程序。');
+  await reviewer.locator('#defense-response').fill('追蹤持久化狀態，重送取得同一結果。');
+  await reviewer.locator('#defense-observation').fill('能解釋重送，但需要補上並行驗證。');
   await reviewer.locator('#verdict').selectOption('revise');
   const feedback=await download(reviewer,()=>reviewer.getByRole('button',{name:'下載回饋 JSON'}).click(),course+'-'+width+'-feedback.json');
   await reviewer.close();await section.locator('[data-eng-feedback]').setInputFiles(feedback);
@@ -109,7 +114,7 @@ async function download(page,action,filename){const event=page.waitForEvent('dow
   console.log(JSON.stringify({course,width,modules:modules.length,projectReviewRoundTrip:true,portableProgress:true,interview:true,errors}));
  }
  const context=await browser.newContext({viewport:{width:390,height:844},javaScriptEnabled:false,offline:true});const page=await context.newPage();await page.goto(base);
- await page.locator('main > noscript a[href="#engineering-reading"]').click();assert(await page.locator('#engineering-reading').isVisible());assert((await page.locator('.eng-reading-unit').count())===(course==='dsa'?5:10));await fits(page,'no-JavaScript reading');await context.close();groups++;
+ await page.locator('main > noscript a[href="#engineering-reading"]').click();assert(await page.locator('#engineering-reading').isVisible());assert((await page.locator('.eng-reading-unit').count())===expectedModules.length);await fits(page,'no-JavaScript reading');await context.close();groups++;
  console.log(JSON.stringify({suite:'engineering-browser',course,groups,screenshots:output}));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
