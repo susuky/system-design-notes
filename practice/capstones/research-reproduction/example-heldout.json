@@ -1,0 +1,96 @@
+{
+  "format": "course-capstone-result",
+  "version": 1,
+  "course": "sd",
+  "project": "research-reproduction",
+  "stage": "heldout-test",
+  "implementation": "reference",
+  "seed": 11,
+  "generatedAt": "2026-12-02T12:26:49.405253+00:00",
+  "checks": [
+    {
+      "name": "frozen validation selection retained",
+      "passed": true
+    },
+    {
+      "name": "reserved test evaluated for selected configuration",
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "metrics": {
+    "selected": "pre-constant",
+    "test_scores": [
+      {
+        "seed": 11,
+        "test_loss": 0.7683441042900085
+      },
+      {
+        "seed": 23,
+        "test_loss": 0.7648689150810242
+      },
+      {
+        "seed": 37,
+        "test_loss": 0.8229706883430481
+      },
+      {
+        "seed": 53,
+        "test_loss": 0.7867687940597534
+      },
+      {
+        "seed": 71,
+        "test_loss": 0.7693247199058533
+      }
+    ],
+    "mean_test_loss": 0.7824554443359375,
+    "protocol": {
+      "question": "Does moving LayerNorm before residual branches improve early optimization at a fixed learning rate?",
+      "paper": "Xiong et al., ICML 2020, On Layer Normalization in the Transformer Architecture",
+      "task": "original 16-token synthetic causal sequence prediction",
+      "primary_metric": "mean final validation cross entropy across paired seeds",
+      "seeds": [
+        11,
+        23,
+        37,
+        53,
+        71
+      ],
+      "steps": 60,
+      "learning_rate": 0.008,
+      "depth": 4,
+      "width": 16,
+      "batch_size": 12,
+      "data_seed": 2026,
+      "split_seed": 97,
+      "sampling_seed_offset": 10000,
+      "residual_scale": 1.0,
+      "warmup_steps": 15,
+      "configs": [
+        {
+          "id": "pre-constant",
+          "placement": "pre",
+          "warmup": false
+        },
+        {
+          "id": "pre-warmup",
+          "placement": "pre",
+          "warmup": true
+        },
+        {
+          "id": "post-constant",
+          "placement": "post",
+          "warmup": false
+        },
+        {
+          "id": "post-warmup",
+          "placement": "post",
+          "warmup": true
+        }
+      ],
+      "selection_rule": "exclude any configuration with failed or missing seeds; lowest mean final validation loss; lexical id breaks ties",
+      "failure_policy": "retain every failed run and report per-configuration failure rates; selected configuration must complete all seeds before held-out confirmation",
+      "training_tokens_per_run": 8640,
+      "test_policy": "finalize selected configuration after study selection"
+    }
+  }
+}

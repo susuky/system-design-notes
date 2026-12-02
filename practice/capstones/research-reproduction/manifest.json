@@ -1,0 +1,20 @@
+{
+  "id": "research-reproduction",
+  "title": "論文機制重現與原創研究實驗",
+  "description": "配對 seeds、四格消融與保留測試，讓結果能被同儕反駁",
+  "minutes": 720,
+  "command": "python evaluate.py --module learner --report implementation.json",
+  "skills": [
+    "重現Pre-LN/Post-LN的具體機制並比較warmup",
+    "凍結protocol後跑配對多seed與保留測試",
+    "以反例、消融和成本提出下一個研究方法"
+  ],
+  "phases": [
+    "從原文提出可反駁假說",
+    "固定資料與比較條件",
+    "執行完整配對實驗",
+    "用消融挑戰自己的方法",
+    "交付可重跑的研究論證"
+  ],
+  "checks": 4
+}

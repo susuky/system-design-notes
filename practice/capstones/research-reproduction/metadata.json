@@ -1,0 +1,148 @@
+{
+  "id": "capstone-research-reproduction",
+  "title": "論文機制重現與原創研究實驗",
+  "subtitle": "配對 seeds、四格消融與保留測試，讓結果能被同儕反駁",
+  "level": "Senior → Frontier AI",
+  "minutes": 720,
+  "prerequisites": [
+    "可訓練的 Transformer",
+    "梯度、LayerNorm與AdamW",
+    "平均數、抽樣與信賴區間"
+  ],
+  "outcomes": [
+    "重現Pre-LN/Post-LN的具體機制並比較warmup",
+    "凍結protocol後跑配對多seed與保留測試",
+    "以反例、消融和成本提出下一個研究方法"
+  ],
+  "commands": [
+    "Copy-Item starter.py learner.py",
+    "python evaluate.py --module learner --report implementation.json",
+    "python study.py --module learner --seeds 11 23 37 53 71 --steps 60 --output runs/study-a",
+    "python finalize.py --study runs/study-a --report runs/study-a/heldout.json",
+    "python test_project.py"
+  ],
+  "references": [
+    {
+      "title": "Xiong et al. — On Layer Normalization in the Transformer Architecture",
+      "url": "https://proceedings.mlr.press/v119/xiong20b.html"
+    },
+    {
+      "title": "Attention Is All You Need",
+      "url": "https://research.google/pubs/attention-is-all-you-need/"
+    },
+    {
+      "title": "Deep RL at the Edge of the Statistical Precipice",
+      "url": "https://agarwl.github.io/rliable/"
+    }
+  ],
+  "exercises": [
+    {
+      "id": "normalization-order",
+      "title": "Jacobian 的順序",
+      "prompt": "寫出x+F(LN(x))與LN(x+F(x))對x的Jacobian。",
+      "hint": "residual identity路徑在哪裡？",
+      "answer": "Pre-LN為I+J_F J_LN；Post-LN為J_LN(I+J_F)，乘法順序改變深層梯度路徑。"
+    },
+    {
+      "id": "factorial",
+      "title": "拆開兩個因素",
+      "prompt": "只比pre-constant與post-warmup，哪個結論難以辨識？",
+      "hint": "同時改了哪兩件事？",
+      "answer": "normalization位置與warmup效果混在一起；跑完整2×2並比較同因素配對。"
+    },
+    {
+      "id": "paired-seeds",
+      "title": "配對差的區間",
+      "prompt": "baseline=[10,20,30]、candidate=[9,19,29]，每個seed差多少？",
+      "hint": "先在同一seed內相減。",
+      "answer": "每個差都是1，經驗配對bootstrap均值與兩端點皆1。"
+    },
+    {
+      "id": "data-leak",
+      "title": "同來源的三個版本",
+      "prompt": "同一篇文件的三個版本可以隨機分到train與test嗎？",
+      "hint": "估計對象是新來源還是同來源新版本？",
+      "answer": "本protocol評估新來源，整個group要同split；測試刻意跨split移動一個版本來抓洩漏。"
+    },
+    {
+      "id": "negative-result",
+      "title": "結果與預期相反",
+      "prompt": "Post-LN在5個seed裡4次較好，報告該怎麼改？",
+      "hint": "保留全部runs並檢查適用條件。",
+      "answer": "報實際方向、配對差和條件，撤回原方向主張；用depth或learning rate的新protocol檢驗原因。"
+    },
+    {
+      "id": "test-selection",
+      "title": "何時開啟test",
+      "prompt": "validation選定pre-warmup後，test發現post看起來較好，可以換selected嗎？",
+      "hint": "換選擇就把test變成調參資料。",
+      "answer": "本次保留validation選擇；新的研究問題用新protocol與新的確認資料。"
+    },
+    {
+      "id": "compute-budget",
+      "title": "算實驗成本",
+      "prompt": "60steps×batch12×length12、5seeds×4configs，總訓練tokens多少？",
+      "hint": "每個run先算，再乘runs。",
+      "answer": "每run8640；20runs合計172800 tokens。"
+    },
+    {
+      "id": "interaction",
+      "title": "消融交互作用",
+      "prompt": "如何量warmup的效果是否依normalization位置改變？",
+      "hint": "比較兩組warmup收益的差。",
+      "answer": "逐seed計算(post-constant−post-warmup)−(pre-constant−pre-warmup)，再對此差做區間估計。"
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "hypothesis",
+      "title": "從原文提出可反駁假說",
+      "deliverable": "hypothesis.md與公式推導",
+      "criteria": [
+        "指出原文機制與章節",
+        "預先指定主指標及反例",
+        "說明本任務與原文任務差異"
+      ]
+    },
+    {
+      "id": "protocol",
+      "title": "固定資料與比較條件",
+      "deliverable": "learner.py、implementation.json與protocol.json",
+      "criteria": [
+        "群組分離且不漏資料",
+        "normalization前向/梯度正確",
+        "配對區間通過控制案例"
+      ]
+    },
+    {
+      "id": "paired-study",
+      "title": "執行完整配對實驗",
+      "deliverable": "results.json、curves.svg、heldout.json",
+      "criteria": [
+        "四配置至少五個seeds",
+        "相同初始權重與batch/token預算",
+        "validation選定後才開test"
+      ]
+    },
+    {
+      "id": "ablation",
+      "title": "用消融挑戰自己的方法",
+      "deliverable": "第二份protocol與逐seed比較",
+      "criteria": [
+        "至少一個單因素改動",
+        "量交互作用或移除元件",
+        "保留負面結果與成本"
+      ]
+    },
+    {
+      "id": "research-review",
+      "title": "交付可重跑的研究論證",
+      "deliverable": "研究報告、reviewer反例與修訂",
+      "criteria": [
+        "每個結論連到實際數字",
+        "新seed或新depth由同儕重跑",
+        "提出下一次實驗的機制與撤回條件"
+      ]
+    }
+  ]
+}

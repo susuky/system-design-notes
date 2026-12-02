@@ -1,0 +1,758 @@
+{
+  "format": "course-capstone-result",
+  "version": 1,
+  "course": "sd",
+  "project": "research-reproduction",
+  "stage": "paired-study",
+  "implementation": "reference",
+  "seed": 11,
+  "generatedAt": "2026-12-02T12:27:04.347957+00:00",
+  "checks": [
+    {
+      "name": "group-disjoint train/validation/test",
+      "passed": true
+    },
+    {
+      "name": "matched seed batches and recorded training budgets",
+      "passed": true
+    },
+    {
+      "name": "all four placement/warmup cells executed",
+      "passed": true
+    },
+    {
+      "name": "test data not evaluated during selection",
+      "passed": true
+    },
+    {
+      "name": "finite measurements and failed pairs retained",
+      "passed": true
+    },
+    {
+      "name": "selected configuration completed every paired seed",
+      "passed": false
+    }
+  ],
+  "passed": false,
+  "protocol": {
+    "question": "Does moving LayerNorm before residual branches improve early optimization at a fixed learning rate?",
+    "paper": "Xiong et al., ICML 2020, On Layer Normalization in the Transformer Architecture",
+    "task": "original 16-token synthetic causal sequence prediction",
+    "primary_metric": "mean final validation cross entropy across paired seeds",
+    "seeds": [
+      11,
+      23,
+      37
+    ],
+    "steps": 4,
+    "learning_rate": 1000000000000.0,
+    "depth": 4,
+    "width": 16,
+    "batch_size": 12,
+    "data_seed": 2026,
+    "split_seed": 97,
+    "sampling_seed_offset": 10000,
+    "residual_scale": 1.0,
+    "warmup_steps": 1,
+    "configs": [
+      {
+        "id": "pre-constant",
+        "placement": "pre",
+        "warmup": false
+      },
+      {
+        "id": "pre-warmup",
+        "placement": "pre",
+        "warmup": true
+      },
+      {
+        "id": "post-constant",
+        "placement": "post",
+        "warmup": false
+      },
+      {
+        "id": "post-warmup",
+        "placement": "post",
+        "warmup": true
+      }
+    ],
+    "selection_rule": "exclude any configuration with failed or missing seeds; lowest mean final validation loss; lexical id breaks ties",
+    "failure_policy": "retain every failed run and report per-configuration failure rates; selected configuration must complete all seeds before held-out confirmation",
+    "training_tokens_per_run": 576,
+    "test_policy": "finalize selected configuration after study selection"
+  },
+  "results": [
+    {
+      "seed": 11,
+      "config": "pre-constant",
+      "status": "failed",
+      "validation_loss": null,
+      "initial_validation_loss": 2.9521939754486084,
+      "initial_gradient_norm": 0.7947842780797224,
+      "elapsed_seconds": 0.02257799999999932,
+      "training_tokens": 144,
+      "completed_steps": 1,
+      "first_batch_indices": [
+        85,
+        85,
+        14,
+        45,
+        40,
+        16,
+        56,
+        98,
+        71,
+        58,
+        21,
+        35
+      ],
+      "curve": [
+        {
+          "step": 0,
+          "validation_loss": 2.9521939754486084
+        }
+      ],
+      "failed_step": 1,
+      "error_type": "FloatingPointError",
+      "error": "Nonfinite validation loss"
+    },
+    {
+      "seed": 11,
+      "config": "pre-warmup",
+      "status": "failed",
+      "validation_loss": null,
+      "initial_validation_loss": 2.9521939754486084,
+      "initial_gradient_norm": 0.7947842780797224,
+      "elapsed_seconds": 0.02120090000000019,
+      "training_tokens": 144,
+      "completed_steps": 1,
+      "first_batch_indices": [
+        85,
+        85,
+        14,
+        45,
+        40,
+        16,
+        56,
+        98,
+        71,
+        58,
+        21,
+        35
+      ],
+      "curve": [
+        {
+          "step": 0,
+          "validation_loss": 2.9521939754486084
+        }
+      ],
+      "failed_step": 1,
+      "error_type": "FloatingPointError",
+      "error": "Nonfinite validation loss"
+    },
+    {
+      "seed": 11,
+      "config": "post-constant",
+      "status": "failed",
+      "validation_loss": null,
+      "initial_validation_loss": 2.9323041439056396,
+      "initial_gradient_norm": 0.8993807677387612,
+      "elapsed_seconds": 0.022150400000001014,
+      "training_tokens": 144,
+      "completed_steps": 1,
+      "first_batch_indices": [
+        85,
+        85,
+        14,
+        45,
+        40,
+        16,
+        56,
+        98,
+        71,
+        58,
+        21,
+        35
+      ],
+      "curve": [
+        {
+          "step": 0,
+          "validation_loss": 2.9323041439056396
+        }
+      ],
+      "failed_step": 1,
+      "error_type": "FloatingPointError",
+      "error": "Nonfinite validation loss"
+    },
+    {
+      "seed": 11,
+      "config": "post-warmup",
+      "status": "failed",
+      "validation_loss": null,
+      "initial_validation_loss": 2.9323041439056396,
+      "initial_gradient_norm": 0.8993807677387612,
+      "elapsed_seconds": 0.020860400000000112,
+      "training_tokens": 144,
+      "completed_steps": 1,
+      "first_batch_indices": [
+        85,
+        85,
+        14,
+        45,
+        40,
+        16,
+        56,
+        98,
+        71,
+        58,
+        21,
+        35
+      ],
+      "curve": [
+        {
+          "step": 0,
+          "validation_loss": 2.9323041439056396
+        }
+      ],
+      "failed_step": 1,
+      "error_type": "FloatingPointError",
+      "error": "Nonfinite validation loss"
+    },
+    {
+      "seed": 23,
+      "config": "pre-constant",
+      "status": "failed",
+      "validation_loss": null,
+      "initial_validation_loss": 3.0259857177734375,
+      "initial_gradient_norm": 0.7930127451484282,
+      "elapsed_seconds": 0.022642300000001114,
+      "training_tokens": 144,
+      "completed_steps": 1,
+      "first_batch_indices": [
+        74,
+        74,
+        10,
+        61,
+        10,
+        82,
+        61,
+        88,
+        22,
+        54,
+        66,
+        70
+      ],
+      "curve": [
+        {
+          "step": 0,
+          "validation_loss": 3.0259857177734375
+        }
+      ],
+      "failed_step": 1,
+      "error_type": "FloatingPointError",
+      "error": "Nonfinite validation loss"
+    },
+    {
+      "seed": 23,
+      "config": "pre-warmup",
+      "status": "failed",
+      "validation_loss": null,
+      "initial_validation_loss": 3.0259857177734375,
+      "initial_gradient_norm": 0.7930127451484282,
+      "elapsed_seconds": 0.02116499999999988,
+      "training_tokens": 144,
+      "completed_steps": 1,
+      "first_batch_indices": [
+        74,
+        74,
+        10,
+        61,
+        10,
+        82,
+        61,
+        88,
+        22,
+        54,
+        66,
+        70
+      ],
+      "curve": [
+        {
+          "step": 0,
+          "validation_loss": 3.0259857177734375
+        }
+      ],
+      "failed_step": 1,
+      "error_type": "FloatingPointError",
+      "error": "Nonfinite validation loss"
+    },
+    {
+      "seed": 23,
+      "config": "post-constant",
+      "status": "failed",
+      "validation_loss": null,
+      "initial_validation_loss": 3.0164196491241455,
+      "initial_gradient_norm": 0.8783534909559215,
+      "elapsed_seconds": 0.022984399999998573,
+      "training_tokens": 144,
+      "completed_steps": 1,
+      "first_batch_indices": [
+        74,
+        74,
+        10,
+        61,
+        10,
+        82,
+        61,
+        88,
+        22,
+        54,
+        66,
+        70
+      ],
+      "curve": [
+        {
+          "step": 0,
+          "validation_loss": 3.0164196491241455
+        }
+      ],
+      "failed_step": 1,
+      "error_type": "FloatingPointError",
+      "error": "Nonfinite validation loss"
+    },
+    {
+      "seed": 23,
+      "config": "post-warmup",
+      "status": "failed",
+      "validation_loss": null,
+      "initial_validation_loss": 3.0164196491241455,
+      "initial_gradient_norm": 0.8783534909559215,
+      "elapsed_seconds": 0.020971200000001744,
+      "training_tokens": 144,
+      "completed_steps": 1,
+      "first_batch_indices": [
+        74,
+        74,
+        10,
+        61,
+        10,
+        82,
+        61,
+        88,
+        22,
+        54,
+        66,
+        70
+      ],
+      "curve": [
+        {
+          "step": 0,
+          "validation_loss": 3.0164196491241455
+        }
+      ],
+      "failed_step": 1,
+      "error_type": "FloatingPointError",
+      "error": "Nonfinite validation loss"
+    },
+    {
+      "seed": 37,
+      "config": "pre-constant",
+      "status": "failed",
+      "validation_loss": null,
+      "initial_validation_loss": 3.011801242828369,
+      "initial_gradient_norm": 0.7459625779193226,
+      "elapsed_seconds": 0.022014700000003273,
+      "training_tokens": 144,
+      "completed_steps": 1,
+      "first_batch_indices": [
+        19,
+        15,
+        62,
+        65,
+        90,
+        106,
+        75,
+        48,
+        33,
+        25,
+        54,
+        62
+      ],
+      "curve": [
+        {
+          "step": 0,
+          "validation_loss": 3.011801242828369
+        }
+      ],
+      "failed_step": 1,
+      "error_type": "FloatingPointError",
+      "error": "Nonfinite validation loss"
+    },
+    {
+      "seed": 37,
+      "config": "pre-warmup",
+      "status": "failed",
+      "validation_loss": null,
+      "initial_validation_loss": 3.011801242828369,
+      "initial_gradient_norm": 0.7459625779193226,
+      "elapsed_seconds": 0.021080300000001273,
+      "training_tokens": 144,
+      "completed_steps": 1,
+      "first_batch_indices": [
+        19,
+        15,
+        62,
+        65,
+        90,
+        106,
+        75,
+        48,
+        33,
+        25,
+        54,
+        62
+      ],
+      "curve": [
+        {
+          "step": 0,
+          "validation_loss": 3.011801242828369
+        }
+      ],
+      "failed_step": 1,
+      "error_type": "FloatingPointError",
+      "error": "Nonfinite validation loss"
+    },
+    {
+      "seed": 37,
+      "config": "post-constant",
+      "status": "failed",
+      "validation_loss": null,
+      "initial_validation_loss": 3.013899326324463,
+      "initial_gradient_norm": 0.8403900672686757,
+      "elapsed_seconds": 0.022691800000000484,
+      "training_tokens": 144,
+      "completed_steps": 1,
+      "first_batch_indices": [
+        19,
+        15,
+        62,
+        65,
+        90,
+        106,
+        75,
+        48,
+        33,
+        25,
+        54,
+        62
+      ],
+      "curve": [
+        {
+          "step": 0,
+          "validation_loss": 3.013899326324463
+        }
+      ],
+      "failed_step": 1,
+      "error_type": "FloatingPointError",
+      "error": "Nonfinite validation loss"
+    },
+    {
+      "seed": 37,
+      "config": "post-warmup",
+      "status": "failed",
+      "validation_loss": null,
+      "initial_validation_loss": 3.013899326324463,
+      "initial_gradient_norm": 0.8403900672686757,
+      "elapsed_seconds": 0.020972499999999172,
+      "training_tokens": 144,
+      "completed_steps": 1,
+      "first_batch_indices": [
+        19,
+        15,
+        62,
+        65,
+        90,
+        106,
+        75,
+        48,
+        33,
+        25,
+        54,
+        62
+      ],
+      "curve": [
+        {
+          "step": 0,
+          "validation_loss": 3.013899326324463
+        }
+      ],
+      "failed_step": 1,
+      "error_type": "FloatingPointError",
+      "error": "Nonfinite validation loss"
+    }
+  ],
+  "comparisons": {
+    "post-constant -> pre-constant": {
+      "available": false,
+      "pairs": 0,
+      "missing_seeds": [
+        11,
+        23,
+        37
+      ],
+      "reason": "保留失敗 seeds 的比較；先比較失敗率，完整配對後再估計 loss 差"
+    },
+    "post-warmup -> pre-warmup": {
+      "available": false,
+      "pairs": 0,
+      "missing_seeds": [
+        11,
+        23,
+        37
+      ],
+      "reason": "保留失敗 seeds 的比較；先比較失敗率，完整配對後再估計 loss 差"
+    },
+    "post-constant -> post-warmup": {
+      "available": false,
+      "pairs": 0,
+      "missing_seeds": [
+        11,
+        23,
+        37
+      ],
+      "reason": "保留失敗 seeds 的比較；先比較失敗率，完整配對後再估計 loss 差"
+    },
+    "pre-constant -> pre-warmup": {
+      "available": false,
+      "pairs": 0,
+      "missing_seeds": [
+        11,
+        23,
+        37
+      ],
+      "reason": "保留失敗 seeds 的比較；先比較失敗率，完整配對後再估計 loss 差"
+    }
+  },
+  "selected": null,
+  "splits": {
+    "train": [
+      0,
+      1,
+      2,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      69,
+      70,
+      71,
+      75,
+      76,
+      77,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95,
+      96,
+      97,
+      98,
+      105,
+      106,
+      107,
+      111,
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119,
+      126,
+      127,
+      128,
+      129,
+      130,
+      131,
+      132,
+      133,
+      134,
+      138,
+      139,
+      140,
+      141,
+      142,
+      143,
+      144,
+      145,
+      146,
+      147,
+      148,
+      149,
+      150,
+      151,
+      152,
+      156,
+      157,
+      158,
+      159,
+      160,
+      161,
+      174,
+      175,
+      176
+    ],
+    "validation": [
+      18,
+      19,
+      20,
+      36,
+      37,
+      38,
+      45,
+      46,
+      47,
+      66,
+      67,
+      68,
+      72,
+      73,
+      74,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83,
+      102,
+      103,
+      104,
+      108,
+      109,
+      110,
+      135,
+      136,
+      137,
+      153,
+      154,
+      155,
+      177,
+      178,
+      179
+    ],
+    "test": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      99,
+      100,
+      101,
+      120,
+      121,
+      122,
+      123,
+      124,
+      125,
+      162,
+      163,
+      164,
+      165,
+      166,
+      167,
+      168,
+      169,
+      170,
+      171,
+      172,
+      173
+    ]
+  },
+  "metrics": {
+    "runs": 12,
+    "seeds": [
+      11,
+      23,
+      37
+    ],
+    "completed_runs": 0,
+    "failed_runs": 12,
+    "failure_rates": {
+      "pre-constant": {
+        "failed": 3,
+        "attempted": 3,
+        "rate": 1.0
+      },
+      "pre-warmup": {
+        "failed": 3,
+        "attempted": 3,
+        "rate": 1.0
+      },
+      "post-constant": {
+        "failed": 3,
+        "attempted": 3,
+        "rate": 1.0
+      },
+      "post-warmup": {
+        "failed": 3,
+        "attempted": 3,
+        "rate": 1.0
+      }
+    },
+    "training_tokens": 1728
+  }
+}
