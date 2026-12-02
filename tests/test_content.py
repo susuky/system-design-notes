@@ -213,7 +213,7 @@ class ContentTests(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)), 'Duplicate chapter/SVG IDs')
         self.assertFalse({n['tag'] for n in self.elements} & {'script', 'iframe', 'embed', 'object'})
 
-    def test_all_105_topics_are_covered(self):
+    def test_all_113_topics_are_covered(self):
         outline = json.loads((ROOT / 'outline.json').read_text(encoding='utf-8'))
         self.assertEqual({ch['id'] for ch in outline['chapters']}, set(STABLE_ANCHORS))
         count = 0
@@ -226,7 +226,7 @@ class ContentTests(unittest.TestCase):
                 with self.subTest(chapter=chapter['id'], topic=topic):
                     self.assertTrue(any(normalized(c) in h for c in candidates for h in headings))
                 count += 1
-        self.assertEqual(count, 105)
+        self.assertEqual(count, 113)
 
     def test_learning_activities_remain_available(self):
         minimums = {'exercise': 49, 'live-story': 6, 'story-frame': 28,

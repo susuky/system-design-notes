@@ -30,7 +30,7 @@ class BuildTests(unittest.TestCase):
         info = builder.build(self.root)
         output = (self.root / 'index.html').read_text()
         self.assertEqual(info['chapters'], 24)
-        self.assertEqual(info['topics'], 105)
+        self.assertEqual(info['topics'], 113)
         self.assertGreaterEqual(info['headings'], info['chapters'])
         for chapter in (self.root / 'chapters').glob('*.html'):
             self.assertIn(chapter.read_text(), output)

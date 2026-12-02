@@ -30,7 +30,7 @@
     if (saved) state = core.restore(JSON.parse(saved), data.course, questions);
   } catch (error) { storageMessage('這次先在頁面中保留進度；可到「我的進展」匯出。' + (error instanceof SyntaxError ? ' 儲存的進度檔格式有誤。' : '')); }
   function save() {
-    try { localStorage.setItem(storageKey, JSON.stringify(state)); storageMessage(''); return true; }
+    try { localStorage.setItem(storageKey, JSON.stringify(state)); window.dispatchEvent(new CustomEvent('course:saved')); storageMessage(''); return true; }
     catch (_) { storageMessage('瀏覽器未能保存這次進度。請到「我的進展」匯出，保留作答與筆記。'); return false; }
   }
   function formatDue(time) {
@@ -47,39 +47,133 @@
     if (location.hash === '#' + id) route($(id), null);
     else location.hash = id;
   }
-  function start(mode, chapter, resume) {
-    if (!(resume && state.session && state.session.cursor < state.session.ids.length)) {
-      const ids = core.select(questions, state, {mode: mode, chapter: chapter, track: chapter ? 'all' : state.settings.track}, Date.now());
+
+  function catalogue() { return window.LearningPath?.catalogue?.() || []; }
+  function openWork(id) {
+    const architecture = id.startsWith('architecture-'), changing = location.hash !== '#engineering-workshop';
+    const accepted = data.course === 'dsa' ? window.CodeArena?.open(id) :
+      window.DesignStudio?.open(id.replace(/^(design|architecture)-/, ''));
+    if (accepted === false) return false;
+    const jump = () => requestAnimationFrame(() => document.querySelector('[data-ds-jump="architecture"]')?.click());
+    if (architecture && changing) window.addEventListener('hashchange', jump, {once:true});
+    setHash('engineering-workshop');
+    if (architecture && !changing) jump();
+    if (!architecture) $('engineering-workshop').scrollIntoView({block:'start'});
+    return true;
+  }
+  function renderWorkRecommendation() {
+    const next = core.recommendWork(catalogue(), state, questions);
+    if (!next) return;
+    $('training-next-title').textContent = next.title;
+    $('training-next-copy').textContent = next.reason;
+    const action = document.querySelector('.training-workshop-link');
+    action.textContent = (state.work[next.id] ? '繼續實作' : '開始實作') + ' · ' + (next.minutes || 20) + ' 分鐘';
+    action.dataset.workId = next.id;
+    action.onclick = event => {event.preventDefault(); openWork(next.id);};
+  }
+  function renderEvidence() {
+    const tasks = catalogue(), evidence = core.workEvidence(state, tasks);
+    const finalMetric = tasks.some(task => task.transferOf)
+      ? metric('延伸題獨立通過', evidence.transferred)
+      : metric('提示後獨立完成', evidence.assistedToIndependent);
+    $('training-evidence-metrics').replaceChildren(metric('曾獨立通過', evidence.independent),
+      metric('一週後再次通過', evidence.revisited), finalMetric);
+    const body = $('training-evidence-list');
+    const rows = evidence.rows.filter(row => row.independent).sort((a,b)=>b.lastIndependent-a.lastIndependent);
+    if (!rows.length) {
+      body.replaceChildren(el('p', '完成第一個實作後，這裡會留下獨立通過與隔週重練的成果。','training-small'));
+      return;
+    }
+    body.replaceChildren(...rows.map(row => {
+      const item=el('div',null,'training-evidence-row'), info=el('div');
+      info.append(el('strong',row.title));
+      const milestones=['首次獨立通過 '+new Date(row.firstIndependent).toLocaleDateString('zh-TW')];
+      if(row.firstAssisted<row.firstIndependent)milestones.push('從提示走到獨立完成');
+      if(row.revisited)milestones.push('一週後再次通過');
+      if(row.transferred)milestones.push('完成延伸題');
+      info.append(el('p',milestones.join(' · '),'training-small'));
+      if(!row.latest.passed || row.latest.assisted)info.append(el('span',row.latest.passed?'最新一次使用了提示':'最新解法仍有案例要修正','training-small'));
+      const action=button('再挑戰',()=>openWork(row.id),'small-button');action.dataset.workId=row.id;
+      item.append(info,action);return item;
+    }));
+  }
+  function unfinished(s) { return !!s && s.cursor < s.ids.length; }
+  function sessionFits(s) { return !!s && s.ids.every(id=>core.matchesTrack(byQuestion.get(id),data.course,state.settings.track)); }
+  function pauseCurrent() {
+    const s = state.session;
+    if (unfinished(s) && (s.cursor > 0 || Object.keys(s.answers).length || s.draft?.response || s.draft?.hint || s.draft?.confidence === 'sure')) state.pausedSessions.push(s);
+  }
+  function resumePaused(index) {
+    const saved = state.pausedSessions.splice(index, 1)[0];
+    if (!saved) return;
+    pauseCurrent(); state.session = saved; save(); renderDashboard();
+    setHash('practice-session'); renderPractice();
+    $('practice-session').scrollIntoView({block: 'start'}); $('practice-session').focus({preventScroll: true});
+  }
+  function start(mode, chapter, resume, lesson) {
+    if (!(resume && unfinished(state.session) && sessionFits(state.session))) {
+      const ids = core.select(questions, state, {mode: mode, chapter: chapter, lesson: lesson, track: chapter ? 'all' : state.settings.track}, Date.now());
+      pauseCurrent();
       state.session = {ids: ids, cursor: 0, mode: mode || 'daily', started: Date.now(), answers: {}};
-      save();
+      save(); renderDashboard();
     }
     setHash('practice-session'); renderPractice();
     $('practice-session').scrollIntoView({block: 'start'}); $('practice-session').focus({preventScroll: true});
   }
+  function startQuestions(ids, mode = 'lesson') {
+    const valid = [...new Set(ids)].filter(id => byQuestion.has(id));
+    if (!valid.length) return;
+    pauseCurrent(); state.session = {ids: valid, cursor: 0, mode, started: Date.now(), answers: {}};
+    save(); renderDashboard(); setHash('practice-session'); renderPractice();
+  }
   function renderDashboard() {
-    const now = Date.now(), summary = core.summary(questions, state, now);
+    const now = Date.now(), pool = questions.filter(q => core.matchesTrack(q,data.course,state.settings.track)), summary = core.summary(pool, state, now);
+    const ids = new Set(pool.map(q=>q.id));
+    const workIds = new Set(catalogue().filter(item=>core.matchesTrack(item,data.course,state.settings.track)).map(item=>item.id));
+    const learned = core.workEvidence(state,catalogue(),now).rows.filter(row=>row.independent && (workIds.has(row.id)||workIds.has(row.id.replace(/^architecture-/,'design-')))).length;
+    window.LearningPath?.recommend($('training-recommendation'), {data, meta, state, start, startQuestions, openWork});
     $('training-day').textContent = new Date().toLocaleDateString('zh-TW', {month: 'long', day: 'numeric', weekday: 'short'});
-    $('training-metrics').replaceChildren(metric('到期複習', summary.due), metric('練過的題目', summary.practiced + ' / ' + questions.length), metric('工程挑戰通過', summary.projects));
-    const ongoing = state.session && state.session.cursor < state.session.ids.length;
+    $('training-metrics').replaceChildren(metric('到期複習', summary.due), metric('練過的題目', summary.practiced + ' / ' + pool.length), metric('曾獨立通過實作', learned));
+    const ongoing = unfinished(state.session) && sessionFits(state.session);
     $('training-plan-title').textContent = ongoing ? '接著完成這一組' : summary.due ? '把上次學的，再解一次' : '從一小組題目開始';
     $('training-plan-copy').textContent = ongoing ? '已完成 ' + state.session.cursor + ' / ' + state.session.ids.length + ' 題，答案與草稿已保留。' : summary.repair ? '先練尚未解開的觀念，再穿插新的應用題。每題都有推導和對應單元。' : '作答後看推導、回到實驗驗證；到期的題目會優先出現。';
     $('training-start').textContent = ongoing ? '繼續這一組' : '開始今天的訓練';
     $('training-minutes').value = String(state.settings.minutes); $('training-track').value = state.settings.track;
-    const future = Object.values(state.cards).filter(c => c.due > now).sort((a, b) => a.due - b.due);
+    const future = pool.map(q=>state.cards[q.id]).filter(c => c && c.due > now).sort((a, b) => a.due - b.due);
     $('training-next-review').textContent = summary.due ? summary.due + ' 題已到複習時間。' : future.length ? '下一次複習：' + formatDue(future[0].due) + '。' : '做完第一組，就會排好下次複習。';
+    const paused = $('training-paused');
+    if (paused) {
+      const otherTrack=unfinished(state.session)&&!sessionFits(state.session);
+      paused.hidden = !state.pausedSessions.length && !otherTrack;
+      const modes = {daily:'每日訓練', diagnostic:'能力診斷', wrong:'錯題複習', due:'到期複習'};
+      $('training-paused-list').replaceChildren(...state.pausedSessions.map((s, index) => {
+        const row = el('div', null, 'training-weak-row');
+        const q = byQuestion.get(s.ids[s.cursor]);
+        const title = modes[s.mode] || meta.find(c => c.id === q?.chapter)?.short || '章節練習';
+        const info = el('div'); info.append(el('strong', title), el('div', (s.cursor + 1) + ' / ' + s.ids.length + ' · ' + (q?.skill || ''), 'training-small'));
+        row.append(info, button('繼續', () => resumePaused(index), 'small-button')); return row;
+      }));
+      if(otherTrack){
+        const row=el('div',null,'training-weak-row'),info=el('div'),q=byQuestion.get(state.session.ids[state.session.cursor]);
+        info.append(el('strong','上一組練習'),el('span',q?.skill||'','training-small'));
+        row.append(info,button('繼續上一組',()=>{setHash('practice-session');renderPractice();},'small-button'));
+        $('training-paused-list').prepend(row);
+      }
+    }
     const week = [];
     for (let i = 6; i >= 0; i--) {
       const date = new Date(now); date.setDate(date.getDate() - i);
       const key = core.dayKey(date.getTime());
-      const count = state.history.filter(h => core.dayKey(h.when) === key).length;
-      const work = (state.workHistory || []).filter(w => core.dayKey(w.when) === key).length;
+      const count = new Set(state.history.filter(h => ids.has(h.id) && core.dayKey(h.when) === key).map(h=>h.id)).size;
+      const work = new Set((state.workHistory || []).filter(w => (workIds.has(w.id)||workIds.has(w.id.replace(/^architecture-/,'design-'))) && core.dayKey(w.when) === key).map(w=>w.id)).size;
       const cell = el('div', null, 'training-day-cell');
-      cell.setAttribute('aria-label', date.toLocaleDateString('zh-TW') + '，' + count + ' 次作答，' + work + ' 個工程練習');
+      cell.setAttribute('aria-label', date.toLocaleDateString('zh-TW') + '，' + count + ' 道題目，' + work + ' 個工程練習');
       const bar = el('div', null, 'training-day-bar'); bar.style.setProperty('--activity', String(Math.min(100, (count + work) * 12.5)) + '%');
       cell.append(el('span', ['日', '一', '二', '三', '四', '五', '六'][date.getDay()]), bar, el('strong', count + work)); week.push(cell);
     }
     $('training-week').replaceChildren(...week);
-    const weak = questions.filter(q => state.cards[q.id]?.lastScore === 0).sort((a, b) => (state.cards[b.id].confidence === 'sure') - (state.cards[a.id].confidence === 'sure') || state.cards[a.id].due - state.cards[b.id].due).slice(0, 3);
+    renderWorkRecommendation();
+    const weak = pool.filter(q => state.cards[q.id]?.lastScore === 0).sort((a, b) => (state.cards[b.id].confidence === 'sure') - (state.cards[a.id].confidence === 'sure') || state.cards[a.id].due - state.cards[b.id].due).slice(0, 3);
     $('training-weak').replaceChildren(...(weak.length ? weak.map(q => {
       const row = el('div', null, 'training-weak-row');
       row.append(link(q.skill, q.lesson), button('再練', () => start('wrong', q.chapter), 'small-button'));
@@ -102,6 +196,8 @@
     footer.append(link('回到這個單元', q.lesson));
     const c = state.cards[q.id];
     footer.append(el('span', '下次複習：' + formatDue(c?.due || Date.now()), 'training-small'));
+    const variants = questions.filter(item => item.id !== q.id && item.lesson === q.lesson);
+    if (variants.length) footer.append(button('換一道同觀念', () => startQuestions(variants.map(item => item.id), 'transfer'), 'small-button'));
     panel.append(footer); return panel;
   }
   function renderPractice() {
@@ -123,6 +219,11 @@
       if (answers.some(a => a.assisted)) body.append(el('p', '看過提示的題目已排入短期複習。', 'training-small'));
       const actions = el('div', null, 'training-actions');
       actions.append(button('看看我的進展', () => setHash('learning-progress'), 'button primary'), button('選其他練習', () => {state.session = null; save(); renderPractice();}), link('做工程挑戰', 'engineering-workshop'));
+      const nextWork = core.recommendWork(catalogue(),state,questions,{chapters:[...new Set(s.ids.map(id=>byQuestion.get(id)?.chapter))]});
+      if(nextWork){
+        const task=el('section',null,'practice-apply');task.append(el('h3',data.course==='dsa'?'把方法寫成程式':'用這個觀念做設計'),el('p',nextWork.title));
+        const action=button('開始實作',()=>openWork(nextWork.id),'button primary');action.dataset.workId=nextWork.id;task.append(action);body.append(task);
+      }
       body.append(actions);
       for (const id of s.ids.filter(id => s.answers[id] && !s.answers[id].correct)) {
         const q = byQuestion.get(id), row = el('div', null, 'practice-recap');
@@ -203,20 +304,26 @@
   function renderProgress() {
     const summary = core.summary(questions, state, Date.now());
     $('learning-progress-summary').replaceChildren(metric('已練題目', summary.practiced + ' / ' + questions.length), metric('間隔複習通過', summary.retained), metric('獨立作答正確率', summary.accuracy === null ? '—' : summary.accuracy + '%'));
+    const evidence = core.workEvidence(state,catalogue());
     const names = {new: '未練習', repair: '再練一次', due: '到期複習', learning: '學習中', retained: '間隔複習通過'};
     $('training-chapter-progress').replaceChildren(...meta.map(chapter => {
-      const qs = questions.filter(q => q.chapter === chapter.id), practiced = qs.filter(q => state.cards[q.id]), correct = qs.filter(q => state.cards[q.id]?.lastScore === 1), retained = qs.filter(q => core.status(state.cards[q.id], Date.now()) === 'retained');
+      const qs = questions.filter(q => q.chapter === chapter.id), practiced = qs.filter(q => state.cards[q.id]), correct = qs.filter(q => state.cards[q.id]?.lastScore === 1), retained = qs.filter(q => core.retained(state.cards[q.id]));
       const row = el('div', null, 'training-chapter-row'), info = el('div');
       info.append(link(chapter.number + ' ' + chapter.short, chapter.id));
       const statuses = [...new Set(qs.map(q => names[core.status(state.cards[q.id], Date.now())]))];
-      info.append(el('span', statuses.join(' · '), 'training-small'));
+      const projects=evidence.rows.filter(item=>item.independent && (item.chapters||[]).includes(chapter.id)).length;
+      info.append(el('span',statuses.join(' · ')+(projects?' · '+projects+' 個實作獨立通過':''),'training-small'));
       const progress = el('progress'); progress.max = qs.length || 1; progress.value = correct.length; progress.setAttribute('aria-label', chapter.short + '，最近獨立答對 ' + correct.length + ' / ' + qs.length);
       row.append(info, progress, el('span', practiced.length + ' / ' + qs.length, 'training-small'), button(practiced.length ? '再練' : '開始', () => start('chapter', chapter.id), 'small-button')); return row;
     }));
+    renderEvidence();
     const work = Object.values(state.work).sort((a, b) => b.last - a.last);
     $('training-work-progress').replaceChildren(...(work.length ? work.map(item => {
       const row = el('div', null, 'training-work-row');
-      row.append(el('strong', item.skill || item.id), el('span', (item.passed ? '通過' : '繼續調整') + (item.assisted ? ' · 參考解答後' : '') + ' · ' + Math.round(item.score * 100) + '%'), link('開啟工作室', 'engineering-workshop'));
+      const target = link('開啟工作室', 'engineering-workshop');
+      target.dataset.workId = item.id;
+      target.addEventListener('click', event => {event.preventDefault();openWork(item.id);});
+      row.append(el('strong', item.skill || item.id), el('span', (item.passed ? '通過' : '繼續調整') + (item.assisted ? ' · 參考解答後' : '') + ' · ' + Math.round(item.score * 100) + '%'), target);
       return row;
     }) : [el('p', '從第一個工程挑戰開始，通過的案例和最近一次評分會出現在這裡。')]));
   }
@@ -225,7 +332,7 @@
     const anchor = el('a'); anchor.href = url; anchor.download = filename; document.body.append(anchor); anchor.click(); anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  function exportProgress() {
+  function buildBundle() {
     const bundle = {format: 'course-learning-progress', version: 1, course: data.course, exportedAt: new Date().toISOString(), training: state, storage: {}};
     const liveWorkshop = (window.CodeArena || window.DesignStudio)?.snapshot?.();
     const liveReader = window.CourseReaderState?.snapshot?.();
@@ -233,12 +340,65 @@
       if (live) bundle.storage[key] = live;
       else {try { const value = localStorage.getItem(key); if (value) bundle.storage[key] = JSON.parse(value); } catch (_) {}}
     }
+    return bundle;
+  }
+  function exportProgress() {
+    const bundle = buildBundle();
     download(data.course + '-learning-progress.json', JSON.stringify(bundle, null, 2), 'application/json');
     $('training-import-status').textContent = '已匯出練習、複習時間、筆記與工作室草稿。';
+  }
+  function mergeBundle(local, remote) {
+    const result = {...local, training: window.ProgressTransfer.training(local.training, remote.training, core, questions), storage: {}};
+    result.storage[readerStorageKey] = window.ProgressTransfer.reader(local.storage[readerStorageKey], remote.storage?.[readerStorageKey]);
+    result.storage[workshopStorageKey] = window.ProgressTransfer.workshop(local.storage[workshopStorageKey], remote.storage?.[workshopStorageKey]);
+    return result;
+  }
+  function applyBundle(bundle) {
+    const next = core.restore(bundle.training, data.course, questions), keys = [storageKey, workshopStorageKey, readerStorageKey], before = {}, changed = [];
+    try {
+      for (const key of keys) before[key] = localStorage.getItem(key);
+      for (const key of keys) {
+        const value = key === storageKey ? next : bundle.storage?.[key];
+        if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(value));
+        changed.push(key);
+      }
+    } catch (error) {
+      for (const key of changed.reverse()) {try {if (before[key] == null) localStorage.removeItem(key); else localStorage.setItem(key, before[key]);} catch (_) {}}
+      throw new Error('瀏覽器未能保存進度。同步檔已保留，可稍後再匯入。');
+    }
+    state = next; window.dispatchEvent(new CustomEvent('course:import')); location.reload();
   }
   function portfolio() {
     const summary = core.summary(questions, state, Date.now());
     const lines = ['# ' + (data.course === 'dsa' ? '演算法' : '系統設計') + '學習成果', '', '匯出日期：' + new Date().toLocaleDateString('zh-TW'), '', '已練 ' + summary.practiced + ' / ' + questions.length + ' 題；間隔複習通過 ' + summary.retained + ' 題。', '', '## 工程挑戰', ''];
+    const evidence=core.workEvidence(state,catalogue());
+    const milestone = catalogue().some(task => task.transferOf)
+      ? '延伸題獨立通過 '+evidence.transferred : '提示後獨立完成 '+evidence.assistedToIndependent;
+    lines.push('曾獨立通過 '+evidence.independent+' 個實作；一週後再次通過 '+evidence.revisited+' 個；'+milestone+' 個。','');
+    for(const row of evidence.rows.filter(item=>item.independent)){
+      lines.push('- '+row.title+'：首次獨立通過 '+new Date(row.firstIndependent).toLocaleDateString('zh-TW')+
+        (row.revisited?'；一週後再次通過':'')+(row.transferred?'；完成延伸題':'')+
+        (!row.latest.passed?'；最新解法仍需修正':''), '');
+    }
+    const savedWorkshop=(window.CodeArena||window.DesignStudio)?.snapshot?.();
+    if(data.course==='dsa'&&savedWorkshop){
+      for(const task of catalogue()){
+        const js=savedWorkshop.drafts?.[task.id],py=savedWorkshop.pythonDrafts?.[task.id];
+        if(!state.work[task.id])continue;
+        lines.push('### '+task.title,'','對應單元：'+task.lesson,'');
+        if(js)lines.push('~~~~javascript',js,'~~~~','');
+        if(py)lines.push('~~~~python',py,'~~~~','');
+      }
+    }
+    if(data.course==='sd'&&window.DesignStudio?.portfolio){
+      for(const item of window.DesignStudio.portfolio(savedWorkshop)){
+        lines.push('### '+item.title,'');
+        const labels={requirements:'需求與目標',estimate:'容量估算',decisions:'方案與取捨',failure:'故障處理',validation:'驗證方式'};
+        for(const [key,value] of Object.entries(item.reasoning||{}))if(value?.trim())lines.push('#### '+(labels[key]||key),'',value,'');
+        if(item.notes?.trim())lines.push('#### 設計筆記','',item.notes,'');
+        lines.push('#### 參數與測試結果','','~~~~json',JSON.stringify({values:item.values,results:item.results},null,2),'~~~~','');
+      }
+    }
     for (const work of Object.values(state.work)) lines.push('### ' + (work.skill || work.id), '', '最近評分：' + Math.round(work.score * 100) + '%；' + (work.passed ? '通過' : '待修正') + (work.assisted ? '；參考解答後作答' : '') + '。練習 ' + work.attempts + ' 次。', '');
     if (!Object.keys(state.work).length) lines.push('尚未提交工程挑戰。', '');
     lines.push('## 學習筆記', '');
@@ -264,6 +424,7 @@
       if (activePane === 'learning-today') renderDashboard();
       if (activePane === 'practice-session') renderPractice();
       if (activePane === 'learning-progress') renderProgress();
+      if (activePane === 'learning-path') window.LearningPath?.mount($('learning-path-content'), {data, meta, state, start, startQuestions, openWork});
       if (activePane === 'engineering-workshop' && !workshopMounted) {
         (window.CodeArena || window.DesignStudio)?.mount($('workshop-content')); workshopMounted = true;
       }
@@ -273,7 +434,7 @@
       tools.hidden = !chapter;
       if (chapter) {
         activeLesson = target.closest('.lesson-unit')?.dataset.lesson || (target.closest('article')?.querySelector('.lesson-unit')?.dataset.lesson);
-        $('reader-practice-button').onclick = () => start('chapter', chapter.id);
+        $('reader-practice-button').onclick = () => start('lesson', chapter.id, false, activeLesson);
         $('reader-return-practice').hidden = !state.session || state.session.cursor >= state.session.ids.length;
         $('reader-return-practice').onclick = () => setHash('practice-session');
         $('reader-note').value = state.notes[activeLesson] || '';
@@ -285,7 +446,10 @@
   $('training-start').addEventListener('click', () => start('daily', null, true));
   $('training-diagnostic').addEventListener('click', () => start('diagnostic'));
   $('training-minutes').addEventListener('change', event => {state.settings.minutes = Number(event.target.value); save(); renderDashboard();});
-  $('training-track').addEventListener('change', event => {state.settings.track = event.target.value; save(); renderDashboard();});
+  $('training-track').addEventListener('change', event => {
+    state.settings.track = event.target.value;
+    save();renderDashboard();
+  });
   $('practice-pause').addEventListener('click', () => {save(); setHash('learning-hub');});
   $('training-export').addEventListener('click', exportProgress);
   $('training-portfolio').addEventListener('click', portfolio);
@@ -300,7 +464,15 @@
       restoreCandidate = {state: candidate, storage: bundle.storage || {}};
       const count = core.summary(questions, candidate, Date.now());
       output.textContent = '檔案包含 ' + count.practiced + ' 題練習與 ' + Object.keys(candidate.notes).length + ' 則筆記。';
-      preview.append(el('p', '匯入後會以這份檔案取代目前的學習進度與草稿。'), button('匯入這份進度', () => {
+      const keepBoth = button('合併兩份進度', () => {
+        const local = buildBundle(), remote = restoreCandidate;
+        if (!remote) return;
+        const merged = mergeBundle(local, {training: remote.state, storage: remote.storage});
+        restoreCandidate = {state: merged.training, storage: merged.storage};
+        output.textContent = '已合併作答、閱讀、筆記與未完成練習。';
+        preview.querySelector('[data-import-replace]').click();
+      }, 'button primary');
+      const replace = button('匯入這份進度', () => {
         if (!restoreCandidate) return;
         const candidate = restoreCandidate, keys = [storageKey, workshopStorageKey, readerStorageKey], original = {}, changed = [];
         let keyInProgress = storageKey;
@@ -325,20 +497,38 @@
         state = candidate.state; preview.hidden = true; restoreCandidate = null;
         window.dispatchEvent(new CustomEvent('course:import'));
         location.reload();
-      }, 'button primary'), button('取消', () => {restoreCandidate = null; preview.hidden = true; output.textContent = '已取消匯入。';}));
+      }, 'button secondary');
+      replace.dataset.importReplace = 'true';
+      preview.append(el('p', '合併會保留兩台裝置的作答與筆記；使用「匯入這份進度」則整份取代目前資料。'), keepBoth, replace, button('取消', () => {restoreCandidate = null; preview.hidden = true; output.textContent = '已取消匯入。';}));
       preview.hidden = false;
     } catch (error) { output.textContent = '匯入失敗：' + error.message; }
   });
   if ($('reader-note')) $('reader-note').addEventListener('input', event => {
     if (!activeLesson) return;
-    state.notes[activeLesson] = event.target.value.slice(0, 12000); const saved = save();
+    state.notes[activeLesson] = event.target.value.slice(0, 64000); const saved = save();
     $('reader-note-status').textContent = saved ? '已保存' : '暫存於本頁';
   });
   document.addEventListener('course:route', event => {
     if (!event.detail?.chapter || !event.detail?.unit || !$('reader-note')) return;
     activeLesson = event.detail.unit; $('reader-note').value = state.notes[activeLesson] || ''; $('reader-note-status').textContent = '';
   });
+  window.addEventListener('storage', event => {
+    if (event.key !== storageKey || !event.newValue) return;
+    try {
+      const latest = localStorage.getItem(storageKey);
+      if (!latest) return;
+      const updated = core.restore(JSON.parse(latest), data.course, questions);
+      const changed = JSON.stringify(state.session) !== JSON.stringify(updated.session);
+      if (!changed) updated.session = state.session;
+      state = updated; renderDashboard();
+      if (!hub.hidden && activePane === 'practice-session' && changed) renderPractice();
+      if (!hub.hidden && activePane === 'learning-progress') renderProgress();
+      if (activeLesson && !$('reader-practice')?.hidden && document.activeElement !== $('reader-note')) $('reader-note').value = state.notes[activeLesson] || '';
+    } catch (_) { /* Keep the current usable state if another tab's saved data is invalid. */ }
+  });
   window.addEventListener('course:attempt', event => {state = core.recordWork(state, event.detail, Date.now()); save(); renderDashboard();});
-  window.CourseTraining = {route, start, snapshot: () => JSON.parse(JSON.stringify(state)), exportProgress};
+  window.CourseTraining = {route, start, startQuestions, openWork, snapshot: () => JSON.parse(JSON.stringify(state)), exportProgress, buildBundle, mergeBundle, applyBundle};
+  window.CourseSync?.mount?.();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!hub.hidden&&activePane==='learning-today')renderDashboard();});
   renderDashboard();
 })();

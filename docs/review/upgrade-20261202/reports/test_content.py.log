@@ -1,0 +1,14 @@
+test_all_113_topics_are_covered (__main__.ContentTests.test_all_113_topics_are_covered) ... ok
+test_build_contains_current_chapters_and_shared_assets (__main__.ContentTests.test_build_contains_current_chapters_and_shared_assets) ... ok
+test_chapters_and_published_anchors (__main__.ContentTests.test_chapters_and_published_anchors) ... ok
+test_each_chapter_has_a_primary_reference (__main__.ContentTests.test_each_chapter_has_a_primary_reference) ... ok
+test_learning_activities_remain_available (__main__.ContentTests.test_learning_activities_remain_available) ... ok
+test_svg_accessibility_and_standalone_sources (__main__.ContentTests.test_svg_accessibility_and_standalone_sources) ... ok
+test_visual_models_and_interaction_lifecycle (__main__.ContentTests.test_visual_models_and_interaction_lifecycle) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.412s
+
+OK
+
+Visual interactions: {"passed": 8, "checks": ["All stories initialize with exactly one frame and keyboard-scrollable diagrams", "Previous, next, reset, and direct reveal preserve selected-frame state", "Autoplay stops at the last frame and does not accumulate timers", "Route changes, hidden chapters, and background tabs stop playback", "Printing reveals every frame and restores each selected frame", "Original queue experiment rejects overflow, drains, and resets", "Queue conservation and capacity hold for 616 input combinations", "Original partition experiment preserves hot-key and total-overload semantics"]}

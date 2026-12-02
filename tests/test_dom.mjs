@@ -11,6 +11,7 @@ const input=path.resolve(process.argv[2]||path.join(here,'../index.html'));
 const tree=JSON.parse(execFileSync('python',[path.join(here,'export_dom.py'),input],{maxBuffer:16e6,encoding:'utf8'}));
 const source=fs.readFileSync(path.join(here,'../source/app.js'),'utf8');
 const labsSource=fs.readFileSync(path.join(here,'../source/labs.js'),'utf8');
+const progressSource=fs.readFileSync(path.join(here,'../source/progress-transfer.js'),'utf8');
 const visualsSource=fs.readFileSync(path.join(here,'../source/visuals.js'),'utf8');
 const checks=[];
 function pass(label){checks.push(label);}
@@ -75,14 +76,17 @@ function createEnvironment({denied=false,hash='',mobile=false,saved=null,prepare
   }
   function from(node){if(typeof node==='string')return new TextNode(node);const e=new Element(node.tag,node.attrs);e.append(...node.children.map(from));if(e.tagName==='SELECT'){const options=e.querySelectorAll('option');e.value=(options.find(o=>o.hasAttribute('selected'))||options[0])?.attrs.value||'';}return e;}
   doc=from(tree);doc.documentElement=doc.querySelector('html');doc.body=doc.querySelector('body');doc.activeElement=doc.body;doc.title='';const idIndex=new Map(doc.querySelectorAll('[id]').map(el=>[el.id,el]));doc.getElementById=id=>idIndex.get(id)||doc.querySelector('#'+id);doc.createElement=tag=>new Element(tag);doc.createTextNode=t=>new TextNode(t);doc.addEventListener=(type,fn)=>{(listeners['document:'+type]||=[]).push(fn);};
+  doc.dispatchEvent=event=>{for(const fn of listeners['document:'+event.type]||[])fn(event);return !event.defaultPrevented;};
   doc.createTreeWalker=root=>{const nodes=root.querySelectorAll('*');let i=0;return{nextNode:()=>nodes[i++]||null};};
   prepare?.(doc);
   const loc={_hash:hash,get hash(){return this._hash;},set hash(v){const next=v.startsWith('#')?v:'#'+v;if(next===this._hash)return;this._hash=next;for(const fn of listeners.hashchange||[])fn();}};
   const storage={getItem:k=>savedStorage.get(k)||null,setItem:(k,v)=>savedStorage.set(k,String(v))};
   const window={document:doc,location:loc,innerHeight:900,scrollY:0,matchMedia:q=>({matches:q.includes('max-width')?mobile:false,addEventListener(){},addListener(){}}),addEventListener:(type,fn)=>{(listeners[type]||=[]).push(fn);},scrollTo:opts=>{window.scrollY=opts.top;},print:()=>{for(const f of listeners.beforeprint||[])f();for(const f of listeners.afterprint||[])f();}};
-  const context={document:doc,window,location:loc,history:{scrollRestoration:'auto'},NodeFilter:{SHOW_ELEMENT:1},Node:{DOCUMENT_POSITION_FOLLOWING:4},setTimeout:(fn,delay)=>{const id=nextTimer++;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),requestAnimationFrame:fn=>fn(),console,Map,Set,JSON,Math,String,Number,Boolean,Object,Array};
+  window.dispatchEvent=event=>{for(const fn of listeners[event.type]||[])fn(event);return !event.defaultPrevented;};
+  class CustomEvent {constructor(type,options={}){this.type=type;this.detail=options.detail;this.defaultPrevented=false;}preventDefault(){this.defaultPrevented=true;}}
+  const context={CustomEvent,document:doc,window,location:loc,history:{scrollRestoration:'auto'},NodeFilter:{SHOW_ELEMENT:1},Node:{DOCUMENT_POSITION_FOLLOWING:4},setTimeout:(fn,delay)=>{const id=nextTimer++;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),requestAnimationFrame:fn=>fn(),console,Map,Set,JSON,Math,String,Number,Boolean,Object,Array};
   Object.defineProperty(context,'localStorage',{get(){if(denied)throw new Error('SecurityError: storage denied');return storage;}});
-  vm.createContext(context);vm.runInContext(labsSource,context,{filename:'labs.js'});window.SystemDesignLabs=context.SystemDesignLabs;vm.runInContext(visualsSource,context,{filename:'visuals.js'});vm.runInContext(source,context,{filename:'app.js'});
+  vm.createContext(context);vm.runInContext(progressSource,context,{filename:'progress-transfer.js'});window.ProgressTransfer=context.ProgressTransfer;vm.runInContext(labsSource,context,{filename:'labs.js'});window.SystemDesignLabs=context.SystemDesignLabs;vm.runInContext(visualsSource,context,{filename:'visuals.js'});vm.runInContext(source,context,{filename:'app.js'});
   return {$:id=>doc.getElementById(id),doc,loc,window,storage:savedStorage,timers,
     runTimers(max=250){for(const [id,t]of [...timers])if(t.delay<=max){timers.delete(id);t.fn();}},
     event(type,evt={}){for(const f of listeners[type]||[])f(evt);},
@@ -90,11 +94,12 @@ function createEnvironment({denied=false,hash='',mobile=false,saved=null,prepare
   };
 }
 const e=createEnvironment();const $=e.$;
+const courseMeta=JSON.parse($('course-meta').textContent), unitCount=courseMeta.reduce((total,chapter)=>total+chapter.topics.length,0);
 assert.equal($('course-home').hidden,false);assert.equal($('reader').hidden,true);assert.equal(e.doc.body.classList.contains('no-js'),false);pass('Home route initializes with all 24 chapters in the embedded DOM');
 e.loc.hash='chapter-01';assert.equal($('chapter-01').hidden,false);assert.equal($('chapter-02').hidden,true);assert.equal($('next-chapter').href,'#chapter-02');pass('Chapter route selects one article and updates navigation');
 e.doc.querySelector('.skip-link').click();assert.equal(e.doc.activeElement,$('main-content'));assert.equal($('chapter-01').hidden,false);pass('Skip link focuses main without leaving the active chapter');
-$('bookmark-button').click();$('complete-button').click();assert.equal($('bookmark-button').getAttribute('aria-pressed'),'true');assert.equal($('course-progress-text').textContent,'1 / 24');
-const reloaded=createEnvironment({hash:'#chapter-01',saved:e.storage.get('system-design-textbook-v1')});assert.equal(reloaded.$('bookmark-button').getAttribute('aria-pressed'),'true');assert.equal(reloaded.$('complete-button').getAttribute('aria-pressed'),'true');pass('Bookmarks, completion, and resume survive a new app instance');
+$('bookmark-button').click();$('complete-button').click();assert.equal($('bookmark-button').getAttribute('aria-pressed'),'true');assert.equal($('course-progress-text').textContent,'1 / '+unitCount);
+const reloaded=createEnvironment({hash:'#chapter-01',saved:e.storage.get('system-design-textbook-v1')});assert.equal(reloaded.$('bookmark-button').getAttribute('aria-pressed'),'true');assert.equal(reloaded.$('complete-button').getAttribute('aria-pressed'),'true');assert.deepEqual(Object.keys(JSON.parse(reloaded.storage.get('system-design-textbook-v1')).unitRead),[courseMeta[0].topics[0].id]);pass('Bookmarks, single-unit reading progress, and resume survive a new app instance');
 $('show-bookmarks').click();assert.equal($('bookmark-dialog').open,true);assert.equal($('bookmark-list').querySelectorAll('a').length,1);
 const bookmarkLink=$('bookmark-list').querySelector('a');for(const modifier of ['ctrlKey','metaKey']){bookmarkLink.dispatch('click',{[modifier]:true,button:0});assert.equal($('bookmark-dialog').open,true);}
 bookmarkLink.click();e.runTimers(0);assert.equal($('bookmark-dialog').open,false);assert.ok(e.doc.activeElement===$('chapter-01'));pass('Bookmark links preserve modified clicks and focus their chapter after same-anchor navigation');
@@ -108,7 +113,7 @@ const deep=$('chapter-11').querySelector('h3');e.loc.hash=deep.id;assert.equal($
 const m=createEnvironment({mobile:true});m.$('menu-button').click();assert.equal(m.$('sidebar').getAttribute('aria-modal'),'true');assert.equal(m.$('main-content').inert,true);m.key('Escape');assert.equal(m.$('main-content').inert,false);assert.equal(m.$('sidebar').getAttribute('aria-modal'),null);pass('Mobile drawer locks background and releases on Escape');
 const d=createEnvironment({denied:true,hash:'#chapter-01'});d.$('bookmark-button').click();assert.equal(d.$('bookmark-button').getAttribute('aria-pressed'),'true');assert.ok(d.$('storage-note').textContent.includes('無法保存'));pass('Denied storage keeps in-memory operation and explains limitation');
 const bad=createEnvironment({saved:'{broken JSON'});assert.equal(bad.$('course-home').hidden,false);pass('Corrupt local storage cannot break the app');
-const filtered=createEnvironment({saved:JSON.stringify({completed:['chapter-01','chapter-01','wrong'],bookmarks:['wrong'],last:'absent',theme:'invalid'})});assert.equal(filtered.$('course-progress-text').textContent,'1 / 24');assert.equal(filtered.$('bookmark-count').textContent,'0');pass('Saved state filters duplicates, unknown chapters, and invalid themes');
+const filtered=createEnvironment({saved:JSON.stringify({completed:['chapter-01','chapter-01','wrong'],bookmarks:['wrong'],last:'absent',theme:'invalid'})});assert.equal(filtered.$('course-progress-text').textContent,courseMeta[0].topics.length+' / '+unitCount);assert.equal(filtered.$('bookmark-count').textContent,'0');pass('Saved state filters duplicates, unknown chapters, and invalid themes');
 const legacyAnchor=$('chapter-05').querySelector('h3').id;
 const legacy=createEnvironment({saved:JSON.stringify({bookmarks:['chapter-05'],completed:['chapter-02'],progress:{'chapter-05':78.5},last:{chapter:'chapter-05',anchor:legacyAnchor},theme:'dark'})});
 assert.equal(legacy.$('resume-link').href,'#'+legacyAnchor);assert.equal(legacy.doc.documentElement.dataset.theme,'dark');assert.equal(JSON.parse(legacy.storage.get('system-design-textbook-v1')).progress['chapter-05'],78.5);legacy.$('resume-link').click();assert.equal(legacy.$('chapter-05').hidden,false);pass('Original v1 storage preserves bookmarks, completion, per-chapter progress, theme, and exact resume anchor');
@@ -164,4 +169,4 @@ for(const [trigger,dialog,focused] of [['search-button','search-dialog','search-
  m.$('menu-button').click();m.$(trigger).click();assert.equal(m.$('sidebar').classList.contains('is-open'),false);assert.equal(m.$('sidebar').getAttribute('aria-modal'),null);assert.equal(m.$('main-content').inert,false);assert.equal(m.doc.querySelector('.topbar').inert,false);
  assert.equal(m.$(dialog).open,true);assert.equal(m.doc.activeElement.id,focused);m.$(dialog).close();m.runTimers(0);assert.equal(m.doc.activeElement.id,'menu-button');
 }pass('Search and bookmark dialogs close the mobile drawer, release inert content, and restore menu focus on close');
-const report={file:input,verification:'Simulated DOM and JavaScript state with the three production scripts.',checks,passed:checks.length};console.log(JSON.stringify(report,null,2));
+const report={file:input,verification:'Simulated DOM and JavaScript state with production reader, progress, lab, and visual scripts.',checks,passed:checks.length};console.log(JSON.stringify(report,null,2));

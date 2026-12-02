@@ -1,39 +1,112 @@
 # 系統設計
 
-[線上閱讀](https://susuky.github.io/system-design-notes/) · [單檔 HTML](index.html) · [原始碼 ZIP](system-design-notes-source.zip)
+[先前升級紀錄 · 2026-12-02](docs/product-upgrade-2026-12-02.md)
 
-24 章、114 個閱讀單元，涵蓋原課綱的 81 個主題與 24 個大型 AI / LLM 系統設計主題。整套筆記圍繞著一個共同場景——使用者上傳一份 PDF 之後，從流量估算、快取、佇列、儲存引擎、重試與冪等、分區擴容，一直走到認證授權與可觀測性。
+[線上閱讀](https://susuky.github.io/system-design-notes/) · [學習路徑](index.html#learning-path) · [設計工作室](index.html#engineering-workshop) · [單檔 HTML](index.html) · [原始碼 ZIP](system-design-notes-source.zip)
 
-每個單元都從一個會真正踩到痛點的疑問出發：快取都已經刪了，舊值為什麼又冒出來？多開了一台 worker，佇列怎麼還在變長？每層只重試三次，為什麼資料庫一下子收到二十七次查詢？正文、狀態圖、數量級推算跟練習題都用同一套案件數據互相比對。
+**24 章、122 個閱讀單元、134 道練習題、20 個可編輯的架構專題。** 從流量估算、快取、佇列、儲存引擎、重試與冪等，走到分散式交易、授權、多區域復原與大型 AI／LLM 服務。原課綱的 81 個主題與 24 個 AI／LLM 延伸主題都保留在課程中。
 
-## 每天練一組，隔天再驗證
+整套筆記圍繞同一個場景：使用者上傳一份 PDF，系統如何接受、處理、保存，最後讓有權限的人取得結果？每個單元從具體問題出發，例如舊讀取為什麼把已刪快取填回來、增加 Worker 為什麼仍清不完佇列，或三層重試如何把一次請求放大成 27 次查詢。正文、狀態圖、計算與練習共用案件數據。
 
-從首頁按「開始訓練」，或由側欄開啟「今天的訓練」。可選 5、15、30 分鐘及完整課程／AI 工程；先做八題能力診斷也可以。系統會優先安排到期複習，並穿插弱章節的新題；也可重練錯題。作答後提供推導與對應教材連結。
+直接開啟 `index.html` 即可離線閱讀、練題與操作所有實驗。手機與桌面使用同一份教材；有網路時也可以開啟線上版。
 
-選項會在新的一組練習中洗牌；答案、把握程度、提示使用情況與中斷位置都會保留。答錯或使用提示後，10 分鐘再練；獨立答對後，依 1、3、7、14、30、60 天安排後續複習。同一天反覆答同一題不會跳過複習階段。「間隔複習通過」需要首次答對後，再完成兩次到期的無提示作答。
+## 從一個單元開始，接到完整設計
 
-閱讀單元底部可以練本章、回到正在進行的練習，或寫下自己的推導與反例。「我的進展」會呈現各章作答、到期複習與工程挑戰成果，也可匯出包含草稿、筆記、書籤的 JSON 備份，以及 Markdown 學習成果。
+首次進入可從「學習路徑」選擇階段，依前置知識接續閱讀、練習與工程專題：
 
-### 設計工作室
+1. **需求、容量與通訊**：把需求換成服務目標、硬體成本與 API 契約。
+2. **資料與可靠性**：推導快取、佇列、儲存、交付語意與故障恢復。
+3. **完整服務設計**：把資料路徑、授權、擴容與故障條件接起來。
+4. **大型模型基礎設施**：理解訓練、推論、GPU 通訊與服務容量。
+5. **交付 AI 產品**：設計檢索、Agent、評估與端到端服務。
 
-48 道應用題涵蓋 24 章；六個工程專題包括短網址撤銷、訂單與扣款去重、多租戶 RAG、百萬 DAU LLM、70B 分散式訓練，以及特徵庫故障下的推薦服務。
+每個閱讀單元都有「練習這一節」，會開啟對應題目；按「標記讀完」後只記錄目前單元，側欄會顯示已讀進度。單元底部可寫下自己的推導、反例與取捨，之後從「我的進展」回看。
 
-每個專題要用同一份配置通過三個階段。你可以改容量、快取、部署、權限與保護策略，立即查看吞吐、延遲、記憶體、成本及恢復條件。每個失敗門檻附有修正方向，也接受符合要求的其他配置。修改配置後，原階段結果會清空並要求重新驗收。
+### 每天練一組
 
-完整設計可下載 Markdown，包含需求、配置、測試結果、失敗原因與自己的取捨說明。參考配置後的完成會標示為有提示；隔天重新設計，可再驗證獨立完成。
+從「今天」選擇 5、15 或 30 分鐘，以及完整課程／AI 工程，也可先做八題能力診斷。系統優先安排到期複習，穿插弱章節的新題；想集中補強時可以重練錯題。134 題涵蓋全部 122 個單元，作答後提供推導與教材連結。
 
+答案、把握程度、提示使用情況與中斷位置會保留在「尚未完成的練習」，同一瀏覽器的分頁也會同步。答錯或使用提示後，10 分鐘再練；獨立答對後依 1、3、7、14、30、60 天安排複習。同一天重複作答不會跳過階段。「間隔複習通過」需要首次答對，再完成兩次到期的無提示作答。
 
-## 打開怎麼看
+### 二十個設計專題
 
-直接雙擊開啟 `index.html` 就好。所有 HTML、CSS、JavaScript、圖解跟程式碼都包在裡面，斷網也能完整閱讀和操作實驗。
+每個專題先用參數工作室驗證容量與策略，再進入「自由架構」建立自己的資料流。
 
-- **單元／全章切換**：預設一次專心看一個小節，側欄保留章內目錄；想一口氣把整章表格跟脈絡對照看一遍，切成「全章」就好。
-- **互動實驗**：首頁放了 6 個即時架構模擬、6 個逐步推演實驗，還有原 16 個章內情境與 8 個 AI / LLM 容量、成本、檢索與評估工作台。
-- **搜尋全書**：按 `/` 或右上角搜尋按鈕，正文、圖表文字、程式碼跟練習都能一起搜，點下去會直接跳到命中處並展開解答。
-- **閱讀紀錄**：書籤、章節完成打勾、深淺主題跟上次讀到的位置都存在目前瀏覽器裡。
-- **手機與列印**：手機從左上角目錄切換單元；按列印會展開全書和所有練習推導；就算瀏覽器關掉 JavaScript，正文跟靜態圖也依然看得到。
+| 專題 | 主要練習 |
+|---|---|
+| [讓短網址可以準時停用](index.html?scenario=redirect#engineering-workshop) | 快取一致性 |
+| [尖峰訂單不重複扣款](index.html?scenario=orders#engineering-workshop) | 可靠訊息 |
+| [為企業文件建立可信 RAG](index.html?scenario=rag#engineering-workshop) | 檢索與排序 |
+| [百萬 DAU 的 LLM 助理](index.html?scenario=llm#engineering-workshop) | LLM 容量設計 |
+| [讓 70B 訓練跑完也能恢復](index.html?scenario=training#engineering-workshop) | 分散式訓練 |
+| [推薦頁在特徵庫故障時繼續服務](index.html?scenario=recommendation#engineering-workshop) | 檢索與排序 |
+| [二十萬人在線，聊天訊息不漏接](index.html?scenario=chat#engineering-workshop) | 訊息順序與恢復 |
+| [名人發文時，動態牆維持即時](index.html?scenario=feed#engineering-workshop) | 讀寫放大 |
+| [離線共同編輯後，內容仍能合併](index.html?scenario=collab#engineering-workshop) | 並行更新與衝突 |
+| [商品上架後三十秒內可搜尋](index.html?scenario=search#engineering-workshop) | 索引與資料新鮮度 |
+| [資料管線重啟後不重複計入營收](index.html?scenario=pipeline#engineering-workshop) | 串流處理語意 |
+| [直播尖峰時，來源站不被打垮](index.html?scenario=video#engineering-workshop) | 頻寬與快取設計 |
+| [大檔續傳與多裝置衝突](index.html?scenario=filesync#engineering-workshop) | 版本與資料同步 |
+| [跨節點 API 配額與突發流量](index.html?scenario=rate-limit#engineering-workshop) | 過載控制 |
+| [開賣瞬間，最後一張票只賣一次](index.html?scenario=ticketing#engineering-workshop) | 交易與競爭條件 |
+| [轉帳逾時後，帳本仍然對得起來](index.html?scenario=payments#engineering-workshop) | 帳本與冪等 |
+| [外部端點變慢，Webhook 仍可追平](index.html?scenario=webhooks#engineering-workshop) | 重試與隔離 |
+| [監控資料不被高基數標籤吃光](index.html?scenario=observability#engineering-workshop) | 可觀測性容量 |
+| [排程器故障後，每個工作有明確結果](index.html?scenario=scheduler#engineering-workshop) | 排程與租約 |
+| [附近搜尋跨格線仍找得到最近的人](index.html?scenario=geo#engineering-workshop) | 地理分區與熱點 |
 
-如果上層資料夾裡同時放著 `data-structures-algorithms-notes`，從頂列或目錄就能一鍵切過去演算法教材。
+參數工作室要求同一份配置通過平常、尖峰與故障三階段，會列出吞吐、延遲、記憶體、成本、恢復條件及失敗原因。修改配置後會清空舊結果，重新驗收新的設計。
+
+設計工作室可保存需求與目標、容量估算、方案取捨、故障處理與驗證方式。「檢視設計與追問」會依目前配置和驗收結果提出具體追問，並列出可比較的取捨；五項推理會一併帶入設計文件與學習成果。
+
+自由架構分成「架構」「API 與資料」「故障演練」三頁。可以增刪節點與連線，調整每副本容量、副本數、故障域與服務時間，再寫入 API 契約、資料模型及設計決策。佇列持久化、原子去重、背壓、ACL 與多數提交會影響演練結果。
+
+將流量翻倍、消費者延遲、副本停止、網路隔離、區域失效或重送排進 120 秒事件序列，按「執行 120 秒演練」，即可逐秒查看完成量、排隊、拒絕、遺失與重複效果。圖上的連線參與流量計算；修改架構或契約後，介面會要求重新演練。
+
+RAG 的同步授權資料庫同時參與吞吐與延遲計算；授權服務失效時停止回傳未驗證的結果。佇列演練分別計算新工作的接納與舊積壓的處理，入口故障、佇列故障、Worker 故障會得到不同的結果。
+
+草稿會保存；參考架構會標示提示紀錄。可匯出架構與結果 JSON，或下載包含配置、驗收、取捨說明與自由架構的 Markdown 設計文件。手機可用「參數／結果／自由架構」快速跳轉。
+
+### 把設計接到可執行的程式
+
+「學習路徑」提供三個跨課程專題，可接到演算法教材的 JavaScript／Python 實作評測：
+
+| 系統設計 | 演算法實作 |
+|---|---|
+| 企業檢索 | [RAG ACL、版本與刪除](../data-structures-algorithms-notes/index.html?challenge=code-rag-consistency#engineering-workshop) |
+| LLM 推論 | [Token 批次、Admission 與 Deadline](../data-structures-algorithms-notes/index.html?challenge=code-admission-control#engineering-workshop) |
+| 訂單與扣款 | [Retry 去重與租戶 Quota](../data-structures-algorithms-notes/index.html?challenge=code-retry-ledger#engineering-workshop) |
+
+兩套教材放在同一層資料夾時，離線連結也能直接開啟。演算法教材共提供 39 題雙語實作，含逐案例結果、可改輸入及操作量評量。
+
+每天會推薦與目前進度相關的設計任務，24 章都有對應案例入口。「我的進展」保存首次獨立通過、提示後獨立完成、一週後重新完成與最新測試結果；自由架構成果在重新整理及匯入後也會保留。
+
+## 帶走進度，在另一台裝置接著學
+
+「我的進展」可匯出 JSON 備份與 Markdown 學習成果。JSON 包含作答、閱讀、筆記、書籤、未完成練習與工程草稿；匯入時可選「合併兩份進度」，保留兩台裝置的學習紀錄，或選「匯入這份進度」完整取代。
+
+支援檔案選擇器的瀏覽器還會顯示「建立同步檔」「選擇同步檔」「同步進度」。可把同步檔放進常用的雲端資料夾，另一台裝置選擇同一份檔案後再同步。讀寫期間的新修改會保留；畫面會提示本次已同步，或有新修改需要再按一次。
+
+## 閱讀與查找
+
+- **單元／全章**：預設一次看一節；要對照整章表格與脈絡時切到「全章」。
+- **搜尋**：按 `/` 或搜尋按鈕，可搜尋正文、圖表、程式與練習，直接跳到命中位置。
+- **閱讀紀錄**：逐單元完成、筆記、書籤、主題與上次位置保留在目前瀏覽器。
+- **手機與列印**：手機從目錄選擇單元；列印會展開全書與練習推導。停用 JavaScript 時仍能閱讀正文與靜態圖。
+- **互動入口**：首頁可進入六個即時架構模擬、六個逐步實驗、16 個章內情境與八個 AI／LLM 工作台。
+
+## 分散式系統的關鍵推導
+
+| 單元 | 從什麼問題開始 |
+|---|---|
+| [MVCC 與交易隔離](index.html#c07-mvcc-isolation) | 同一張快照下，兩個交易如何一起違反規則 |
+| [Raft、Paxos 與 quorum](index.html#c09-consensus-quorum) | 網路分成兩半後，哪一側可以提交 |
+| [向量時鐘](index.html#c09-vector-clocks) | 兩次離線編輯的因果與衝突如何表達 |
+| [Saga、Outbox 與 CDC](index.html#c09-saga-outbox-cdc) | 扣款成功但庫存失敗，補償怎麼恢復與重試 |
+| [多區域復原](index.html#c03-multi-region) | RPO／RTO 如何落到切換、資料與驗收步驟 |
+| [RBAC 與 ABAC](index.html#c16-rbac-abac) | 同一角色，為什麼仍可能無權讀取某份文件 |
+| [Schema 演進](index.html#c04-schema-evolution) | 欄位改名如何兼容滾動發布與回退 |
+| [NCCL 與 GPU 拓樸](index.html#c18-nccl-topology) | GPU 為什麼等待網路，通訊量如何估算 |
 
 ## 大型 AI / LLM 系統設計
 
@@ -94,59 +167,91 @@
 
 ## 原始檔與建置
 
-Python 3.10 以上即可建置；模型測試使用 Node.js 20 以上。
-
-| 路徑 | 內容 |
-|---|---|
-| `chapters/01.html`–`24.html` | 正文、單元、圖解與練習 |
-| `source/shell.html` | 兩套教材共用的介面結構 |
-| `source/reader.js`、`reader.css` | 單元／全章切換、逐節導覽、互動入口與響應式閱讀版面 |
-| `source/app.js`、`styles.css` | 搜尋、書籤、儲存、主題、列印與基礎樣式 |
-| `source/scenes.js`、`scenes.css` | 16 個章內情境的模型、圖形與控制器 |
-| `source/labs.html`、`labs.js`、`labs.css` | 六個逐步實驗 |
-| `source/simulations.js`、`simulations.css` | 六個即時架構模擬與連線圖 |
-| `source/visuals.js`、`legacy-visuals.css` | 原有分幕故事與章內示範 |
-| `source/highlight.js`、`highlight.css`、`vendor/prism/` | 語法配色與重點標記 |
-| `visuals/`、`scenes/` | 可編輯的獨立 SVG 圖稿 |
-| `outline.json` | 105 個課綱與延伸主題 |
-| `build.py`、`tests/` | 建置與測試 |
-| `index.html` | 產生的離線教材 |
-
-修改正文或介面後執行：
+建置使用 **Python 3.10 以上**與標準函式庫；模型與介面測試使用 **Node.js 22 以上**。在原始碼資料夾執行：
 
 ```sh
 python build.py
 ```
 
-修改 SVG 時，一併更新章節內嵌圖與獨立圖稿。建置器檢查章序、重複 ID、內部連結與離線資源後產生 `index.html`；可用 `--output` 指定輸出路徑。
+建置器檢查章序、重複 ID、內部連結與離線資源後產生 `index.html`；可用 `--output` 指定輸出路徑。HTML 內含教材所需的樣式、腳本與圖解，可直接離線開啟。修改 SVG 時，一併更新章節內嵌圖與獨立圖稿。
+
+| 路徑 | 內容 |
+|---|---|
+| `chapters/01.html`–`24.html` | 122 個單元的正文、圖解、計算與練習 |
+| `source/shell.html`、`reader.js`、`reader.css` | 逐單元閱讀、完成紀錄與響應式版面 |
+| `source/app.js`、`styles.css` | 搜尋、書籤、儲存、主題與列印 |
+| `source/practice-data.js`、`training-core.js`、`training-ui.js` | 134 題、評分、間隔複習與練習流程 |
+| `source/learning-path.js`、`progress-transfer.js`、`course-sync.js` | 前置知識、跨課程專題與進度合併／同步檔 |
+| `source/design-scenarios.js`、`design-studio.js`、`design-studio.css` | 20 個工程專題的參數、分階段驗收與 Markdown 匯出 |
+| `source/architecture-workbench.js`、`architecture-workbench.css` | 自由架構、API／資料契約、事件演練與 JSON 匯出 |
+| `source/ai-labs.js`、`ai-labs.css` | 八個 AI／LLM 容量、成本、檢索與評估工作台 |
+| `source/scenes.js`、`scenes.css` | 16 個章內情境的模型、圖形與控制器 |
+| `source/labs.html`、`labs.js`、`labs.css` | 六個逐步實驗 |
+| `source/simulations.js`、`simulations.css` | 六個即時架構模擬與連線圖 |
+| `source/visuals.js`、`legacy-visuals.css` | 分幕故事與章內示範 |
+| `source/highlight.js`、`highlight.css`、`source/vendor/prism/` | 語法配色與重點標記 |
+| `visuals/`、`scenes/` | 可編輯的獨立 SVG 圖稿 |
+| `outline.json` | 105 個課綱與延伸主題 |
+| `build.py`、`tests/` | 建置與回歸測試 |
+
+這個專案的建置直接使用隨附來源與 `source/vendor/prism/`。跨課程的 Python 實作評測位於演算法專案；重新建置該教材時，需保留演算法專案內的 runtime 封裝程式與 Pyodide 來源，詳見[演算法建置說明](../data-structures-algorithms-notes/README.md#原始檔與建置)。
 
 ## 驗證
+
+### 建置、內容、模型與學習紀錄
 
 ```sh
 python build.py
 python -m unittest discover -s tests -p "test_build.py"
 python tests/test_content.py --html index.html
 node --check source/reader.js
+node --check source/scenes.js
+node --check source/simulations.js
+node tests/test_ai_labs.js
 node tests/test_labs.js
 node tests/test_scenes.js
 node tests/test_simulations.js
 node tests/test_dom.mjs
+node tests/test_training.js
+node tests/test_learning_coach.js
+node tests/test_progress_transfer.js
+node tests/test_design_studio.js
+node tests/test_architecture_workbench.js
 ```
 
-模型測試覆蓋原有六個實驗的 12,706 組追蹤、16 個情境的 1,950 組參數，以及六個即時模擬的核心狀態轉移。內容測試核對課綱、錨點、圖稿與練習；模擬 DOM 測試檢查搜尋、書籤、列印與故事控制。
+內容測試核對全部 122 個單元、134 題與教材入口。模型測試涵蓋原有六個逐步實驗、16 個章內情境、六個即時模擬、AI 工作台，以及設計工作室的容量、成本與故障計算。架構測試另外檢查連線、共用容量、斷開路徑、故障域、重送、排隊恢復、契約與評分；進度測試核對草稿、作答、提示紀錄與合併結果。
 
-`tests/test_browser.js` 使用真實 Chromium，逐一走過 114 個單元的桌面與 390px 手機版面。測試涵蓋六個即時模擬的操作結果、320px 與 390px 版面、單元／全章切換、搜尋、書籤、六個逐步實驗、16 個章內情境、播放暫停、列印與停用 JavaScript。
+### 真實瀏覽器
 
-安裝 Playwright 後，在 PowerShell 指定已安裝的 Chrome 即可執行：
+使用 [Playwright Library](https://playwright.dev/docs/library)。Windows 可沿用已安裝的 Chrome，將套件放到獨立的工具資料夾：
 
 ```powershell
+$testTools = Join-Path $env:LOCALAPPDATA "learn-cs-test-tools"
+npm.cmd install --prefix $testTools --no-package-lock --no-audit --no-fund playwright@1.65.1
+$env:NODE_PATH = Join-Path $testTools "node_modules"
 $env:CHROMIUM_PATH = "C:\Program Files\Google\Chrome\Application\chrome.exe"
 node tests/test_browser.js
+node tests/test_training_browser.js
+node tests/test_learning_coach_browser.js
+node tests/test_training_storage_browser.js
+node tests/test_design_studio_browser.js index.html
+node tests/test_architecture_browser.js
+node tests/test_learning_experience.js
+node tests/test_course_sync_browser.js
 ```
 
-設定 `COURSE_SCREENSHOTS` 可另存檢查畫面。教材與其餘測試不需要 Playwright。
+| 測試 | 範圍 |
+|---|---|
+| `test_browser.js` | 122 個單元、六個即時模擬、逐步實驗、章內情境、搜尋、書籤、列印與停用 JavaScript |
+| `test_training_browser.js`、`test_training_storage_browser.js` | 選題、間隔複習、暫停續答、多分頁同步與儲存失敗 |
+| `test_design_studio_browser.js` | 六個參數專題、三階段驗收、修改後重驗、提示紀錄與匯出 |
+| `test_architecture_browser.js` | 節點與連線編輯、API／資料契約、故障演練、草稿與結果 |
+| `test_learning_experience.js` | 初次學習動線、前置知識、逐單元完成、匯入合併與手機導覽 |
+| `test_course_sync_browser.js` | 等待讀檔或寫檔時修改草稿，以及持續修改時的保留與同步提示 |
 
-提交時一併更新 `index.html`。GitHub Actions 會重跑建置、內容與模型測試，並檢查產生的教材與提交內容一致。
+瀏覽器測試包含桌面與 390px／320px 手機版面。設定 `COURSE_SCREENSHOTS` 可保存支援該選項的測試截圖，學習動線測試會另外保存到 `docs/review/upgrade-20261202/`。
+
+提交時一併更新 `index.html`。GitHub Actions 會執行建置、內容、模型、設計、進度與瀏覽器回歸，最後以 `git diff --exit-code -- index.html` 檢查生成的教材與提交內容一致。
 
 ## 參考
 

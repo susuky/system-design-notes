@@ -1,0 +1,77 @@
+{
+  "course": "system-design-notes",
+  "phase": "browser",
+  "results": [
+    {
+      "test": "test_architecture_browser.js",
+      "command": [
+        "node",
+        "tests/test_architecture_browser.js"
+      ],
+      "exit_code": 0,
+      "seconds": 15.97,
+      "log": "reports/test_architecture_browser.js.log"
+    },
+    {
+      "test": "test_browser.js",
+      "command": [
+        "node",
+        "tests/test_browser.js"
+      ],
+      "exit_code": 0,
+      "seconds": 20.33,
+      "log": "reports/test_browser.js.log"
+    },
+    {
+      "test": "test_course_sync_browser.js",
+      "command": [
+        "node",
+        "tests/test_course_sync_browser.js"
+      ],
+      "exit_code": 0,
+      "seconds": 1.06,
+      "log": "reports/test_course_sync_browser.js.log"
+    },
+    {
+      "test": "test_design_studio_browser.js",
+      "command": [
+        "node",
+        "tests/test_design_studio_browser.js",
+        "index.html"
+      ],
+      "exit_code": 0,
+      "seconds": 13.3,
+      "log": "reports/test_design_studio_browser.js.log"
+    },
+    {
+      "test": "test_training_browser.js",
+      "command": [
+        "node",
+        "tests/test_training_browser.js"
+      ],
+      "exit_code": 0,
+      "seconds": 10.88,
+      "log": "reports/test_training_browser.js.log"
+    },
+    {
+      "test": "test_training_storage_browser.js",
+      "command": [
+        "node",
+        "tests/test_training_storage_browser.js"
+      ],
+      "exit_code": 0,
+      "seconds": 7.2,
+      "log": "reports/test_training_storage_browser.js.log"
+    },
+    {
+      "test": "test_learning_experience.js",
+      "command": [
+        "node",
+        "tests/test_learning_experience.js"
+      ],
+      "exit_code": 0,
+      "seconds": 17.61,
+      "log": "reports/test_learning_experience.js.log"
+    }
+  ]
+}

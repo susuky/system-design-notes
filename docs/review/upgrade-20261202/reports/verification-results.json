@@ -1,0 +1,195 @@
+{
+  "course": "system-design-notes",
+  "date": "2026-12-02",
+  "test_commands": 18,
+  "core_and_example_commands": 11,
+  "browser_suites": 7,
+  "passed": 18,
+  "failed": 0,
+  "missing": [],
+  "results": [
+    {
+      "test": "test_ai_labs.js",
+      "command": [
+        "node",
+        "tests/test_ai_labs.js"
+      ],
+      "exit_code": 0,
+      "seconds": 0.05,
+      "log": "reports/test_ai_labs.js.log"
+    },
+    {
+      "test": "test_architecture_browser.js",
+      "command": [
+        "node",
+        "tests/test_architecture_browser.js"
+      ],
+      "exit_code": 0,
+      "seconds": 15.97,
+      "log": "reports/test_architecture_browser.js.log"
+    },
+    {
+      "test": "test_architecture_workbench.js",
+      "command": [
+        "node",
+        "tests/test_architecture_workbench.js"
+      ],
+      "exit_code": 0,
+      "seconds": 0.11,
+      "log": "reports/test_architecture_workbench.js.log"
+    },
+    {
+      "test": "test_browser.js",
+      "command": [
+        "node",
+        "tests/test_browser.js"
+      ],
+      "exit_code": 0,
+      "seconds": 20.33,
+      "log": "reports/test_browser.js.log"
+    },
+    {
+      "test": "test_build.py",
+      "command": [
+        "C:\\Users\\hpisj\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Local\\webcodex-windows\\harness\\.venv\\Scripts\\python.exe",
+        "tests/test_build.py"
+      ],
+      "exit_code": 0,
+      "seconds": 8.12,
+      "log": "reports/test_build.py.log"
+    },
+    {
+      "test": "test_content.py",
+      "command": [
+        "C:\\Users\\hpisj\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Local\\webcodex-windows\\harness\\.venv\\Scripts\\python.exe",
+        "tests/test_content.py",
+        "--html",
+        "index.html"
+      ],
+      "exit_code": 0,
+      "seconds": 0.52,
+      "log": "reports/test_content.py.log"
+    },
+    {
+      "test": "test_course_sync_browser.js",
+      "command": [
+        "node",
+        "tests/test_course_sync_browser.js"
+      ],
+      "exit_code": 0,
+      "seconds": 1.06,
+      "log": "reports/test_course_sync_browser.js.log"
+    },
+    {
+      "test": "test_design_studio.js",
+      "command": [
+        "node",
+        "tests/test_design_studio.js"
+      ],
+      "exit_code": 0,
+      "seconds": 0.09,
+      "log": "reports/test_design_studio.js.log"
+    },
+    {
+      "test": "test_design_studio_browser.js",
+      "command": [
+        "node",
+        "tests/test_design_studio_browser.js",
+        "index.html"
+      ],
+      "exit_code": 0,
+      "seconds": 13.3,
+      "log": "reports/test_design_studio_browser.js.log"
+    },
+    {
+      "test": "test_dom.mjs",
+      "command": [
+        "node",
+        "tests/test_dom.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 5.19,
+      "log": "reports/test_dom.mjs.log"
+    },
+    {
+      "test": "test_labs.js",
+      "command": [
+        "node",
+        "tests/test_labs.js"
+      ],
+      "exit_code": 0,
+      "seconds": 5.14,
+      "log": "reports/test_labs.js.log"
+    },
+    {
+      "test": "test_learning_experience.js",
+      "command": [
+        "node",
+        "tests/test_learning_experience.js"
+      ],
+      "exit_code": 0,
+      "seconds": 17.61,
+      "log": "reports/test_learning_experience.js.log"
+    },
+    {
+      "test": "test_progress_transfer.js",
+      "command": [
+        "node",
+        "tests/test_progress_transfer.js"
+      ],
+      "exit_code": 0,
+      "seconds": 0.05,
+      "log": "reports/test_progress_transfer.js.log"
+    },
+    {
+      "test": "test_scenes.js",
+      "command": [
+        "node",
+        "tests/test_scenes.js"
+      ],
+      "exit_code": 0,
+      "seconds": 0.14,
+      "log": "reports/test_scenes.js.log"
+    },
+    {
+      "test": "test_simulations.js",
+      "command": [
+        "node",
+        "tests/test_simulations.js"
+      ],
+      "exit_code": 0,
+      "seconds": 0.05,
+      "log": "reports/test_simulations.js.log"
+    },
+    {
+      "test": "test_training.js",
+      "command": [
+        "node",
+        "tests/test_training.js"
+      ],
+      "exit_code": 0,
+      "seconds": 0.05,
+      "log": "reports/test_training.js.log"
+    },
+    {
+      "test": "test_training_browser.js",
+      "command": [
+        "node",
+        "tests/test_training_browser.js"
+      ],
+      "exit_code": 0,
+      "seconds": 10.88,
+      "log": "reports/test_training_browser.js.log"
+    },
+    {
+      "test": "test_training_storage_browser.js",
+      "command": [
+        "node",
+        "tests/test_training_storage_browser.js"
+      ],
+      "exit_code": 0,
+      "seconds": 7.2,
+      "log": "reports/test_training_storage_browser.js.log"
+    }
+  ]
+}

@@ -205,6 +205,72 @@ fs.mkdirSync(shots,{recursive:true});
   });
   assert.equal(result.history,0);assert(!result.workshop||!JSON.parse(result.workshop).stale);assert.equal(result.reader.bookmarks.length,0);
  });
+
+ await check('switching practice preserves the earlier draft and resumes it after reload',async()=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(url+'#learning-hub');
+  await page.locator('#training-start').click();
+  const original=await qstate();
+  if(original.q.type==='choice')await page.locator('.practice-form input[name="answer"]').first().check();
+  else await page.locator('#practice-number-answer').fill('123.45');
+  await page.locator('#practice-confidence').selectOption('sure');
+  const before=(await qstate()).s.session;
+  await page.locator('#practice-pause').click();
+  await page.locator('#training-diagnostic').click();
+  assert.equal((await qstate()).s.session.mode,'diagnostic');
+  assert.equal((await qstate()).s.pausedSessions.length,1);
+  assert.deepEqual((await qstate()).s.pausedSessions[0],before);
+  await page.locator('#practice-pause').click();
+  await page.reload();
+  await page.locator('#training-paused-list button').first().waitFor({state:'visible'});
+  await page.screenshot({path:path.join(shots,course+'-paused-practice-mobile.png')});
+  await page.locator('#training-paused-list button').first().click();
+  const after=(await qstate()).s;
+  assert.deepEqual(after.session,{...before,orders:before.orders||{}});assert.equal(after.pausedSessions.length,0);
+  if(original.q.type==='choice')assert.equal(await page.locator('.practice-form input[name="answer"]:checked').inputValue(),before.draft.response);
+  else assert.equal(await page.locator('#practice-number-answer').inputValue(),before.draft.response);
+  assert.equal(await page.locator('#practice-confidence').inputValue(),'sure');await noOverflow();
+ });
+ await check('same-course tabs preserve both sequential setting changes and a live practice draft',async()=>{
+  const other=await context.newPage();other.on('pageerror',e=>errors.push(String(e)));
+  try {
+   await other.goto(url+'#learning-hub');
+   await other.locator('#training-minutes').selectOption('5');
+   await page.waitForFunction(()=>CourseTraining.snapshot().settings.minutes===5);
+   // Updating a setting in the other tab must not detach the active form from its draft.
+   const before=await qstate();
+   if(before.q.type==='choice')await page.locator('.practice-form input[name="answer"]').last().check();
+   else await page.locator('#practice-number-answer').fill('789');
+   const liveDraft=(await qstate()).s.session.draft.response;
+   await other.waitForFunction(value=>CourseTraining.snapshot().session.draft.response===value,liveDraft);
+   await other.locator('#training-track').selectOption('ai');
+   await page.waitForFunction(()=>CourseTraining.snapshot().settings.track==='ai');
+   await page.reload();
+   assert.deepEqual((await qstate()).s.settings,{minutes:5,track:'ai'});
+   assert.equal((await qstate()).s.session.draft.response,liveDraft);
+  } finally {await other.close();}
+ });
+
+ await check('engineering history opens its specific challenge or design instead of the latest one',async()=>{
+  await page.setViewportSize({width:1280,height:900});await page.goto(url+'#engineering-workshop');
+  const records=course==='dsa'?['code-lower-bound','code-unique-window']:['design-redirect','design-orders','architecture-rag'];
+  await page.evaluate(ids=>{ids.forEach((id,i)=>window.dispatchEvent(new CustomEvent('course:attempt',{detail:{id,skill:'History regression '+i,score:1,passed:true,kind:id.startsWith('code-')?'code':'design',assisted:false}})));},records);
+  for(const width of [1280,390]){
+   await page.setViewportSize({width,height:900});
+   for(const id of records){
+    await page.goto(url+'#learning-progress');
+    const row=page.locator('#training-work-progress .training-work-row').filter({hasText:'History regression '+records.indexOf(id)});
+    await row.locator('a').click();
+    const selector=course==='dsa'?'.arena-select':'#ds-scenario';
+    await page.locator(selector).waitFor({state:'visible'});
+    assert.equal(await page.locator(selector).inputValue(),course==='dsa'?id:id.replace(/^(design|architecture)-/,''));
+    assert.equal(new URL(page.url()).search,'','history selection stays in the same storage context');
+    assert.equal(await page.evaluate(()=>Object.keys(CourseTraining.snapshot().work).length),records.length);
+    if(id.startsWith('architecture-'))await page.waitForFunction(()=>{const r=document.querySelector('#ds-open-architecture').getBoundingClientRect();return r.top>=-10&&r.top<innerHeight/2;});
+    await noOverflow();
+   }
+  }
+ });
  await check('blocked browser storage keeps the notebook usable with honest status',async()=>{
   const blocked=await browser.newContext({viewport:{width:390,height:844}});
   await blocked.route('**/index.html',route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:fs.readFileSync(path.join(root,'index.html'))}));

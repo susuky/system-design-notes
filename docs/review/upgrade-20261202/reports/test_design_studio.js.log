@@ -1,0 +1,15 @@
+PASS six scenarios and all three stages have a feasible reference
+PASS starters expose meaningful engineering failures
+PASS every field rejects missing, nonfinite, out of range and invalid step
+PASS all valid input boundaries produce finite scores and no NaN metrics
+PASS alternative compliant designs are accepted
+PASS short URL revocation checks deadline and worst AZ capacity
+PASS queue drain uses net service capacity and accepts exact 120-second boundary
+PASS RAG recall, context selection, ACL and deletion are separate acceptance gates
+PASS LLM peak capacity uses discrete AZ loss, separately checks KV and output promise
+PASS distributed training includes memory, topology and lost progress
+PASS recommendation failure isolation and rank waves affect the calculated outcome
+PASS question coverage and all links point to actual lessons
+PASS export contains test state, actual constraints and the learner rationale
+PASS unmounted snapshot reads valid saved state without sharing references
+{"suite":"design-studio","groups":14,"scenarios":6,"stages":18,"questions":134,"numeric":49,"choices":85}

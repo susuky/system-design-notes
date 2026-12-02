@@ -120,6 +120,9 @@ function changeWorkshopText(value, text) {
         if (mode === 'remove') delete bundle.storage[workshopKey];
         else changeWorkshopText(bundle.storage[workshopKey], importedDraft);
         bundle.storage[readerKey].bookmarks = [];
+        // Model the same removal record that the live reader exports.
+        bundle.storage[readerKey].bookmarkEdits = {...bundle.storage[readerKey].bookmarkEdits,
+          [chapter]: {saved:false, when:Math.max(Date.now(), Number(bundle.storage[readerKey].bookmarkEdits?.[chapter]?.when || 0) + 1)}};
 
         // Only the workshop operation fails; preceding successful writes must roll back.
         await page.evaluate(({key,operation}) => {

@@ -148,4 +148,31 @@ check('option shuffling preserves all original indices and resumes in order', ()
  const s=C.initial('dsa');s.session={ids:['q1'],cursor:0,answers:{},orders:{q1:[1,0]}};
  assert.deepEqual(C.restore(s,'dsa',bank).session.orders.q1,[1,0]);
 });
+
+check('early retries preserve the scheduled 10-minute retrieval; on-time review advances', () => {
+ let s=C.record(C.initial('dsa'),choice,{valid:true,correct:false,answer:0},now);
+ const due=s.cards.q1.due;
+ s=C.record(s,choice,{valid:true,correct:true,answer:1},now+1000);
+ assert.equal(s.cards.q1.stage,0);assert.equal(s.cards.q1.due,due);
+ assert(!C.select(bank,s,{mode:'daily'},now+2000).includes('q1'));
+ assert(C.select(bank,s,{mode:'due'},due).includes('q1'));
+ s=C.record(s,choice,{valid:true,correct:true,answer:1},due);
+ assert.equal(s.cards.q1.stage,1);assert.equal(s.cards.q1.due,due+day);
+ s=C.record(s,choice,{valid:true,correct:true,answer:1},due+day-1000);
+ assert.equal(s.cards.q1.stage,1);
+ s=C.record(s,choice,{valid:true,correct:true,answer:1},due+day);
+ assert.equal(s.cards.q1.stage,2);
+});
+check('paused practice sessions round-trip with answers, choice order and draft', () => {
+ const s=C.initial('dsa');
+ s.pausedSessions=[{ids:['q1','q2'],cursor:1,mode:'diagnostic',started:now,answers:{q1:{correct:true,response:1}},orders:{q1:[1,0]},draft:{response:'42',confidence:'sure',hint:true}}];
+ const restored=C.restore(JSON.parse(JSON.stringify(s)),'dsa',bank);
+ assert.equal(restored.pausedSessions.length,1);
+ assert.equal(restored.pausedSessions[0].cursor,1);
+ assert.equal(restored.pausedSessions[0].draft.response,'42');
+ assert.deepEqual(restored.pausedSessions[0].orders.q1,[1,0]);
+ assert.equal(restored.pausedSessions[0].answers.q1.correct,true);
+ assert.deepEqual(C.restore({...s,pausedSessions:[{ids:['invalid'],cursor:0}]},'dsa',bank).pausedSessions,[]);
+});
+
 console.log(JSON.stringify({checks,questions:data.questions.length,chapters:new Set(data.questions.map(q=>q.chapter)).size}));

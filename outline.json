@@ -33,7 +33,8 @@
       "title": "How to achieve certain system qualities with the help of hardware",
       "topics": [
         "Regions, availability zones, data centers, racks, servers",
-        "Physical servers, virtual machines, containers, serverless"
+        "Physical servers, virtual machines, containers, serverless",
+        "區域故障後，RPO 與 RTO 如何落到步驟"
       ]
     },
     {
@@ -45,7 +46,8 @@
         "Network protocols",
         "Blocking vs non-blocking I/O",
         "Data encoding formats",
-        "Message acknowledgment"
+        "Message acknowledgment",
+        "欄位改名，如何讓滾動發布可以回退"
       ]
     },
     {
@@ -80,7 +82,8 @@
         "Embedded database",
         "RocksDB",
         "LSM-tree vs B-tree",
-        "Page cache"
+        "Page cache",
+        "同一張快照，兩個交易仍會違反規則"
       ]
     },
     {
@@ -110,7 +113,10 @@
         "When to retry",
         "How to retry",
         "Message delivery guarantees",
-        "Consumer offsets"
+        "Consumer offsets",
+        "Raft 與 Paxos：網路分成兩半，誰可以提交",
+        "兩個離線編輯，誰先誰後",
+        "扣款成功，庫存失敗：把補償也當成工作"
       ]
     },
     {
@@ -177,7 +183,8 @@
         "Guidelines for part 2 problems",
         "Fraud detection system",
         "Authentication and authorization system",
-        "Monitoring system"
+        "Monitoring system",
+        "角色相同，為什麼這份文件仍然不能讀"
       ]
     },
     {
@@ -195,7 +202,8 @@
       "topics": [
         "Training Memory and Compute",
         "Distributed Training Parallelism",
-        "Checkpoint and Scheduling"
+        "Checkpoint and Scheduling",
+        "GPU 很忙，為什麼每一步都在等網路"
       ]
     },
     {

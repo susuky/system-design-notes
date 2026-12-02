@@ -19,4 +19,13 @@
 <h4>恢復演練的交付</h4>
 <p>在第 120 個 optimizer step 保存進度，讓某個 rank 在第 123 步退出。重啟後核對下一個資料批次、全域 step、learning rate 與累積梯度邊界；若第 121–123 步尚未提交，就一致地重做。比較相同資料進度上的 loss 與更新，並列出損失的 GPU 時數。以每次 checkpoint 60 秒、間隔 930 秒為例，保存開銷約 6.45%，故障造成的平均重做約 6.46%；將實測恢復時間另加進總成本。</p>
 </section>
-<footer class="references"><h4>來源與延伸閱讀</h4><ul><li><a href="https://docs.pytorch.org/docs/main/distributed/fsdp.fully_shard.html">PyTorch FSDP2</a></li><li><a href="https://docs.pytorch.org/tutorials/intermediate/pipelining_tutorial.html">PyTorch Pipeline Parallel</a></li><li><a href="https://docs.pytorch.org/docs/stable/distributed.fsdp.fully_shard.html">PyTorch FSDP2：通訊分組與預取</a></li></ul></footer></article>
+<footer class="references"><h4>來源與延伸閱讀</h4><ul><li><a href="https://docs.pytorch.org/docs/main/distributed/fsdp.fully_shard.html">PyTorch FSDP2</a></li><li><a href="https://docs.pytorch.org/tutorials/intermediate/pipelining_tutorial.html">PyTorch Pipeline Parallel</a></li><li><a href="https://docs.pytorch.org/docs/stable/distributed.fsdp.fully_shard.html">PyTorch FSDP2：通訊分組與預取</a></li></ul></footer>
+<section class="lesson-unit" data-lesson="c18-nccl-topology"><h3 id="c18-nccl-topology">GPU 很忙，為什麼每一步都在等網路</h3>
+<p>先讀 <a href="#c18-parallelism">DP、TP 與 PP</a>。NCCL 的 AllReduce 把各 rank 的梯度聚合後送回每個 rank；ReduceScatter 聚合後各保留一片，AllGather 再收集各片。Collective 的參與 rank、次序、count 與 datatype 要一致，否則可能等待或失敗。</p>
+<p>DP 在梯度 bucket 準備好後開始通訊，以 backward 計算重疊傳輸。TP 在每層內交換中間結果，對低延遲、高頻寬互連更敏感；通常先把 TP 群組放在同一高速互連域。PP 跨 stage 傳 activation，microbatch 數量影響 pipeline bubble。MoE 的 token dispatch 可能形成 AlltoAll，熱 expert 讓計算與網路負載不均。</p>
+<p>用 ring AllReduce 的簡化傳輸量估算，p 個 rank、每 rank 梯度 G bytes，每 rank 約傳 2(p−1)G/p。p=8、G=1 GB、有效頻寬 25 GB/s，頻寬項約 70 ms。這個量級可與每步計算 100 ms 比較，再用實測確認重疊後露出的通訊時間。</p>
+<table><caption>從拓撲到可驗證的放置決策</caption><thead><tr><th>訊號</th><th>調查與操作</th></tr></thead><tbody><tr><td>跨節點 TP 顯著變慢</td><td>檢查 GPU-NIC 親和性與 PCIe／NUMA 路徑，先測單節點及跨節點同大小 collective。</td></tr><tr><td>小 bucket 延遲占比高</td><td>比較 bucket 大小；太大又會延後第一個通訊開始。</td></tr><tr><td>單一 rank 比別人晚</td><td>看資料載入、CPU、checkpoint 與慢網卡，整組步驟會等它。</td></tr></tbody></table>
+<div class="exercise"><p>AllReduce 暴露 70 ms、計算 100 ms，每步 170 ms。重疊其中 50 ms 後，每步多少？如果把 GPU 加倍卻讓通訊再增 80 ms，吞吐一定增加嗎？</p><details><summary>看推導</summary><p>每步降到 120 ms。擴充時比較每秒有效 tokens、global batch 與收斂目標，重新算增加的計算量除以新步時；通訊可能吃掉擴充收益。</p></details></div>
+<p class="lesson-sources"><a href="https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/usage/collectives.html">NCCL：Collective Operations</a> · <a href="https://github.com/NVIDIA/nccl-tests">NVIDIA：nccl-tests</a> · <a href="https://pytorch.org/docs/stable/notes/ddp.html">PyTorch：Distributed Data Parallel</a></p>
+</section>
+</article>

@@ -1,0 +1,3 @@
+PASS sd file sync read: 1 writes, 已同步到 learning-progress.json。
+PASS sd file sync write: 2 writes, 已同步到 learning-progress.json。
+PASS sd file sync continuous: 3 writes, 同步期間的新修改已保留在本機；再按一次「同步進度」即可寫入檔案。

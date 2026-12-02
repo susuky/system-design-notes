@@ -8,8 +8,8 @@ let checks=0;
 function test(name,fn){fn();checks++;console.log('PASS '+name);}
 function near(a,b,eps=1e-8){assert.ok(Math.abs(a-b)<=eps,a+' != '+b);}
 function get(r,id){return r.checks.find(x=>x.id===id);}
-test('six scenarios and all three stages have a feasible reference',()=>{
-  assert.equal(studio.scenarios.length,6);
+test('twenty distinct scenarios and all three stages have a feasible reference',()=>{
+  assert.equal(studio.scenarios.length,20);
   for(const s of studio.scenarios)for(const stage of studio.stages){
     const r=studio.evaluate(s.id,s.reference,stage.id);
     assert.equal(r.valid,true,s.id+' '+stage.id+' '+r.error);
@@ -95,8 +95,8 @@ test('recommendation failure isolation and rank waves affect the calculated outc
   near(studio.evaluate('recommendation',v).metrics.find(m=>m.label==='精排本身耗時').value,6.4);
 });
 test('question coverage and all links point to actual lessons',()=>{
-  assert.equal(practice.questions.length,48);assert.equal(new Set(practice.questions.map(q=>q.chapter)).size,24);
-  assert.equal(new Set(practice.questions.map(q=>q.id)).size,48);
+  assert.ok(practice.questions.length>=134);assert.equal(new Set(practice.questions.map(q=>q.chapter)).size,24);
+  assert.equal(new Set(practice.questions.map(q=>q.id)).size,practice.questions.length);
   const html=fs.readdirSync(path.join(__dirname,'../chapters')).filter(f=>f.endsWith('.html')).map(f=>fs.readFileSync(path.join(__dirname,'../chapters',f),'utf8')).join('');
   const exists=id=>html.includes('id="'+id+'"');
   for(const q of practice.questions){assert.ok(exists(q.lesson),q.lesson);assert.ok(q.prompt&&q.explanation&&q.hint);if(q.type==='choice'){assert.ok(q.answer>=0&&q.answer<q.choices.length);assert.ok(q.choices.every(x=>x.text&&x.feedback));}else assert.ok(Number.isFinite(q.answer));}
@@ -116,9 +116,63 @@ test('unmounted snapshot reads valid saved state without sharing references',()=
     const first=studio.snapshot();assert.equal(first.drafts.rag.notes,stored.drafts.rag.notes);
     first.drafts.rag.notes='changed';assert.equal(studio.snapshot().drafts.rag.notes,stored.drafts.rag.notes);
     globalThis.localStorage={getItem:()=>'{broken'};
-    assert.deepEqual(studio.snapshot(),{selected:'llm',drafts:{}});
+    assert.deepEqual(studio.snapshot(),{selected:'redirect',drafts:{}});
     globalThis.localStorage={getItem:()=>{throw Error('blocked');}};
-    assert.deepEqual(studio.snapshot(),{selected:'llm',drafts:{}});
+    assert.deepEqual(studio.snapshot(),{selected:'redirect',drafts:{}});
   }finally{if(original===undefined)delete globalThis.localStorage;else globalThis.localStorage=original;}
 });
-console.log(JSON.stringify({suite:'design-studio',groups:checks,scenarios:studio.scenarios.length,stages:18,questions:48,numeric:practice.questions.filter(q=>q.type==='number').length,choices:practice.questions.filter(q=>q.type==='choice').length}));
+test('twenty cases cover every chapter through meaningful related prerequisites',()=>{
+ const related=new Set(studio.scenarios.flatMap(s=>s.relatedChapters));
+ for(let i=1;i<=24;i++)assert.ok(related.has('chapter-'+String(i).padStart(2,'0')),i);
+ for(const s of studio.scenarios.filter(s=>!['redirect','orders','rag','llm','training','recommendation'].includes(s.id))){
+  assert.ok(s.sources.length&&s.sources.every(r=>r.url.startsWith('https://')));
+  assert.ok(s.notes.length>=3);assert.ok(s.fields.length>=5);
+ }
+});
+test('each added product case rejects its characteristic architectural mistake',()=>{
+ const mistakes=[
+  ['chat',{sequence:0},'sequence'],['chat',{ack:0},'ack'],['chat',{gateways:4},'connections'],
+  ['feed',{fanout:0},'capacity'],['feed',{cursor:0},'cursor'],['feed',{ttl:11},'deletion'],
+  ['collab',{merge:0},'merge'],['collab',{snapshot:100000},'recovery'],['collab',{persist:0},'persist'],
+  ['search',{shards:1},'latency'],['search',{refresh:11},'freshness'],['search',{version:0},'version'],
+  ['pipeline',{atomic:0},'atomic'],['pipeline',{lateness:110},'late'],['pipeline',{retention:1},'retention'],
+  ['video',{hit:90},'origin'],['video',{segment:4},'latency'],['video',{bitrate:3},'quality'],
+  ['filesync',{resume:0},'retry'],['filesync',{version:0},'version'],['filesync',{publish:0},'publish'],
+  ['rate-limit',{scope:0},'rate'],['rate-limit',{failure:0},'failure'],['rate-limit',{burst:210},'burst'],
+  ['ticketing',{transaction:0},'transaction'],['ticketing',{fence:0},'fence'],['ticketing',{hold:210},'hold'],
+  ['payments',{atomic:0},'ledger'],['payments',{key:0},'idempotency'],['payments',{outbox:0},'outbox'],
+  ['webhooks',{timeout:20},'drain'],['webhooks',{dedup:0},'dedup'],['webhooks',{isolate:0},'isolation'],
+  ['observability',{labels:100},'ram'],['observability',{scrape:60},'detect'],['observability',{days:6},'retention'],
+  ['scheduler',{lease:120},'lease'],['scheduler',{fencing:0},'fencing'],['scheduler',{idempotent:0},'idempotent'],
+  ['geo',{neighbors:0},'coverage'],['geo',{update:11},'freshness'],['geo',{copies:1},'hotspot']
+ ];
+ for(const [id,changes,gate]of mistakes){const v=studio.scenarios.find(s=>s.id===id).reference,r=studio.evaluate(id,{...v,...changes},'failure');assert.equal(r.valid,true,id);assert.equal(get(r,gate).pass,false,id+' '+gate);assert.equal(r.passed,false,id);}
+});
+test('new scenarios use distinguishable units and quantitative effects',()=>{
+ const ref=id=>studio.scenarios.find(s=>s.id===id).reference,metric=(r,label)=>r.metrics.find(m=>m.label===label).value;
+ near(metric(studio.evaluate('feed',ref('feed'),'peak'),'收件匣寫入'),120000);
+ near(metric(studio.evaluate('feed',{...ref('feed'),fanout:0},'peak'),'收件匣寫入'),1120000);
+ near(metric(studio.evaluate('pipeline',ref('pipeline'),'failure'),'追平時間'),1800000/38000);
+ near(metric(studio.evaluate('video',ref('video'),'peak'),'總 egress'),200);
+ near(metric(studio.evaluate('filesync',ref('filesync'),'peak'),'上傳流量'),12000);
+ near(metric(studio.evaluate('observability',ref('observability'),'peak'),'時序數'),2000000);
+ near(metric(studio.evaluate('geo',ref('geo'),'peak'),'位置最長位移'),150);
+});
+test('structured reasoning is saved in the portfolio and exported without invented grading',()=>{
+ const id='chat',values=studio.scenarios.find(s=>s.id===id).reference,reasoning={requirements:'20 萬連線',estimate:'200000 / 25000 = 8 台存活',decisions:'房間序號',failure:'ACK 遺失沿用 ID 重送',validation:'停掉一個 AZ 並補收'};
+ const results=studio.allStages(id,values),state={drafts:{chat:{values,results,notes:reasoning.decisions,reasoning,assisted:false,updatedAt:123}}};
+ const entry=studio.portfolio(state)[0];assert.deepEqual(entry.reasoning,reasoning);assert.equal(entry.updatedAt,123);
+ entry.reasoning.requirements='changed';assert.equal(state.drafts.chat.reasoning.requirements,'20 萬連線');
+ const review=studio.critique(id,values,results,reasoning);assert.equal(review.failed.length,0);assert.equal(review.missing.length,0);assert.equal(review.tested,3);assert.equal('score'in review,false);
+ const missing=studio.critique(id,values,{},{});assert.equal(missing.missing.length,5);assert.equal(missing.tested,0);
+ const markdown=studio.exportMarkdown(id,values,results,reasoning.decisions,reasoning);assert.ok(markdown.includes(reasoning.failure));assert.ok(markdown.includes('https://kafka.apache.org/design/'));
+});
+test('architecture display normalizes form and imported numeric strings',()=>{
+ for(const scenario of studio.scenarios)for(const values of [studio.defaults(scenario.id),scenario.reference]){
+  const text=Object.fromEntries(Object.entries(values).map(([k,v])=>[k,String(v)]));
+  assert.deepEqual(studio.architecture(scenario.id,text),scenario.architecture(values),scenario.id);
+ }
+ assert.ok(studio.architecture('chat',{...studio.defaults('chat'),ack:'0',resume:'0'}).includes('記憶體 ACK'));
+ assert.ok(studio.architecture('rag',{...studio.defaults('rag'),acl:'2'}).includes('目前 ACL 過濾'));
+});
+console.log(JSON.stringify({suite:'design-studio',groups:checks,scenarios:studio.scenarios.length,stages:studio.scenarios.length*studio.stages.length,questions:practice.questions.length,numeric:practice.questions.filter(q=>q.type==='number').length,choices:practice.questions.filter(q=>q.type==='choice').length}));

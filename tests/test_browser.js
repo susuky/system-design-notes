@@ -40,6 +40,7 @@ async function run(){
  assert.ok(await page.locator('#course-home').isVisible());
  await overflow('desktop home');await shot('desktop-home');
  pass('Standalone home, chapter and unit inventory');
+ await go('course-home');
  if(kind==='sd'){
   await page.locator('.hero-actions a[href="#system-labs"]').click();
   await page.waitForURL(/#system-labs$/);
@@ -63,11 +64,11 @@ async function run(){
  pass('Unit next, browser Back, whole chapter toggle, skip link');
  await page.locator('#bookmark-button').click();await page.locator('#complete-button').click();await page.reload();
  assert.equal(await page.locator('#bookmark-button').getAttribute('aria-pressed'),'true');
- assert.equal(await page.locator('#course-progress-text').innerText(),'1 / '+count);
+ assert.equal(await page.locator('#course-progress-text').innerText(),'1 / '+topics.length);
  await page.locator('#show-bookmarks').click();
  assert.equal(await page.locator('#bookmark-list a').count(),1);
  await page.locator('#bookmark-list a').click();assert.ok(await page.locator('#bookmark-dialog').isHidden());
- pass('Bookmark, chapter completion, reload and bookmark route');
+ pass('Bookmark, unit reading progress, reload and bookmark route');
  await page.keyboard.press('/');await page.locator('#search-input').fill(kind==='dsa'?'binary search':'快取旁路');
  await page.waitForFunction(()=>document.querySelectorAll('.search-result').length>0);
  await page.locator('.search-result').first().click();

@@ -1,0 +1,23 @@
+PASS first visit has a direct training entry and empty-state metrics
+PASS diagnostic starts a diverse eight-question session
+PASS blank submission does not create an attempt
+PASS draft, confidence and shuffled order survive reload
+PASS wrong answer gives actionable feedback and ten-minute review
+PASS pause, resume and next keep the same session
+PASS hint-assisted correct answer is scheduled without mastery credit
+PASS independent success is due next day and does not duplicate on reload
+PASS reading unit connects to practice and preserves its own notebook
+PASS progress export contains graded evidence and notes
+PASS wrong-course import leaves current progress intact
+PASS valid import previews and restores a concrete backup
+PASS portfolio downloads actual learning evidence
+PASS completed diagnostic has a review summary and no dead end
+PASS sidebar highlights the current workshop, training and course map
+PASS mobile 390 navigation, quiz, progress and workshop fit viewport
+PASS mobile 320 navigation, quiz, progress and workshop fit viewport
+PASS dark theme and keyboard navigation retain readable controls
+PASS empty backup replaces stale workshop drafts and reader bookmarks
+PASS switching practice preserves the earlier draft and resumes it after reload
+PASS same-course tabs preserve both sequential setting changes and a live practice draft
+PASS blocked browser storage keeps the notebook usable with honest status
+{"course":"sd","checks":22,"errors":[],"requests":[],"screenshots":"C:\\Users\\hpisj\\AppData\\Local\\Temp\\learn-cs-training"}

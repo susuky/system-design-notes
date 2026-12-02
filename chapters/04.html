@@ -65,4 +65,11 @@ commit
 # 交易回滾時讓事件保持未確認；重新投遞後再讀取權威結果。</code></pre><div class="exercise"><p>業務已完成但 ACK 遺失，重送到另一台 worker 時如何避免再次收費？</p><details><summary>看推導</summary><p>以同一事件 ID 查持久化的處理紀錄，並讓這份紀錄與收費狀態在同一原子提交範圍內保存。另一台 worker 因而能回傳先前結果。</p></details></div>
 <h4>來源</h4><ul class="lesson-sources"><li><a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.3">RFC 9110 HTTP 202 語意規範</a></li><li><a href="https://pubsonline.informs.org/doi/abs/10.1287/opre.9.3.383">Little 的原始排隊論文</a></li><li><a href="https://www.rabbitmq.com/tutorials/amqp-concepts">RabbitMQ AMQP 核心概念</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc9293.html">RFC 9293（TCP）</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc768.html">RFC 768（UDP）</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc9000.html">RFC 9000（QUIC）</a></li><li><a href="https://man7.org/linux/man-pages/man7/epoll.7.html">Linux epoll(7) 核心手冊</a></li><li><a href="https://protobuf.dev/programming-guides/encoding/">Protobuf 傳輸編碼規範</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc8259.html#section-6">RFC 8259 第 6 節</a></li><li><a href="https://protobuf.dev/programming-guides/editions/#deleting-fields">Protobuf 欄位廢棄規範</a></li><li><a href="https://www.rabbitmq.com/docs/confirms">RabbitMQ 確認機制文檔</a></li><li><a href="https://www.rabbitmq.com/docs/reliability">可靠性指南</a></li></ul>
 </section>
+
+<section class="lesson-unit" data-lesson="c04-schema-evolution"><h3 id="c04-schema-evolution">欄位改名，如何讓滾動發布可以回退</h3>
+<p>前置知識是 <a href="#c04-encoding">編碼與相容性</a>。新舊服務同時運作時，資料格式也有多個版本。把 full_name 直接改成 display_name，會讓仍讀舊欄位的節點拿不到資料。採 expand → migrate → contract：先增加可選新欄位，讀者相容兩種；回填並讓寫者雙寫；確認舊讀者退出及回退窗口結束後，再移除舊欄位。</p>
+<p>Protocol Buffers 的欄位編號是傳輸識別，刪除後要 reserve，避免新欄位誤讀舊資料。Avro 的 reader schema 會處理缺少欄位與預設值，需檢查實際相容方向：新 reader 讀舊資料是 backward，新 writer 的資料要讓舊 reader 讀則是 forward。</p>
+<div class="exercise"><p>新版事件新增 required currency，但舊事件沒有這個欄位。你如何讓重播五年前的事件仍有明確語意？</p><details><summary>看推導</summary><p>依舊版契約提供明確預設或轉換規則，例如歷史系統保證都是 TWD，轉換時補 TWD；若歷史幣別不確定，就保留 unknown 並要求補資料。版本與轉換邏輯一併可重跑，不能默默把缺值當成今天的預設。</p></details></div>
+<p class="lesson-sources"><a href="https://protobuf.dev/programming-guides/proto3/#updating">Protobuf：Updating A Message Type</a> · <a href="https://avro.apache.org/docs/1.12.0/specification/#schema-resolution">Avro：Schema Resolution</a></p>
+</section>
 </article>

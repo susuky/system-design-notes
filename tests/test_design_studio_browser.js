@@ -9,7 +9,7 @@ const imagePrefix=integrated?'design-studio-integrated-':'design-studio-';
 const studio=require('../source/design-studio.js');
 const root=path.resolve(__dirname,'..'),screenshots=process.env.COURSE_SCREENSHOTS||path.join(os.tmpdir(),'learn-cs-design-studio');
 fs.mkdirSync(screenshots,{recursive:true});
-const html='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+fs.readFileSync(path.join(root,'source/styles.css'),'utf8')+fs.readFileSync(path.join(root,'source/design-studio.css'),'utf8')+'body{padding:20px}#host{max-width:1180px;margin:auto}</style><body><main id="host"></main><script>'+fs.readFileSync(path.join(root,'source/design-studio.js'),'utf8')+'</script><script>DesignStudio.mount(document.getElementById("host"));</script></body></html>';
+const html='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+fs.readFileSync(path.join(root,'source/styles.css'),'utf8')+fs.readFileSync(path.join(root,'source/design-studio.css'),'utf8')+'body{padding:20px}#host{max-width:1180px;margin:auto}</style><body><main id="host"></main><script>'+fs.readFileSync(path.join(root,'source/design-scenarios.js'),'utf8')+'</script><script>'+fs.readFileSync(path.join(root,'source/design-studio.js'),'utf8')+'</script><script>DesignStudio.mount(document.getElementById("host"));</script></body></html>';
 (async()=>{
   const server=integrated?null:http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html;charset=utf-8'});res.end(html);});
   if(server)await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -22,7 +22,11 @@ const html='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name
       const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
       await page.goto(destination||('http://127.0.0.1:'+server.address().port));
       await page.locator('#ds-scenario').waitFor({state:'visible'});
-      assert.equal(await page.locator('#ds-scenario').inputValue(),'llm');groups++;
+      assert.equal(await page.locator('#ds-scenario').inputValue(),'redirect');groups++;
+      await page.selectOption('#ds-scenario','chat');await page.fill('#ds-field-gateways','5');
+      assert.ok((await page.locator('.ds-architecture').innerText()).includes('記憶體 ACK'));assert.ok((await page.locator('.ds-architecture').innerText()).includes('即時推播'));groups++;
+      await page.selectOption('#ds-scenario','rag');await page.selectOption('#ds-field-acl','2');
+      assert.ok((await page.locator('.ds-architecture').innerText()).includes('目前 ACL 過濾'));groups++;
       for(const s of studio.scenarios){
         await page.selectOption('#ds-scenario',s.id);
         await page.locator('.ds-form button[type=submit]').click();
@@ -44,6 +48,7 @@ const html='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name
           await page.screenshot({path:path.join(screenshots,imagePrefix+width+'.png')});
         }
       }
+      await page.selectOption('#ds-scenario','recommendation');
       await page.fill('#ds-field-replicas','');
       assert.equal(await page.locator('.ds-verdict').count(),0);
       assert.deepEqual(await page.locator('[data-ds-stage-status]').allTextContents(),['待驗收','待驗收','待驗收']);
@@ -62,6 +67,14 @@ const html='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name
       });
       assert.equal(await page.locator('#ds-scenario').inputValue(),'rag');assert.equal(await page.locator('#ds-notes').inputValue(),'匯入的 RAG 設計');groups++;
       await page.locator('.ds-form button[type=submit]').click();
+      await page.locator('.ds-reasoning summary').click();
+      for(const [key,text]of Object.entries({requirements:'40 queries/s；只用目前 ACL',estimate:'兩個存活檢索副本：60 queries/s',failure:'資料庫離線時拒絕未授權查詢',validation:'注入刪除與撤銷事件'}))await page.fill('[data-ds-reasoning='+key+']',text);
+      await page.locator('[data-ds-action=critique]').click();
+      assert.ok((await page.locator('.ds-critique').innerText()).includes('架構追問'));
+      const portfolio=await page.evaluate(()=>DesignStudio.portfolio().find(x=>x.id==='rag'));assert.equal(portfolio.reasoning.failure,'資料庫離線時拒絕未授權查詢');groups++;
+      await page.locator('[data-ds-jump=reasoning]').click();
+      assert.equal(await page.locator('#ds-notes').evaluate(e=>e===document.activeElement),true);
+      assert.equal(await page.locator('[data-ds-action=critique]').getAttribute('tabindex'),null);groups++;
       const before=await page.evaluate(()=>window.attempts.length);
       await page.locator('[data-ds-action=baseline]').click();
       assert.equal(await page.evaluate(()=>window.attempts.length),before);groups++;
@@ -99,6 +112,6 @@ const html='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name
       assert.deepEqual(errors,[]);groups++;
       await context.close();
     }
-    console.log(JSON.stringify({suite:'design-studio-browser',mode:integrated?'integrated':'isolated',target:destination,groups,viewports:[1280,390,320],scenarios:6,stageRuns:54,screenshots,errors:[]}));
+    console.log(JSON.stringify({suite:'design-studio-browser',mode:integrated?'integrated':'isolated',target:destination,groups,viewports:[1280,390,320],scenarios:studio.scenarios.length,stageRuns:studio.scenarios.length*studio.stages.length*3,screenshots,errors:[]}));
   }finally{await browser.close();if(server)await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,17 +1,22 @@
 /* Engineering scenarios: all performance figures are stated workload assumptions. */
 (function(root,factory){
-  const api=factory();
+  const api=factory(typeof module==='object'&&module.exports?require('./design-scenarios.js'):root.DesignScenarios);
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.DesignStudio=api;
-})(typeof globalThis!=='undefined'?globalThis:this,function(){
+})(typeof globalThis!=='undefined'?globalThis:this,function(extra){
   'use strict';
   const storageKey='sd-design-studio-v1';
-  let liveState=null;
+  let liveState=null,liveOpen=null,pendingScenario=null;
+  function open(id){
+    if(!scenarios.some(s=>s.id===id))return false;
+    pendingScenario=id;
+    return liveOpen?liveOpen(id):true;
+  }
   function localDay(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
   function snapshot(){
     let state=liveState;
     if(!state){try{const stored=JSON.parse(globalThis.localStorage.getItem(storageKey)||'null');if(stored&&typeof stored==='object'&&!Array.isArray(stored)&&stored.drafts&&typeof stored.drafts==='object'&&!Array.isArray(stored.drafts)&&scenarios.some(s=>s.id===stored.selected))state=stored;}catch(e){}}
-    return JSON.parse(JSON.stringify(state||{selected:'llm',drafts:{}}));
+    return JSON.parse(JSON.stringify(state||{selected:'redirect',drafts:{}}));
   }
   const stages=[{id:'normal',title:'正常流量'},{id:'peak',title:'流量尖峰'},{id:'failure',title:'尖峰中故障'}];
   const field=(key,label,value,min,max,step=1)=>({key,label,value,min,max,step});
@@ -164,10 +169,46 @@
       }
     }
   ];
+  if(extra)scenarios.push(...extra.scenarios);
+  const baseSources={
+    redirect:[{title:'Redis：快取失效與 client-side caching',url:'https://redis.io/docs/latest/develop/clients/client-side-caching/'}],
+    orders:[{title:'Apache Kafka：持久日誌與傳遞語意',url:'https://kafka.apache.org/design/'}],
+    rag:[{title:'RAG 原始研究',url:'https://arxiv.org/abs/2005.11401'}],
+    llm:[{title:'PagedAttention：KV cache 與推論服務',url:'https://arxiv.org/abs/2309.06180'}],
+    training:[{title:'ZeRO：模型狀態分片',url:'https://arxiv.org/abs/1910.02054'}],
+    recommendation:[{title:'Google：候選生成與推薦排序',url:'https://research.google/pubs/deep-neural-networks-for-youtube-recommendations/'}]
+  };
+  for(const s of scenarios)if(baseSources[s.id])s.sources=baseSources[s.id];
+  const chapterMap={
+    redirect:[1,2,3,5,15],orders:[4,6,9,10,11],rag:[5,16,20,22],llm:[2,3,12,19,22,24],training:[3,6,10,18],recommendation:[13,17,23],
+    chat:[4,8,9,11],feed:[4,5,8,11],collab:[4,7,9],search:[7,9,16,23],pipeline:[6,7,9,10],video:[3,8,10],filesync:[4,7,9],
+    'rate-limit':[5,12,13],ticketing:[2,7,9,12],payments:[5,7,9],webhooks:[4,9,13],observability:[2,7,14,16,22],scheduler:[6,9,12,21],geo:[7,11,17]
+  };
+  for(const s of scenarios)s.relatedChapters=[...new Set([s.chapter,...(chapterMap[s.id]||[]).map(n=>'chapter-'+String(n).padStart(2,'0'))])];
+  const reasoningFields=[
+    {key:'requirements',label:'需求與範圍',prompt:'誰會使用？寫出流量、延遲、資料正確性與成本門檻。'},
+    {key:'estimate',label:'估算與單位',prompt:'列出最關鍵的算式、單位與故障後存活容量。'},
+    {key:'decisions',label:'設計取捨',prompt:'為什麼選這個配置？比較另一個可行方案，說出代價。'},
+    {key:'failure',label:'故障與恢復',prompt:'選一個故障，寫出接受、持久化、回應與重試的順序。'},
+    {key:'validation',label:'實測與上線',prompt:'用什麼負載、指標與失敗門檻驗證？何時停止放量或回退？'}
+  ];
+  function portfolio(state=snapshot()){
+    return scenarios.filter(s=>state.drafts&&state.drafts[s.id]).map(s=>{
+      const d=state.drafts[s.id],reasoning=Object.assign({},d.reasoning||{});
+      if(!reasoning.decisions&&d.notes)reasoning.decisions=d.notes;
+      return {id:s.id,title:s.title,chapter:s.chapter,relatedChapters:s.relatedChapters.slice(),values:Object.assign({},d.values||{}),results:JSON.parse(JSON.stringify(d.results||{})),notes:d.notes||'',reasoning,assisted:!!d.assisted,updatedAt:d.updatedAt||0};
+    });
+  }
+  function critique(id,values,results={},reasoning={}){
+    const s=find(id),tested=stages.filter(st=>results[st.id]&&results[st.id].valid);
+    const failed=tested.flatMap(st=>evaluate(id,values,st.id).checks.filter(c=>!c.pass).map(c=>({stage:stageLabel(id,st.id),label:c.label,actual:c.actual,target:c.target,fix:c.fix,lesson:c.lesson})));
+    return {tested:tested.length,totalStages:stages.length,failed,missing:reasoningFields.filter(f=>!String(reasoning[f.key]||'').trim()).map(f=>({key:f.key,label:f.label,prompt:f.prompt})),prompts:s.notes.slice(),sources:(s.sources||[]).map(x=>({...x}))};
+  }
   function fmt(n){return Number.isFinite(n)?Number(n.toFixed(2)).toLocaleString('en-US',{maximumFractionDigits:2}):'無法追平';}
   function percent(n){return Number.isFinite(n)?fmt(n*100)+'%':'容量不足';}
   function metric(label,value,unit){return {label,value,unit};}
   function check(id,label,pass,actual,target,fix,lesson){return {id,label,pass:!!pass,actual,target,fix,lesson};}
+  function architecture(id,raw){const s=find(id),values=Object.fromEntries(s.fields.map(f=>[f.key,Number(raw&&raw[f.key])]));return s.architecture(values);}
   function defaults(id){const s=find(id);return Object.fromEntries(s.fields.map(f=>[f.key,f.value]));}
   function find(id){const s=scenarios.find(x=>x.id===id);if(!s)throw new Error('未知的設計情境。');return s;}
   function evaluate(id,raw,stage='normal'){
@@ -186,7 +227,7 @@
     return Object.assign({valid:true,id,stage,values:v,passed:passCount===r.checks.length,score:passCount/r.checks.length},r);
   }
   function allStages(id,values){return Object.fromEntries(stages.map(s=>[s.id,evaluate(id,values,s.id)]));}
-  function exportMarkdown(id,values,results,notes){
+  function exportMarkdown(id,values,results,notes,reasoning={}){
     const s=find(id);
     let out='# '+s.title+'\n\n'+s.brief+'\n\n## 工作負載與假設\n\n'+s.assumptions+'\n\n## 我的設計\n\n';
     for(const f of s.fields){const option=f.options&&f.options.find(o=>o.value===Number(values[f.key]));out+='- '+f.label+'：'+(option?option.label:values[f.key])+'\n';}
@@ -194,6 +235,8 @@
     for(const stage of stages){const r=results&&results[stage.id];out+='| '+stageLabel(s.id,stage.id)+' | '+(r?(r.passed?'通過':'需修改'):'尚未測試')+' | '+(r&&r.valid?r.checks.filter(c=>c.pass).length+' / '+r.checks.length:'—')+' |\n';}
     for(const stage of stages){const r=results&&results[stage.id];if(r&&r.valid){out+='\n### '+stageLabel(s.id,stage.id)+'\n\n';for(const c of r.checks)out+='- '+(c.pass?'通過':'需修改')+'：'+c.label+'，'+c.actual+'；目標 '+c.target+(c.pass?'':'。'+c.fix)+'\n';}}
     out+='\n## 設計取捨\n\n'+(notes&&notes.trim()?notes.trim():'尚未填寫。')+'\n\n## 延伸驗證\n\n'+s.notes.map(x=>'- '+x).join('\n')+'\n\n教材：#'+s.lesson+'\n';
+    out+='\n## 設計推理\n\n'+reasoningFields.filter(f=>f.key!=='decisions').map(f=>'### '+f.label+'\n\n'+String(reasoning[f.key]||(f.key==='decisions'?notes:'')||'尚未填寫。')).join('\n\n')+'\n';
+    if(s.sources&&s.sources.length)out+='\n## 原始資料\n\n'+s.sources.map(r=>'- ['+r.title+']('+r.url+')').join('\n')+'\n';
     return out;
   }
   function stageLabel(id,stage){if(id==='training')return {normal:'正常訓練',peak:'慢網路',failure:'故障與恢復'}[stage];return stages.find(x=>x.id===stage).title;}
@@ -203,29 +246,35 @@
     container.dataset.designMounted='true';
     container.classList.add('design-studio');
     const doc=container.ownerDocument,win=doc.defaultView;
-    let saved={selected:'llm',drafts:{}},storageIssue=false;
+    let saved={selected:'redirect',drafts:{}},storageIssue=false;
     try{const stored=JSON.parse(win.localStorage.getItem(storageKey)||'null');if(stored&&typeof stored==='object'&&stored.drafts&&typeof stored.drafts==='object')saved=stored;}catch(e){storageIssue=true;}
-    let current=scenarios.some(s=>s.id===saved.selected)?saved.selected:'llm';
-    let result=null;
+    let current=scenarios.some(s=>s.id===saved.selected)?saved.selected:'redirect';
+    const requested=pendingScenario||new win.URLSearchParams(win.location.search).get('scenario');if(scenarios.some(s=>s.id===requested))current=requested;
+    let result=null,architectureInstance=null;
     function draft(){if(!saved.drafts[current]||typeof saved.drafts[current]!=='object')saved.drafts[current]={values:defaults(current),stage:'normal',results:{},notes:'',assisted:false};
-      const d=saved.drafts[current];d.values=Object.assign(defaults(current),d.values);if(!stages.some(s=>s.id===d.stage))d.stage='normal';if(!d.results||typeof d.results!=='object')d.results={};if(d.assisted&&!d.assistedOn)d.assistedOn=localDay();return d;}
-    function save(){saved.selected=current;liveState=saved;try{win.localStorage.setItem(storageKey,JSON.stringify(saved));storageIssue=false;}catch(e){storageIssue=true;}const status=container.querySelector('.ds-save-status');if(status)status.textContent=storageIssue?'草稿暫存於本頁；可匯出設計保存。':'草稿已保存';}
+      const d=saved.drafts[current];d.values=Object.assign(defaults(current),d.values);if(!stages.some(s=>s.id===d.stage))d.stage='normal';if(!d.results||typeof d.results!=='object')d.results={};if(!d.reasoning||typeof d.reasoning!=='object'||Array.isArray(d.reasoning))d.reasoning={};if(d.notes&&!d.reasoning.decisions)d.reasoning.decisions=d.notes;if(d.assisted&&!d.assistedOn)d.assistedOn=localDay();return d;}
+    function save(touch=true){if(touch)draft().updatedAt=Date.now();saved.selected=current;liveState=saved;try{win.localStorage.setItem(storageKey,JSON.stringify(saved));storageIssue=false;}catch(e){storageIssue=true;}const status=container.querySelector('.ds-save-status');if(status)status.textContent=storageIssue?'草稿暫存於本頁；可匯出設計保存。':'草稿已保存';}
     function render(){
+      if(architectureInstance){architectureInstance.destroy();architectureInstance=null;}
       const s=find(current),d=draft();
       for(const st of stages){if(d.results[st.id]&&d.results[st.id].valid)d.results[st.id]=evaluate(current,d.values,st.id);}
       const oldResult=d.results[d.stage];result=oldResult&&oldResult.valid?evaluate(current,d.values,d.stage):null;
       container.innerHTML='<div class="ds-heading"><div><p class="ds-eyebrow">工程專題</p><h2>設計、驗算、修到過關</h2></div><span class="ds-save-status" role="status">'+(storageIssue?'草稿暫存於本頁；可匯出設計保存。':'草稿已保存')+'</span></div>'+
-        '<label class="ds-picker-label" for="ds-scenario">選擇專題<select id="ds-scenario" class="ds-picker">'+scenarios.map(x=>'<option value="'+x.id+'"'+(x.id===current?' selected':'')+'>'+esc(x.title)+(x.capstone?' · 綜合專題':'')+'</option>').join('')+'</select></label>'+
-        '<section class="ds-brief" aria-labelledby="ds-project-title"><div class="ds-brief-top"><h3 id="ds-project-title">'+esc(s.title)+'</h3><span>'+s.minutes+' 分鐘</span></div><p>'+esc(s.brief)+'</p><details><summary>情境數據與模型</summary><p>'+esc(s.assumptions)+'</p></details><a class="ds-lesson" href="#'+s.lesson+'">閱讀相關知識</a></section>'+
+        '<nav class="ds-quick-nav" aria-label="專題快速導覽"><button type="button" data-ds-jump="config">參數</button><button type="button" data-ds-jump="result">結果</button><button type="button" data-ds-jump="reasoning">設計推理</button><button type="button" data-ds-jump="architecture">自由架構</button></nav>'+
+        '<label class="ds-picker-label" for="ds-scenario">選擇專題<select id="ds-scenario" class="ds-picker">'+[...new Set(scenarios.map(x=>x.category||'核心與 AI 系統'))].map(group=>'<optgroup label="'+esc(group)+'">'+scenarios.filter(x=>(x.category||'核心與 AI 系統')===group).map(x=>'<option value="'+x.id+'"'+(x.id===current?' selected':'')+'>'+esc(x.title)+(x.capstone?' · 綜合專題':'')+'</option>').join('')+'</optgroup>').join('')+'</select></label>'+
+        '<section class="ds-brief" aria-labelledby="ds-project-title"><div class="ds-brief-top"><h3 id="ds-project-title">'+esc(s.title)+'</h3><span>'+s.minutes+' 分鐘</span></div><p>'+esc(s.brief)+'</p><details><summary>情境數據與模型</summary><p>'+esc(s.assumptions)+'</p></details><a class="ds-lesson" href="#'+s.lesson+'">閱讀相關知識</a>'+(s.sources&&s.sources.length?'<details class="ds-sources"><summary>原始資料</summary><ul>'+s.sources.map(r=>'<li><a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">'+esc(r.title)+'</a></li>').join('')+'</ul></details>':'')+'</section>'+
         '<nav class="ds-stages" aria-label="專題驗收階段">'+stages.map((st,i)=>'<button type="button" data-ds-stage="'+st.id+'"'+(d.stage===st.id?' aria-current="step"':'')+'><span>'+(i+1)+'</span>'+esc(stageLabel(current,st.id))+'<strong data-ds-stage-status="'+st.id+'">'+(d.results[st.id]&&d.results[st.id].passed?'通過':'待驗收')+'</strong></button>').join('')+'</nav>'+
         '<div class="ds-workspace"><section class="ds-design" aria-labelledby="ds-config-heading"><h4 id="ds-config-heading">配置</h4><form class="ds-form" novalidate>'+s.fields.map(f=>{
           const value=d.values[f.key];return '<label for="ds-field-'+f.key+'">'+esc(f.label)+(f.options?'<select id="ds-field-'+f.key+'" name="'+f.key+'">'+f.options.map(o=>'<option value="'+o.value+'"'+(Number(value)===o.value?' selected':'')+'>'+esc(o.label)+'</option>').join('')+'</select>':'<input id="ds-field-'+f.key+'" name="'+f.key+'" inputmode="decimal" type="number" min="'+f.min+'" max="'+f.max+'" step="'+f.step+'" value="'+esc(value)+'">')+'</label>';
         }).join('')+'<div class="ds-actions"><button class="button" type="submit">測試這個設計</button><button type="button" data-ds-action="reset">重新設計</button></div></form>'+
-        '<div class="ds-architecture" aria-label="目前架構">'+s.architecture(d.values).map(x=>'<span>'+esc(x)+'</span>').join('')+'</div></section>'+
+        '<div class="ds-architecture" aria-label="目前架構">'+architecture(current,d.values).map(x=>'<span>'+esc(x)+'</span>').join('')+'</div></section>'+
         '<section class="ds-results" aria-labelledby="ds-results-heading"><h4 id="ds-results-heading">驗收結果</h4><div class="ds-result-body"></div></section></div>'+
         '<section class="ds-notebook"><label for="ds-notes">設計取捨<textarea id="ds-notes" rows="4" placeholder="為什麼選這個配置？下一個要實測的假設是什麼？">'+esc(d.notes||'')+'</textarea></label><details><summary>追問與延伸驗證</summary><ul>'+s.notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul></details>'+
+        '<details class="ds-reasoning"><summary>需求、估算與故障推演</summary><div class="ds-reasoning-fields">'+reasoningFields.filter(f=>f.key!=='decisions').map(f=>'<label for="ds-reasoning-'+f.key+'">'+esc(f.label)+'<textarea id="ds-reasoning-'+f.key+'" data-ds-reasoning="'+f.key+'" rows="3" placeholder="'+esc(f.prompt)+'">'+esc(d.reasoning[f.key]||'')+'</textarea></label>').join('')+'</div></details><button type="button" class="ds-review-button" data-ds-action="critique">檢視設計與追問</button><div class="ds-critique" aria-live="polite"></div>'+
         '<div class="ds-actions"><button type="button" data-ds-action="export">匯出設計與測試結果</button><button type="button" data-ds-action="baseline">設為比較基準</button></div><details class="ds-reference"><summary>參考設計與取捨</summary><p>將範例帶入三個階段，觀察每一項門檻。</p><dl>'+s.fields.map(f=>{const val=s.reference[f.key],opt=f.options&&f.options.find(o=>o.value===val);return '<div><dt>'+esc(f.label)+'</dt><dd>'+esc(opt?opt.label:val)+'</dd></div>';}).join('')+'</dl><button type="button" data-ds-action="reference">套用參考設計</button></details></section>';
-      bind();renderResult();save();
+      const architectureHost=doc.createElement('section');architectureHost.id='ds-open-architecture';container.append(architectureHost);
+      if(win.ArchitectureWorkbench)architectureInstance=win.ArchitectureWorkbench.mount(architectureHost,{state:d.architecture,scenario:current,onChange:value=>{d.architecture=value;save();},onAttempt:(evaluation,value)=>{if(evaluation.valid)win.dispatchEvent(new win.CustomEvent('course:attempt',{detail:{id:'architecture-'+current,skill:find(current).skill,chapter:find(current).chapter,score:evaluation.score,passed:evaluation.passed,kind:'design',assisted:!!value.assisted}}));}});
+      bind();renderResult();save(false);
     }
     function renderResult(message){
       const s=find(current),d=draft(),body=container.querySelector('.ds-result-body');
@@ -246,11 +295,13 @@
     function invalidate(){
       const d=draft();for(const field of find(current).fields){d.values[field.key]=container.querySelector('[name="'+field.key+'"]').value;}
       d.results={};result=null;save();
-      container.querySelector('.ds-architecture').innerHTML=find(current).architecture(d.values).map(x=>'<span>'+esc(x)+'</span>').join('');
+      container.querySelector('.ds-critique').textContent='';
+      container.querySelector('.ds-architecture').innerHTML=architecture(current,d.values).map(x=>'<span>'+esc(x)+'</span>').join('');
       renderResult('配置已修改，重新測試後更新結果。');
     }
     function bind(){
       const d=draft();
+      container.querySelectorAll('[data-ds-jump]').forEach(b=>b.onclick=()=>{const target=b.dataset.dsJump==='config'?container.querySelector('.ds-design'):b.dataset.dsJump==='result'?container.querySelector('.ds-results'):b.dataset.dsJump==='reasoning'?container.querySelector('.ds-notebook'):container.querySelector('#ds-open-architecture');if(target){target.scrollIntoView({block:'start'});const focus=target.querySelector('h3,h4,textarea,button,input,select,summary');if(focus){if(!focus.matches('textarea,button,input,select,summary'))focus.setAttribute('tabindex','-1');focus.focus({preventScroll:true});}}});
       container.querySelector('.ds-picker').addEventListener('change',e=>{current=e.target.value;save();render();});
       container.querySelectorAll('[data-ds-stage]').forEach(button=>button.addEventListener('click',()=>{d.stage=button.dataset.dsStage;save();render();}));
       const form=container.querySelector('.ds-form');
@@ -266,7 +317,8 @@
         const aggregate=stages.reduce((sum,st)=>sum+(d.results[st.id]&&d.results[st.id].valid?d.results[st.id].score:0),0)/stages.length;
         win.dispatchEvent(new win.CustomEvent('course:attempt',{detail:{id:'design-'+current,skill:find(current).skill,chapter:find(current).chapter,score:aggregate,passed:completed,kind:'design',assisted:!!d.assisted,stage:d.stage}}));
       });
-      container.querySelector('#ds-notes').addEventListener('input',e=>{d.notes=e.target.value;save();});
+      container.querySelector('#ds-notes').addEventListener('input',e=>{d.notes=e.target.value;d.reasoning.decisions=d.notes;save();});
+      container.querySelectorAll('[data-ds-reasoning]').forEach(input=>input.addEventListener('input',()=>{d.reasoning[input.dataset.dsReasoning]=input.value;save();}));
       const reference=container.querySelector('.ds-reference');
       const markAssisted=()=>{d.assisted=true;d.assistedOn=localDay();save();};
       reference.querySelector('summary').addEventListener('click',()=>{if(!reference.open)markAssisted();});
@@ -280,15 +332,24 @@
           if(!checked.valid){result=checked;renderResult();return;}
           d.baseline=Object.assign({},d.values);save();renderResult('比較基準已更新，修改配置後可查看差異。');
         }
+        if(action==='critique'){
+          const review=critique(current,d.values,d.results,d.reasoning),box=container.querySelector('.ds-critique');
+          box.innerHTML='<h4>設計討論</h4><p>'+review.tested+' / 3 階段已有測試結果。</p>'+
+            (review.failed.length?'<ul>'+review.failed.map(f=>'<li><strong>'+esc(f.stage+'・'+f.label)+'</strong>：'+esc(f.actual+'；目標 '+f.target)+'<p>'+esc(f.fix)+'</p></li>').join('')+'</ul>':review.tested===3?'<p>三個階段的數值門檻均通過。用下列追問檢查你的假設與恢復流程。</p>':'<p>先測試尚未完成的階段，確認流量與故障條件。</p>')+
+            (review.missing.length?'<h5>補完整的推理</h5><ul>'+review.missing.map(f=>'<li><strong>'+esc(f.label)+'</strong>：'+esc(f.prompt)+'</li>').join('')+'</ul>':'')+
+            '<h5>架構追問</h5><ol>'+review.prompts.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ol><p class="ds-review-note">數值結果由模型計算；設計理由依追問自評，保留在匯出的作品中。</p>';
+          box.scrollIntoView({block:'nearest'});
+        }
         if(action==='export'){
-          const markdown=exportMarkdown(current,d.values,d.results,d.notes);
+          const markdown=exportMarkdown(current,d.values,d.results,d.notes,d.reasoning)+(d.architecture?'\n\n## 自由架構與故障演練\n\n```json\n'+JSON.stringify(d.architecture,null,2)+'\n```\n':'');
           const blob=new win.Blob([markdown],{type:'text/markdown;charset=utf-8'}),url=win.URL.createObjectURL(blob),link=doc.createElement('a');
           link.href=url;link.download='system-design-'+current+'.md';doc.body.append(link);link.click();link.remove();win.setTimeout(()=>win.URL.revokeObjectURL(url),1000);
         }
       }));
     }
-    win.addEventListener('course:import',()=>{try{const restored=JSON.parse(win.localStorage.getItem(storageKey)||'null');saved=restored&&typeof restored==='object'&&restored.drafts?restored:{selected:'llm',drafts:{}};current=scenarios.some(s=>s.id===saved.selected)?saved.selected:'llm';result=null;render();}catch(e){storageIssue=true;render();}});
+    win.addEventListener('course:import',()=>{try{const restored=JSON.parse(win.localStorage.getItem(storageKey)||'null');saved=restored&&typeof restored==='object'&&restored.drafts?restored:{selected:'redirect',drafts:{}};current=scenarios.some(s=>s.id===saved.selected)?saved.selected:'redirect';result=null;render();}catch(e){storageIssue=true;render();}});
+    liveOpen=id=>{current=id;save();render();return true;};
     render();
   }
-  return {scenarios,stages,defaults,evaluate,allStages,exportMarkdown,mount,snapshot,storageKey};
+  return {scenarios,stages,defaults,evaluate,allStages,exportMarkdown,mount,open,snapshot,storageKey,portfolio,critique,reasoningFields,architecture};
 });

@@ -3,12 +3,14 @@
   const $ = id => document.getElementById(id);
   const meta = JSON.parse($('course-meta').textContent);
   const validChapters = new Set(meta.map(ch => ch.id));
+  const validUnits = new Set(meta.flatMap(ch => ch.topics.map(t => t.id)));
+  let currentUnit = null;
   const storageKey = 'system-design-textbook-v1';
   const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
   let current = null, saveTimer, storageAvailable = true, pendingSearchTarget = null;
   let activeLab = 'lab-sd-cache', printing = false;
   const dialogFocus = new Map();
-  let state = {theme: 'system', bookmarks: [], completed: [], progress: {}, last: null};
+  let state = {theme: 'system', bookmarks: [], completed: [], unitRead: {}, bookmarkEdits: {}, lastAt: 0, progress: {}, last: null};
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
     if (saved && typeof saved === 'object') {
@@ -20,6 +22,16 @@
           if (typeof value === 'number' && Number.isFinite(value)) state.progress[id] = Math.max(0, Math.min(100, value));
         }
       }
+      state.lastAt = Number(saved.lastAt) || 0;
+      for (const [id, value] of Object.entries(saved.unitRead || {})) {
+        if (validUnits.has(id) && value && typeof value.done === 'boolean' && Number.isFinite(value.when)) state.unitRead[id] = {done: value.done, when: value.when};
+      }
+      if (!saved.unitRead) for (const chapter of meta.filter(ch => state.completed.includes(ch.id))) {
+        for (const unit of chapter.topics) state.unitRead[unit.id] = {done: true, when: 0};
+      }
+      for (const [id, value] of Object.entries(saved.bookmarkEdits || {})) {
+        if (validChapters.has(id) && value && typeof value.saved === 'boolean' && Number.isFinite(value.when)) state.bookmarkEdits[id] = value;
+      }
       // Keep the original reader's state key and {chapter, anchor} resume shape.
       const last = typeof saved.last === 'string' ? {chapter: $(saved.last)?.closest('article')?.id, anchor: saved.last} : saved.last;
       if (last && validChapters.has(last.chapter)) {
@@ -28,8 +40,31 @@
       }
     }
   } catch (_) { storageAvailable = false; }
+  function mergeReader(saved) {
+    if (saved && typeof saved === 'object') {
+      const incoming = {
+        ...saved,
+        bookmarks: (Array.isArray(saved.bookmarks) ? saved.bookmarks : []).filter(id => validChapters.has(id)),
+        unitRead: Object.fromEntries(Object.entries(saved.unitRead || {}).filter(([id, value]) => validUnits.has(id) && value && typeof value.done === 'boolean' && Number.isFinite(value.when))),
+        bookmarkEdits: Object.fromEntries(Object.entries(saved.bookmarkEdits || {}).filter(([id, value]) => validChapters.has(id) && value && typeof value.saved === 'boolean' && Number.isFinite(value.when))),
+        progress: Object.fromEntries(Object.entries(saved.progress || {}).filter(([id, value]) => validChapters.has(id) && typeof value === 'number' && Number.isFinite(value)).map(([id, value]) => [id, Math.max(0, Math.min(100, value))]))
+      };
+      const last = typeof incoming.last === 'string' ? {chapter: $(incoming.last)?.closest('article')?.id, anchor: incoming.last} : incoming.last;
+      if (last && validChapters.has(last.chapter)) {
+        incoming.last = {chapter: last.chapter, anchor: typeof last.anchor === 'string' && $(last.anchor)?.closest('article')?.id === last.chapter ? last.anchor : last.chapter};
+      } else {delete incoming.last; incoming.lastAt = 0;}
+      state = window.ProgressTransfer.reader(state, incoming);
+    }
+    state.completed = meta.filter(ch => ch.topics.length && ch.topics.every(t => state.unitRead[t.id]?.done)).map(ch => ch.id);
+  }
   function save() {
-    try { localStorage.setItem(storageKey, JSON.stringify(state)); storageAvailable = true; }
+    try {
+      const raw = localStorage.getItem(storageKey);
+      let saved = null; try {saved = JSON.parse(raw || 'null');} catch (_) {}
+      mergeReader(saved);
+      localStorage.setItem(storageKey, JSON.stringify(state)); storageAvailable = true;
+      window.dispatchEvent(new CustomEvent('course:saved'));
+    }
     catch (_) { storageAvailable = false; }
     $('storage-note').hidden = storageAvailable;
     if (!storageAvailable) $('storage-note').textContent = '瀏覽器無法保存資料，關閉後會遺失本次進度。';
@@ -39,10 +74,11 @@
     $('theme-select').value = state.theme;
   }
   function refreshProgress() {
-    const count = state.completed.length;
+    const count = Object.values(state.unitRead).filter(u => u.done).length;
+    $('course-progress').max = validUnits.size;
     $('course-progress').value = count;
-    $('course-progress').textContent = `${count} / ${meta.length}`;
-    $('course-progress-text').textContent = `${count} / ${meta.length}`;
+    $('course-progress').textContent = `${count} / ${validUnits.size}`;
+    $('course-progress-text').textContent = `${count} / ${validUnits.size}`;
     $('bookmark-count').textContent = state.bookmarks.length;
     document.querySelectorAll('.chapter-link[data-chapter]').forEach(link => {
       const completed = state.completed.includes(link.dataset.chapter);
@@ -51,11 +87,11 @@
       link.setAttribute('aria-label', `${link.textContent.replace('✓', '').trim()}${completed ? '，已完成' : ''}`);
     });
     if (current) {
-      const bookmarked = state.bookmarks.includes(current.id), complete = state.completed.includes(current.id);
+      const bookmarked = state.bookmarks.includes(current.id), complete = !!state.unitRead[currentUnit]?.done;
       $('bookmark-button').setAttribute('aria-pressed', String(bookmarked));
       $('bookmark-button').querySelector('span').textContent = bookmarked ? '已加入書籤' : '加入書籤';
       $('complete-button').setAttribute('aria-pressed', String(complete));
-      $('complete-button').querySelector('span').textContent = complete ? '本章已完成' : '完成本章';
+      $('complete-button').querySelector('span').textContent = complete ? '本節已讀完' : '標記讀完';
     }
     if (state.last) {
       const chapter = meta.find(c => c.id === state.last.chapter);
@@ -68,8 +104,16 @@
   }
   function toggleProgress(key) {
     if (!current) return;
+    if (key === 'completed') {
+      if (!currentUnit) return;
+      state.unitRead[currentUnit] = {done: !state.unitRead[currentUnit]?.done, when: Date.now()};
+      save(); refreshProgress();
+      document.dispatchEvent(new CustomEvent('course:reading-progress'));
+      return;
+    }
     const index = state[key].indexOf(current.id);
     if (index === -1) state[key].push(current.id); else state[key].splice(index, 1);
+    state.bookmarkEdits[current.id] = {saved: index === -1, when: Date.now()};
     save(); refreshProgress();
   }
   function setDrawer(open, restoreFocus = true) {
@@ -103,11 +147,13 @@
     for (const topic of current.topics) {
       if (!$(topic.id).closest('[hidden]') && $(topic.id).getBoundingClientRect().top <= 150) anchor = topic.id;
     }
-    state.last = {chapter: current.id, anchor};
+    if (state.last?.chapter !== current.id || state.last?.anchor !== anchor) {
+      state.last = {chapter: current.id, anchor}; state.lastAt = Date.now();
+    }
   }
   function route() {
     const hash = safeHash();
-    let target = $(hash || 'course-home');
+    let target = $(hash || 'learning-hub');
     if (!target || target.closest('dialog')) target = $('course-home');
     if (pendingSearchTarget?.id === hash) target = pendingSearchTarget.node;
     pendingSearchTarget = null;
@@ -144,12 +190,14 @@
         link.querySelector('strong').textContent = next ? `${next.number} ${next.short}` : '首頁';
         link.querySelector('span').textContent = next ? (id === 'prev-chapter' ? '上一章' : '下一章') : '回到首頁';
       }
-      state.last = {chapter: current.id, anchor: hash || current.id}; save();
+      state.last = {chapter: current.id, anchor: hash || current.id};
     } else document.title = '系統設計';
     if (window.CourseReader) {
       target = window.CourseReader.show(current, target);
-      if (current) { state.last = {chapter: current.id, anchor: target.id || target.closest('.lesson-unit')?.dataset.lesson || current.id}; save(); }
+      if (current) { state.last = {chapter: current.id, anchor: target.id || target.closest('.lesson-unit')?.dataset.lesson || current.id}; }
     }
+    currentUnit = current ? target.closest('.lesson-unit')?.dataset.lesson || current.topics[0]?.id : null;
+    if (current) {state.lastAt = Date.now(); save();}
     window.CourseTraining?.route(target, current);
     refreshProgress();
     if ($('sidebar').classList.contains('is-open')) setDrawer(false, false);
@@ -271,6 +319,13 @@
       else if (!event.shiftKey && document.activeElement === focusable.at(-1)) {event.preventDefault(); focusable[0].focus();}
     }
   });
+  window.addEventListener('storage', event => {
+    if (event.key !== storageKey || !event.newValue) return;
+    try {
+      mergeReader(JSON.parse(event.newValue)); refreshProgress();
+      document.dispatchEvent(new CustomEvent('course:reading-progress'));
+    } catch (_) {}
+  });
   window.addEventListener('hashchange', route);
   window.addEventListener('scroll', trackReading, {passive: true});
   let replacingProgress = false;
@@ -279,6 +334,7 @@
   window.addEventListener('resize', () => {if (!window.matchMedia('(max-width: 900px)').matches && $('sidebar').classList.contains('is-open')) setDrawer(false, false);});
   window.addEventListener('beforeprint', beforePrint);
   window.addEventListener('afterprint', afterPrint);
+  document.addEventListener('course:route', event => {if (event.detail?.chapter) {currentUnit = event.detail.unit; refreshProgress();}});
   window.CourseReaderState = {snapshot: () => JSON.parse(JSON.stringify(state))};
   document.body.classList.remove('no-js'); document.body.classList.add('js');
   window.SystemDesignSimulation?.init(document);

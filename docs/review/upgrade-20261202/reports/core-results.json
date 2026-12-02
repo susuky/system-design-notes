@@ -1,0 +1,138 @@
+{
+  "course": "system-design-notes",
+  "phase": "core-and-content",
+  "results": [
+    {
+      "test": "test_ai_labs.js",
+      "command": [
+        "node",
+        "tests/test_ai_labs.js"
+      ],
+      "exit_code": 0,
+      "seconds": 0.05,
+      "log": "reports/test_ai_labs.js.log"
+    },
+    {
+      "test": "test_design_studio.js",
+      "command": [
+        "node",
+        "tests/test_design_studio.js"
+      ],
+      "exit_code": 0,
+      "seconds": 0.09,
+      "log": "reports/test_design_studio.js.log"
+    },
+    {
+      "test": "test_labs.js",
+      "command": [
+        "node",
+        "tests/test_labs.js"
+      ],
+      "exit_code": 0,
+      "seconds": 5.14,
+      "log": "reports/test_labs.js.log"
+    },
+    {
+      "test": "test_learning_experience.js",
+      "command": [
+        "node",
+        "tests/test_learning_experience.js"
+      ],
+      "exit_code": 0,
+      "seconds": 3.56,
+      "log": "reports/test_learning_experience.js.log"
+    },
+    {
+      "test": "test_progress_transfer.js",
+      "command": [
+        "node",
+        "tests/test_progress_transfer.js"
+      ],
+      "exit_code": 0,
+      "seconds": 0.05,
+      "log": "reports/test_progress_transfer.js.log"
+    },
+    {
+      "test": "test_scenes.js",
+      "command": [
+        "node",
+        "tests/test_scenes.js"
+      ],
+      "exit_code": 0,
+      "seconds": 0.14,
+      "log": "reports/test_scenes.js.log"
+    },
+    {
+      "test": "test_simulations.js",
+      "command": [
+        "node",
+        "tests/test_simulations.js"
+      ],
+      "exit_code": 0,
+      "seconds": 0.05,
+      "log": "reports/test_simulations.js.log"
+    },
+    {
+      "test": "test_training.js",
+      "command": [
+        "node",
+        "tests/test_training.js"
+      ],
+      "exit_code": 0,
+      "seconds": 0.05,
+      "log": "reports/test_training.js.log"
+    },
+    {
+      "test": "test_architecture_workbench.js",
+      "command": [
+        "node",
+        "tests/test_architecture_workbench.js"
+      ],
+      "exit_code": 0,
+      "seconds": 0.11,
+      "log": "reports/test_architecture_workbench.js.log"
+    },
+    {
+      "test": "test_content.py",
+      "command": [
+        "C:\\Users\\hpisj\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Local\\webcodex-windows\\harness\\.venv\\Scripts\\python.exe",
+        "tests/test_content.py",
+        "--html",
+        "index.html"
+      ],
+      "exit_code": 0,
+      "seconds": 0.52,
+      "log": "reports/test_content.py.log"
+    },
+    {
+      "test": "build.py",
+      "command": [
+        "C:\\Users\\hpisj\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Local\\webcodex-windows\\harness\\.venv\\Scripts\\python.exe",
+        "build.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.31,
+      "log": "reports/build.py.log"
+    },
+    {
+      "test": "test_build.py",
+      "command": [
+        "C:\\Users\\hpisj\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Local\\webcodex-windows\\harness\\.venv\\Scripts\\python.exe",
+        "tests/test_build.py"
+      ],
+      "exit_code": 0,
+      "seconds": 8.12,
+      "log": "reports/test_build.py.log"
+    },
+    {
+      "test": "test_dom.mjs",
+      "command": [
+        "node",
+        "tests/test_dom.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 5.19,
+      "log": "reports/test_dom.mjs.log"
+    }
+  ]
+}

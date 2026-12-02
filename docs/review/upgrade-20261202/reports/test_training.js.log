@@ -1,0 +1,23 @@
+PASS choice rejects missing answer, grades actual selection
+PASS number accepts zero and scientific notation; rejects empty, Infinity and trailing text
+PASS invalid answer creates no progress
+PASS first independent success is due tomorrow
+PASS repeat clicks on the same day do not inflate mastery or move the due date
+PASS early review on another day does not skip scheduled intervals
+PASS three spaced independent retrievals earn retained status
+PASS wrong answer schedules ten-minute relearning and removes retained status
+PASS correct after hint is tracked as assisted and receives short review
+PASS successful relearning on same day schedules tomorrow without earning retention
+PASS due and wrong queues select real evidence, not unattempted cards
+PASS adaptive queue brings weak chapters forward and respects time budget
+PASS AI track and chapter filter are deterministic
+PASS diagnostic samples distinct chapters
+PASS engineering attempt records score zero and distinguishes assisted passes
+PASS export and restore preserve schedule, notes, attempts and active question draft
+PASS wrong course and invalid review state are rejected
+PASS course bank covers every chapter with real feedback and valid anchors
+PASS engineering submissions on different days keep both activities
+PASS option shuffling preserves all original indices and resumes in order
+PASS early retries preserve the scheduled 10-minute retrieval; on-time review advances
+PASS paused practice sessions round-trip with answers, choice order and draft
+{"checks":22,"questions":134,"chapters":24}

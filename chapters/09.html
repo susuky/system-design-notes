@@ -97,4 +97,34 @@ COMMIT;</code></pre>
 <details class="exercise"><summary>lag 下降了，最老未完成工作卻越來越老，該看哪裡？</summary><p>檢查分區內是否有一份大型文件或毒性訊息卡在完成水位前端。lag 是記錄位置的差距，工作成本則可能相差千倍；一起看最老未完成年齡、未完成項目數與估計剩餘處理量。必要時將大型文件切成可追蹤的子工作，並為失敗事件安排明確的終止或隔離路徑。</p></details>
 </section>
 <footer class="references"><h4 id="ch09-sources">來源與延伸閱讀</h4><ol class="sources"><li><a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/">AWS Builders’ Library：Timeouts, retries, and backoff with jitter</a>，逾時覆蓋範圍及重試放大問題。</li><li><a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">AWS Builders’ Library：Making retries safe with idempotent APIs</a>，請求意圖與冪等識別。</li><li><a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2">RFC 9110 §9.2.2</a>，HTTP 冪等方法及自動重試語義。</li><li><a href="https://kafka.apache.org/41/design/design/#message-delivery-semantics">Apache Kafka 4.1 Design：Message Delivery Semantics</a>，producer 冪等性及交易邊界。</li><li><a href="https://kafka.apache.org/41/javadoc/org/apache/kafka/clients/consumer/KafkaConsumer.html">KafkaConsumer API</a>，進度管理及外部 offset 與結果原子保存。</li><li><a href="https://docs.cloud.google.com/pubsub/docs/exactly-once-delivery">Google Cloud Pub/Sub：Exactly-once delivery</a>，區域、訂閱模式及確認保證的適用範圍。</li></ol></footer>
+
+<section class="lesson-unit" data-lesson="c09-consensus-quorum"><h3 id="c09-consensus-quorum">Raft 與 Paxos：網路分成兩半，誰可以提交</h3>
+<p>前置知識是 <a href="#ch09-delivery-guarantees">持久化與交付</a>。共識把一組節點上的命令排成同一份順序。五個投票節點需要三票；分成三個與兩個的網路後，三個那側可以繼續，兩個那側必須停止承諾新的提交。</p>
+<p>Raft 用 term 區分選舉世代。投票者每個 term 最多投一票，還要拒絕日誌落後的候選者。Leader 複寫當前 term 的項目到多數後才推進提交位置。舊 leader 恢復時遇到較高 term 就退位；曾收到但尚未提交的尾端可能被覆寫。</p>
+<p>Paxos 對單一值使用 Prepare／Promise 與 Accept／Accepted。新的提案編號先取得多數承諾，並沿用回覆中編號最高的已接受值；這個規則讓後續多數保留先前選定的值。Multi-Paxos 把同樣原理用於一串槽位，穩定 leader 可減少重複 Prepare。</p>
+<table><caption>設計協調服務時要回答的問題</caption><thead><tr><th>問題</th><th>推導</th></tr></thead><tbody><tr><td>五台能停幾台？</td><td>最多兩台，剩三台仍構成多數。</td></tr><tr><td>讀取舊 leader 的快取可否當最新？</td><td>需要確認 leader 身分及提交讀取位置，例如 ReadIndex；本地舊值可能落後。</td></tr><tr><td>一次把五台全部換掉？</td><td>使用協定的成員變更流程，過渡期維持舊、新配置的多數交集。</td></tr></tbody></table>
+<div class="exercise"><p>A、B、C 已提交第 12 筆，D、E 只有第 11 筆。D 想與 C、E 組成新多數，C 能直接把票投給日誌較舊的 D 嗎？</p><details><summary>看推導</summary><p>Raft 的新舊比較包含最後一筆日誌的 term 與 index。D 若較落後，C 拒絕投票；這讓已提交項目留在未來 leader 的歷史中。</p></details></div>
+<p class="lesson-sources"><a href="https://raft.github.io/raft.pdf">Raft 原論文，章節 5–6</a> · <a href="https://www.microsoft.com/en-us/research/publication/paxos-made-simple/">Lamport：Paxos Made Simple</a></p>
+</section>
+
+<section class="lesson-unit" data-lesson="c09-vector-clocks"><h3 id="c09-vector-clocks">兩個離線編輯，誰先誰後</h3>
+<p>前置知識是 <a href="#ch02-consistency">一致性</a>。牆上時鐘有誤差；向量時鐘比較的是已觀察到的事件。以節點 A、B 的兩個計數器表示版本：本地更新增加自己的計數，接收另一版本時逐項取最大值，再在本地更新時加一。</p>
+<p>版本 X=(2,1)、Y=(2,3)，每個分量都不大於 Y，且至少一個小於，代表 X 是 Y 的因果前身。X=(3,1)、Z=(2,2) 則互不支配，代表並行分支。此時需要業務合併，例如購物車集合聯集、保留兩份文件讓人合併，或用明確的覆寫規則。</p>
+<p>若採 last-write-wins，刪除與新增也要定義衝突語意；時鐘跑快的裝置可能覆蓋較晚發生的編輯。節點越多，完整向量越大，需要有界成員或清理策略；清掉因果資訊會改變能辨認的歷史。</p>
+<div class="exercise"><p>收到 (4,2,1) 與 (3,3,1) 後逐項合併，節點 C 再做一次更新，新向量是多少？</p><details><summary>看推導</summary><p>逐項最大為 (4,3,1)，C 增加自己的分量，得到 (4,3,2)。原本兩個版本是並行變更，合併內容的規則由資料型態決定。</p></details></div>
+<p class="lesson-sources"><a href="https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf">Dynamo 原論文，4.4 Data Versioning</a></p>
+</section>
+
+<section class="lesson-unit" data-lesson="c09-saga-outbox-cdc"><h3 id="c09-saga-outbox-cdc">扣款成功，庫存失敗：把補償也當成工作</h3>
+<p>先讀 <a href="#ch09-when-retry">冪等重試</a>。Saga 把跨服務流程拆成各自可提交的步驟與補償：保留庫存 → 扣款 → 建立出貨；若出貨失敗，就排入退款與釋放庫存。退款可能稍後才成功，因此狀態要包含 compensating、compensated 與人工介入。</p>
+<p>每一步以操作 ID 保存結果，補償也用穩定 ID 去重。退款是另一筆可稽核的交易；原扣款仍保留在歷史。對不可撤銷的寄送或通知，將決策放到可回滾步驟之後，或定義更正流程。</p>
+<p>Outbox 在同一個資料庫交易提交訂單狀態與待發事件，避免「訂單已存、事件沒發」。CDC 從提交日誌讀出 outbox，轉成 broker 訊息。若在發送後、保存來源位置前當機，同一事件會再出現；消費者以 event_id 去重，並以 aggregate_id 分區保存同一訂單的順序。</p>
+<pre><code class="language-sql">BEGIN;
+UPDATE orders SET state = 'paid' WHERE order_id = :id;
+INSERT INTO outbox(event_id, aggregate_id, event_type)
+VALUES (:event_id, :id, 'OrderPaid');
+COMMIT;</code></pre>
+<div class="exercise"><p>CDC 延遲從 2 秒升到 90 秒，付款已成功而出貨還沒開始。使用者看到什麼狀態？你先看哪兩個指標？</p><details><summary>看推導</summary><p>顯示已付款、等待出貨，避免再次扣款。觀察最老未發 outbox 事件年齡與消費端最老未完成事件年齡，判斷積壓在 CDC 還是出貨端。</p></details></div>
+<p class="lesson-sources"><a href="https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html">Debezium：Outbox Event Router</a> · <a href="https://microservices.io/patterns/data/saga.html">Saga pattern：各步驟與補償</a></p>
+</section>
 </article>

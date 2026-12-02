@@ -1,4 +1,3 @@
-/* Original, application-focused system design practice. */
 (function(root,factory){const data=factory();if(typeof module==='object'&&module.exports)module.exports=data;else root.CoursePractice=data;})(typeof globalThis!=='undefined'?globalThis:this,function(){'use strict';return {
   "course": "sd",
   "title": "系統設計訓練",
@@ -998,6 +997,1990 @@
       "answer": 2,
       "explanation": "故障預案要涵蓋剩餘容量、入場政策、替代模型品質及費用，演練時一起驗證。",
       "hint": "剩餘資源能完成多少承諾，應如何分配？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-1",
+      "chapter": "chapter-02",
+      "lesson": "ch02-system-requirements",
+      "skill": "容量估算",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "轉檔任務的期限是300秒，p95排隊45秒、處理210秒、上傳25秒。剩下多少秒可供其他步驟使用？",
+      "answer": 20,
+      "tolerance": 0.01,
+      "explanation": "300−45−210−25=20秒；期限預算要包含排隊與交付。",
+      "hint": "先把三段耗時相加。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-2",
+      "chapter": "chapter-02",
+      "lesson": "ch02-scalability",
+      "skill": "容量估算",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "程式有20%的時間必須串行，其餘80%可完美分給4台。依 Amdahl 定律，加速倍率是多少？",
+      "answer": 2.5,
+      "tolerance": 0.01,
+      "explanation": "加速倍率=1/(0.2+0.8/4)=2.5。串行部分限制整體擴充收益。",
+      "hint": "先算原工作量現在還需要多少比例的時間。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-3",
+      "chapter": "chapter-02",
+      "lesson": "ch02-durability",
+      "skill": "可靠性",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "服務每秒接受80筆寫入，非同步副本落後4秒。若主區域與未複寫資料同時遺失，估計有多少筆已接受寫入處於風險中？",
+      "answer": 320,
+      "tolerance": 0.01,
+      "explanation": "80×4=320筆。這個估算將寫入率與實際複寫落後時間連起來。",
+      "hint": "乘上尚未複寫的時間窗口。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-4",
+      "chapter": "chapter-02",
+      "lesson": "ch02-references",
+      "skill": "容量估算",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "用 Little's law 審查壓測報告：平均在途600筆、完成率200筆/秒，平均端到端耗時應是多少秒？",
+      "answer": 3,
+      "tolerance": 0.01,
+      "explanation": "W=L/λ=600/200=3秒；三個值必須來自相同穩態窗口。",
+      "hint": "把在途量除以完成率。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-5",
+      "chapter": "chapter-03",
+      "lesson": "ch03-references",
+      "skill": "故障容量",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "一個服務均分在4個故障域，要在任一故障域停機後保留3000 req/s。每個故障域至少要有多少 req/s 容量？",
+      "answer": 1000,
+      "tolerance": 0.01,
+      "explanation": "故障後剩3域，所以每域至少3000/3=1000 req/s。",
+      "hint": "從仍存活的故障域反推。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-6",
+      "chapter": "chapter-06",
+      "lesson": "c06-thread-pool",
+      "skill": "佇列與背壓",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "8條worker執行緒，每件工作耗時0.5秒，忽略其他開銷。穩態最大處理率是多少件/秒？",
+      "answer": 16,
+      "tolerance": 0.01,
+      "explanation": "每條每秒完成2件，8×2=16。無界等待佇列不會提高這個上限。",
+      "hint": "先算單一worker的服務率。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-7",
+      "chapter": "chapter-06",
+      "lesson": "c06-big-compute",
+      "skill": "效能與批次",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "4份平行子工作耗時10、12、15、80秒，合併耗時5秒。全部必須完成的結果最早在第幾秒可交付？",
+      "answer": 85,
+      "tolerance": 0.01,
+      "explanation": "平行階段由最慢的80秒決定，再加5秒合併，合計85秒。",
+      "hint": "聚合等待的是最慢子工作。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-8",
+      "chapter": "chapter-07",
+      "lesson": "c07-time-series",
+      "skill": "儲存與索引",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "一個指標有100個host、20個endpoint、5個status，所有組合都出現。最多有多少條時間序列？",
+      "answer": 10000,
+      "tolerance": 0.01,
+      "explanation": "100×20×5=10000條。增加高基數標籤會把儲存與查詢工作量一起放大。",
+      "hint": "標籤組合數相乘。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-9",
+      "chapter": "chapter-07",
+      "lesson": "c07-btree",
+      "skill": "儲存與索引",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "一棵理想滿 B+ tree 每個內部節點有100個子節點，每個葉節點100筆資料。從根走兩條邊到葉時可存幾筆？",
+      "answer": 1000000,
+      "tolerance": 0.01,
+      "explanation": "100²個葉×100筆=1000000筆，根、內部、葉共三層。",
+      "hint": "分清楚邊的層數與每葉筆數。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-10",
+      "chapter": "chapter-07",
+      "lesson": "c07-rocksdb",
+      "skill": "儲存與索引",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "應用每秒寫20 MB，測得寫入放大為6，裝置持續寫能力100 MB/s。為維持穩態，至少還差多少 MB/s 寫頻寬？",
+      "answer": 20,
+      "tolerance": 0.01,
+      "explanation": "20×6=120 MB/s，大於100，短缺20 MB/s；長期會累積 compaction 債務。",
+      "hint": "先把邏輯寫入轉成裝置實際寫入。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-11",
+      "chapter": "chapter-08",
+      "lesson": "c08-video-http",
+      "skill": "資料分發",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "10萬人同時觀看平均4 Mbit/s的影片，忽略額外開銷，總邊緣輸出是幾 Gbit/s？",
+      "answer": 400,
+      "tolerance": 0.01,
+      "explanation": "100000×4/1000=400 Gbit/s；估算原站還要乘未命中的位元組比例。",
+      "hint": "先算 Mbit/s，再轉 Gbit/s。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-12",
+      "chapter": "chapter-08",
+      "lesson": "c08-references",
+      "skill": "資料分發",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "資料每秒產生50個事件，重播日誌保留120秒。客戶端斷線150秒後回來，最少有幾秒的事件已超過保留範圍？",
+      "answer": 30,
+      "tolerance": 0.01,
+      "explanation": "150−120=30秒；游標已過期時要取得完整快照，再從快照版本接續。",
+      "hint": "比較斷線時間與保留窗口。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-13",
+      "chapter": "chapter-11",
+      "lesson": "ch11-real-world-partitioning",
+      "skill": "分區與協調",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "256個邏輯桶平均交給8台worker；擴充成16台後，平均每台負責幾個桶？",
+      "answer": 16,
+      "tolerance": 0.01,
+      "explanation": "256/16=16個桶。固定邏輯桶使重新分配不必改所有key的雜湊規則。",
+      "hint": "桶數固定，改變的是owner數。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-14",
+      "chapter": "chapter-11",
+      "lesson": "ch11-consistent-hashing",
+      "skill": "分區與協調",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "一致性雜湊在理想均勻且等權重時，從4台擴充到5台，新節點預期接手原資料的百分之多少？",
+      "answer": 20,
+      "tolerance": 0.01,
+      "explanation": "新節點占1/5=20%。實際分布還要看虛擬節點與key偏斜。",
+      "hint": "新節點在新叢集裡的份額是多少？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-15",
+      "chapter": "chapter-12",
+      "lesson": "c12-system-overload",
+      "skill": "佇列與背壓",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "入口持續500 req/s，服務能力400 req/s，從空佇列開始120秒後有多少排隊請求？",
+      "answer": 12000,
+      "tolerance": 0.01,
+      "explanation": "(500−400)×120=12000。持續超載下，單純增加佇列會增加等待。",
+      "hint": "使用淨流入量。留意題目給定的單位與條件。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-16",
+      "chapter": "chapter-13",
+      "lesson": "c13-sync-async-clients",
+      "skill": "容量估算",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "非同步client每秒發出1000個請求，每個平均等2秒，平均在途2000個。每個在途狀態占4 KiB，總共占幾 KiB？",
+      "answer": 8000,
+      "tolerance": 0.01,
+      "explanation": "2000×4=8000 KiB。非同步I/O減少阻塞執行緒，仍要配置在途狀態。",
+      "hint": "題目已給在途量，乘每筆狀態大小。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-17",
+      "chapter": "chapter-13",
+      "lesson": "c13-shuffle-sharding",
+      "skill": "故障容量",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "8台機器中不重複選2台作為租戶的shard，不計順序，共有多少種組合？",
+      "answer": 28,
+      "tolerance": 0.01,
+      "explanation": "C(8,2)=8×7/2=28；不同租戶共享部分機器時仍可能受同一故障影響。",
+      "hint": "選完兩台後，把順序重複的配對除掉。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-18",
+      "chapter": "chapter-18",
+      "lesson": "c18-parallelism",
+      "skill": "分散式訓練",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "64張GPU，TP=4、PP=2，各群組不重疊且沒有其他平行維度，DP是多少？",
+      "answer": 8,
+      "tolerance": 0.01,
+      "explanation": "DP=64/(4×2)=8。先把每份模型占用的TP×PP算出來。",
+      "hint": "總GPU數除以一份模型所需GPU。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-19",
+      "chapter": "chapter-19",
+      "lesson": "c19-prefill-decode",
+      "skill": "LLM 容量設計",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "TTFT=0.4秒，第一個token之後每隔0.025秒再出一個token，共輸出101個tokens。端到端生成時間是多少秒？",
+      "answer": 2.9,
+      "tolerance": 0.01,
+      "explanation": "0.4+(101−1)×0.025=2.9秒。第一個token已包含在TTFT。",
+      "hint": "後續間隔的數量比token數少一。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-20",
+      "chapter": "chapter-23",
+      "lesson": "c23-multimodal",
+      "skill": "容量估算",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "10分鐘影片以每秒2幀抽樣，每幀預處理20 ms，單worker串行處理，忽略解碼時間。至少需幾秒？",
+      "answer": 24,
+      "tolerance": 0.01,
+      "explanation": "10×60×2=1200幀，1200×0.020=24秒。影音pipeline還要另算解碼與模型推論。",
+      "hint": "先算抽樣幀數。留意題目給定的單位與條件。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-21",
+      "chapter": "chapter-03",
+      "lesson": "c03-multi-region",
+      "skill": "故障容量",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "故障偵測20秒、隔離舊主10秒、提升副本25秒、路由與重連15秒，四步串行時RTO是多少秒？",
+      "answer": 70,
+      "tolerance": 0.01,
+      "explanation": "20+10+25+15=70秒。能重疊的工作才從關鍵路徑扣除。",
+      "hint": "沿著必須依序完成的恢復步驟計算。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-22",
+      "chapter": "chapter-18",
+      "lesson": "c18-nccl-topology",
+      "skill": "分散式訓練",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "8個rank做ring AllReduce，每rank梯度1 GB，有效頻寬25 GB/s。用2(p−1)G/(pB)估算頻寬項，是多少ms？",
+      "answer": 70,
+      "tolerance": 0.01,
+      "explanation": "2×7/8×1/25=0.07秒=70 ms。這裡使用十進位GB且忽略啟動延遲。",
+      "hint": "先得到秒，再轉成毫秒。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-23",
+      "chapter": "chapter-09",
+      "lesson": "c09-consensus-quorum",
+      "skill": "分區與協調",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "7個投票節點的多數派共識叢集，至少要有幾個彼此可通訊的投票節點才能形成多數？",
+      "answer": 4,
+      "tolerance": 0.01,
+      "explanation": "floor(7/2)+1=4。三個節點無法形成投票多數。",
+      "hint": "多數必須嚴格超過一半。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-24",
+      "chapter": "chapter-09",
+      "lesson": "c09-saga-outbox-cdc",
+      "skill": "可靠訊息",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "outbox每秒產生120個事件，CDC每秒傳80個，持續30秒且初始無積壓。積壓有幾個事件？",
+      "answer": 1200,
+      "tolerance": 0.01,
+      "explanation": "(120−80)×30=1200個。之後還要保留處理新流入的容量才能追平。",
+      "hint": "計算每秒累積量。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-25",
+      "chapter": "chapter-03",
+      "lesson": "c03-multi-region",
+      "skill": "故障容量",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "跨區域複寫落後2.5秒，寫入率每秒400筆，估計尚未抵達副本的寫入有多少筆？",
+      "answer": 1000,
+      "tolerance": 0.01,
+      "explanation": "400×2.5=1000筆。要縮小可能遺失窗口，可降低複寫落後或增加同步提交範圍。",
+      "hint": "用流量乘未送達時間。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-50",
+      "chapter": "chapter-24",
+      "lesson": "c24-capstone-architecture",
+      "skill": "LLM 容量設計",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "訓練排程器控制面暫時故障時，已在提供推論的資料平面應如何設計？",
+      "choices": [
+        {
+          "text": "每個token都同步呼叫排程器",
+          "feedback": "控制面處理配置與部署，資料平面要能在約定時間內獨立服務；不可把每次推論綁到配置中心可用性。"
+        },
+        {
+          "text": "立即刪除所有已載入模型",
+          "feedback": "控制面處理配置與部署，資料平面要能在約定時間內獨立服務；不可把每次推論綁到配置中心可用性。"
+        },
+        {
+          "text": "保留已驗證配置並繼續服務，限制配置有效期限與安全邊界",
+          "feedback": "控制面處理配置與部署，資料平面要能在約定時間內獨立服務；不可把每次推論綁到配置中心可用性。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "控制面處理配置與部署，資料平面要能在約定時間內獨立服務；不可把每次推論綁到配置中心可用性。",
+      "hint": "每個請求真正需要即時讀取哪些狀態？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-51",
+      "chapter": "chapter-07",
+      "lesson": "c07-mvcc-isolation",
+      "skill": "儲存與索引",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "兩位值班醫師在同一快照都看到有人值班，各自把自己的列改休假並提交，最後零人值班。哪個修正直接保護規則？",
+      "choices": [
+        {
+          "text": "把讀取副本增加到十台",
+          "feedback": "副本數量改變讀取容量，沒有協調兩個交易判斷同一個跨列不變量。"
+        },
+        {
+          "text": "鎖共同班別資料列後檢查，或Serializable交易並重試",
+          "feedback": "不變量跨兩列，需共同協調點或序列化衝突偵測；不同列的寫入鎖擋不住write skew。"
+        },
+        {
+          "text": "只鎖各自要改的那一列",
+          "feedback": "兩個交易寫不同列，彼此不會爭用這些列鎖，跨列的值班人數仍可能降為零。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "不變量跨兩列，需共同協調點或序列化衝突偵測；不同列的寫入鎖擋不住write skew。",
+      "hint": "兩個交易必須在哪個共同條件上競爭？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-52",
+      "chapter": "chapter-09",
+      "lesson": "c09-consensus-quorum",
+      "skill": "分區與協調",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "五個Raft投票節點分成3與2，兩側都能收到client請求。哪些節點可以承諾新的提交？",
+      "choices": [
+        {
+          "text": "取得合法leader且日誌符合規則的3節點多數側",
+          "feedback": "提交需要投票多數與協定安全條件；少數側停止寫入承諾，避免產生兩份互斥已提交歷史。"
+        },
+        {
+          "text": "兩側各自提交後再靠時間戳合併",
+          "feedback": "互不相交的兩側會產生互斥承諾；Raft要求多數提交來保留單一已提交歷史。"
+        },
+        {
+          "text": "2節點側只要CPU更快就可以",
+          "feedback": "投票數由成員配置決定，硬體速度無法把兩票變成五台中的多數。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "提交需要投票多數與協定安全條件；少數側停止寫入承諾，避免產生兩份互斥已提交歷史。",
+      "hint": "兩個互不相交集合能否都取得五台中的三票？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-53",
+      "chapter": "chapter-09",
+      "lesson": "c09-vector-clocks",
+      "skill": "分區與協調",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "兩個版本的向量時鐘為(3,1)與(2,2)，應如何判讀？",
+      "choices": [
+        {
+          "text": "第一個總和較大所以一定較新",
+          "feedback": "兩個向量總和其實同為4，而且總和會丟失是哪個節點觀察到哪些更新的資訊。"
+        },
+        {
+          "text": "第二個第二欄較大所以一定完全取代第一個",
+          "feedback": "第二個向量的第一欄較小；它沒有包含第一個版本在節點A的全部更新。"
+        },
+        {
+          "text": "互不支配，是並行版本，需要資料型態定義的合併",
+          "feedback": "第一欄與第二欄的大小方向不同，沒有逐項支配；因果關係不能靠總和判斷。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "第一欄與第二欄的大小方向不同，沒有逐項支配；因果關係不能靠總和判斷。",
+      "hint": "比較每一個分量。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-54",
+      "chapter": "chapter-09",
+      "lesson": "c09-saga-outbox-cdc",
+      "skill": "可靠訊息",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "訂單與outbox同交易提交，CDC發送後保存來源游標前當機。恢復時消費端要準備處理什麼？",
+      "choices": [
+        {
+          "text": "所有訂單自動獲得全球exactly-once",
+          "feedback": "CDC可能從尚未保存的來源位置重送，消費端要依同一event_id去重。"
+        },
+        {
+          "text": "相同event_id重送，原子去重後回既有結果",
+          "feedback": "來源日誌重播可能重送已發訊息，outbox解決提交與事件的連動，消費端仍依穩定event_id保存結果。"
+        },
+        {
+          "text": "訂單交易一定已回滾",
+          "feedback": "訂單與outbox已經提交；後來CDC程序當機不會撤銷那筆資料庫交易。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "來源日誌重播可能重送已發訊息，outbox解決提交與事件的連動，消費端仍依穩定event_id保存結果。",
+      "hint": "當機前哪一步已發生，哪一步尚未保存？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-55",
+      "chapter": "chapter-04",
+      "lesson": "c04-schema-evolution",
+      "skill": "可靠訊息",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "把欄位full_name改成display_name，新舊服務會同時上線且需回退。最合理順序是？",
+      "choices": [
+        {
+          "text": "先加可選新欄位與相容讀取，回填/雙寫，等舊版本退出後移除舊欄位",
+          "feedback": "Expand-migrate-contract讓新舊reader與writer在過渡期互通，移除要涵蓋回退與歷史重播窗口。"
+        },
+        {
+          "text": "直接刪full_name，要求所有流量同時更新",
+          "feedback": "滾動發布期間舊reader仍在讀full_name，回退後也會遇到缺欄位。"
+        },
+        {
+          "text": "把舊欄位編號重用成另一種意義",
+          "feedback": "舊資料依原編號解碼，新語意會把歷史欄位讀成不同內容。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "Expand-migrate-contract讓新舊reader與writer在過渡期互通，移除要涵蓋回退與歷史重播窗口。",
+      "hint": "過渡期同時存在哪些版本？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-56",
+      "chapter": "chapter-16",
+      "lesson": "c16-rbac-abac",
+      "skill": "安全與授權",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "兩個不同租戶的使用者都是editor，快取只用document_id作key。最重要的修正是？",
+      "choices": [
+        {
+          "text": "把角色名稱改為super_editor",
+          "feedback": "換角色名稱沒有加入資源所屬租戶與目前授權條件。"
+        },
+        {
+          "text": "只在前端隱藏文件按鈕",
+          "feedback": "直接呼叫API或命中快取仍可能取得內容；授權必須在服務端資料使用點生效。"
+        },
+        {
+          "text": "查詢與快取納入伺服器確認的租戶及授權版本，存取前評估ACL/屬性",
+          "feedback": "RBAC角色不含所有資源邊界，ABAC/ACL要對目前身分與物件判斷，快取也要保留這個隔離。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "RBAC角色不含所有資源邊界，ABAC/ACL要對目前身分與物件判斷，快取也要保留這個隔離。",
+      "hint": "同角色是否就能讀到別人的資源？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-57",
+      "chapter": "chapter-07",
+      "lesson": "c07-mvcc-isolation",
+      "skill": "儲存與索引",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "PostgreSQL Serializable交易收到serialization_failure後，正確重試單位是？",
+      "choices": [
+        {
+          "text": "忽略錯誤直接回成功",
+          "feedback": "該交易已中止，回成功會讓使用者以為尚未提交的變更生效。"
+        },
+        {
+          "text": "從讀取和判斷開始重跑整個交易，重新計算決策",
+          "feedback": "衝突表示原快照上的決策需要重新檢查；重跑整個交易才能依新狀態維持規則。"
+        },
+        {
+          "text": "只重送最後一個UPDATE並沿用舊查詢結果",
+          "feedback": "舊查詢結果可能已失效；單獨重送寫入會沿用造成衝突的舊決策。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "衝突表示原快照上的決策需要重新檢查；重跑整個交易才能依新狀態維持規則。",
+      "hint": "失效的是哪一次讀取所依賴的決策？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-58",
+      "chapter": "chapter-09",
+      "lesson": "c09-vector-clocks",
+      "skill": "分區與協調",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "版本X=(2,1)、Y=(2,3)，哪個關係正確？",
+      "choices": [
+        {
+          "text": "X是Y的因果前身，Y逐項不小於X",
+          "feedback": "逐項比較且至少一項嚴格增加，Y支配X。相等分量不妨礙其他分量表達更新。"
+        },
+        {
+          "text": "兩者一定並行，因為向量不相等",
+          "feedback": "不相等也可能有因果先後；只要逐項支配，就能辨認後繼版本。"
+        },
+        {
+          "text": "X比較新，因為第一項相等",
+          "feedback": "第一項相等只表示那一維沒有新增資訊，Y第二項增加仍能表達較晚的因果版本。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "逐項比較且至少一項嚴格增加，Y支配X。相等分量不妨礙其他分量表達更新。",
+      "hint": "檢查是否存在任何一項Y小於X。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-59",
+      "chapter": "chapter-04",
+      "lesson": "c04-schema-evolution",
+      "skill": "可靠訊息",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "Protobuf刪除欄位編號7後，下一版新增完全不同的欄位，編號該怎麼選？",
+      "choices": [
+        {
+          "text": "直接重用7，讓二進位訊息更小",
+          "feedback": "重用既有編號會讓舊訊息的欄位7被誤認成新欄位。"
+        },
+        {
+          "text": "所有新欄位都用7",
+          "feedback": "同一訊息的不同欄位需要不同編號，否則無法辨認傳來的是哪個欄位。"
+        },
+        {
+          "text": "保留7為reserved，新欄位用未使用過的編號",
+          "feedback": "欄位編號是傳輸識別，重用可能讓舊資料被當成新欄位；reserved能防止誤用。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "欄位編號是傳輸識別，重用可能讓舊資料被當成新欄位；reserved能防止誤用。",
+      "hint": "歷史二進位資料靠什麼識別欄位？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-60",
+      "chapter": "chapter-16",
+      "lesson": "c16-rbac-abac",
+      "skill": "安全與授權",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "ACL撤銷已提交，答案快取仍存舊結果。要讓新讀取立即符合目前權限，該怎麼做？",
+      "choices": [
+        {
+          "text": "只要求模型不要提敏感字",
+          "feedback": "內容已進入資料處理路徑，文字過濾沒有執行誰可存取哪份文件的政策。"
+        },
+        {
+          "text": "回傳快取前確認目前政策/版本，撤銷者被拒絕並清理衍生副本",
+          "feedback": "授權在回傳資料前判斷，快取命中也不能跳過目前政策；版本可協助失效與診斷。"
+        },
+        {
+          "text": "只等待所有快取TTL自然到期",
+          "feedback": "TTL到期前仍可能把已撤銷內容回傳，無法滿足立即依目前權限處理新讀取。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "授權在回傳資料前判斷，快取命中也不能跳過目前政策；版本可協助失效與診斷。",
+      "hint": "快取結果被使用前是否又跨過了一次授權邊界？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-number-26",
+      "chapter": "chapter-18",
+      "lesson": "c18-nccl-topology",
+      "skill": "分散式訓練",
+      "difficulty": 2,
+      "type": "number",
+      "prompt": "計算100ms、通訊70ms，每步有50ms的通訊與計算重疊，總步時是多少ms？",
+      "answer": 120,
+      "tolerance": 0.01,
+      "explanation": "100+70−50=120ms。應比較暴露在關鍵路徑上的通訊時間。",
+      "hint": "重疊部分只算一次。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-1",
+      "chapter": "chapter-01",
+      "lesson": "ch01-who-will-benefit",
+      "skill": "需求與驗收",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "把單機上傳API改為多worker後，哪些狀態必須離開程序記憶體才能接手未完成工作？",
+      "choices": [
+        {
+          "text": "任務ID、已完成步驟、結果位置與工作持有世代",
+          "feedback": "新worker要能查到工作進度並拒絕過期持有者；access log和CPU都無法重建業務步驟。"
+        },
+        {
+          "text": "只有HTTP access log",
+          "feedback": "新worker要能查到工作進度並拒絕過期持有者；access log和CPU都無法重建業務步驟。"
+        },
+        {
+          "text": "只保存CPU利用率",
+          "feedback": "新worker要能查到工作進度並拒絕過期持有者；access log和CPU都無法重建業務步驟。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "新worker要能查到工作進度並拒絕過期持有者；access log和CPU都無法重建業務步驟。",
+      "hint": "新程序接手時需要回答做到哪裡。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-2",
+      "chapter": "chapter-01",
+      "lesson": "ch01-references",
+      "skill": "需求與驗收",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "讀到一篇文章說「換成非同步可以提高吞吐」，你要把它用到轉檔服務，哪個實驗最能驗證？",
+      "choices": [
+        {
+          "text": "只比較程式碼行數",
+          "feedback": "測量整段工作完成才能看出瓶頸是否移到佇列或worker；202只覆蓋接收階段。"
+        },
+        {
+          "text": "只看HTTP 202回覆變快多少",
+          "feedback": "測量整段工作完成才能看出瓶頸是否移到佇列或worker；202只覆蓋接收階段。"
+        },
+        {
+          "text": "固定工作與流量，比較完成率、排隊時間、在途資源與錯誤",
+          "feedback": "測量整段工作完成才能看出瓶頸是否移到佇列或worker；202只覆蓋接收階段。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "測量整段工作完成才能看出瓶頸是否移到佇列或worker；202只覆蓋接收階段。",
+      "hint": "從使用者拿到結果的整條路徑設計量測。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-3",
+      "chapter": "chapter-02",
+      "lesson": "ch02-functional-requirements",
+      "skill": "需求與驗收",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "任務完成與取消同時發生，怎麼讓兩個處理器得到一致的結果？",
+      "choices": [
+        {
+          "text": "最後到達的HTTP請求一律覆寫資料",
+          "feedback": "明確定義running→completed或running→cancelled，CAS成功的一方決定終態；失敗者回傳目前結果。"
+        },
+        {
+          "text": "以版本條件式更新狀態機，只有合法轉移可以提交",
+          "feedback": "明確定義running→completed或running→cancelled，CAS成功的一方決定終態；失敗者回傳目前結果。"
+        },
+        {
+          "text": "兩者都寫success，畫面自己決定",
+          "feedback": "明確定義running→completed或running→cancelled，CAS成功的一方決定終態；失敗者回傳目前結果。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "明確定義running→completed或running→cancelled，CAS成功的一方決定終態；失敗者回傳目前結果。",
+      "hint": "把競爭縮成一次受條件約束的狀態轉移。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-4",
+      "chapter": "chapter-02",
+      "lesson": "ch02-fault-tolerance-resilience-reliability",
+      "skill": "可靠性",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "worker租約過期後新worker接手，舊worker稍後恢復。如何阻止舊worker覆寫新結果？",
+      "choices": [
+        {
+          "text": "儲存端比較遞增的fencing token，只接受目前世代",
+          "feedback": "新worker取得更高世代，儲存端拒絕舊token。只靠舊worker自律，長暫停與網路分割會留下漏洞。"
+        },
+        {
+          "text": "讓舊worker自行看本機時間就夠了",
+          "feedback": "新worker取得更高世代，儲存端拒絕舊token。只靠舊worker自律，長暫停與網路分割會留下漏洞。"
+        },
+        {
+          "text": "所有worker共用同一個固定token",
+          "feedback": "新worker取得更高世代，儲存端拒絕舊token。只靠舊worker自律，長暫停與網路分割會留下漏洞。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "新worker取得更高世代，儲存端拒絕舊token。只靠舊worker自律，長暫停與網路分割會留下漏洞。",
+      "hint": "誰能在最後寫入點拒絕過期持有者？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-5",
+      "chapter": "chapter-02",
+      "lesson": "ch02-consistency",
+      "skill": "可靠性",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "使用者更新名稱後立即讀到舊副本，你要提供read-your-writes，哪種做法直接可行？",
+      "choices": [
+        {
+          "text": "把副本的CPU加倍就一定看見新值",
+          "feedback": "使用者的寫入版本成為最低讀取位置；副本不足時等待或換節點，避免讀取倒退。"
+        },
+        {
+          "text": "允許客戶端隨機改名直到讀到正確",
+          "feedback": "使用者的寫入版本成為最低讀取位置；副本不足時等待或換節點，避免讀取倒退。"
+        },
+        {
+          "text": "攜帶已提交版本，讀取副本追到該版本或路由至主節點",
+          "feedback": "使用者的寫入版本成為最低讀取位置；副本不足時等待或換節點，避免讀取倒退。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "使用者的寫入版本成為最低讀取位置；副本不足時等待或換節點，避免讀取倒退。",
+      "hint": "把這次讀取需要的最低版本說清楚。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-6",
+      "chapter": "chapter-02",
+      "lesson": "ch02-maintainability-security-cost",
+      "skill": "需求與驗收",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "大型租戶的報表耗盡worker，其他租戶查詢變慢。哪個方案同時處理隔離與成本歸屬？",
+      "choices": [
+        {
+          "text": "只用總CPU平均值分攤帳單",
+          "feedback": "租戶預算能限制單一來源的資源占用，成功工作成本能把重試和失敗浪費也算入。"
+        },
+        {
+          "text": "按租戶設定併發與資源預算，分開量測每成功工作成本",
+          "feedback": "租戶預算能限制單一來源的資源占用，成功工作成本能把重試和失敗浪費也算入。"
+        },
+        {
+          "text": "把所有租戶工作塞進更大的無界佇列",
+          "feedback": "租戶預算能限制單一來源的資源占用，成功工作成本能把重試和失敗浪費也算入。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "租戶預算能限制單一來源的資源占用，成功工作成本能把重試和失敗浪費也算入。",
+      "hint": "資源競爭發生在哪個身分邊界？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-7",
+      "chapter": "chapter-02",
+      "lesson": "ch02-summary-system-requirements",
+      "skill": "需求與驗收",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "需求頁只有「快速、可靠、便宜」。開始比較架構前最有用的補充是？",
+      "choices": [
+        {
+          "text": "目標流量、延遲分位數、成功定義、故障範圍與每月預算",
+          "feedback": "量化條件讓方案能比較，尤其是正常與故障流量下的服務承諾。"
+        },
+        {
+          "text": "先決定使用五種雲端服務",
+          "feedback": "量化條件讓方案能比較，尤其是正常與故障流量下的服務承諾。"
+        },
+        {
+          "text": "把三個形容詞各寫成一百字",
+          "feedback": "量化條件讓方案能比較，尤其是正常與故障流量下的服務承諾。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "量化條件讓方案能比較，尤其是正常與故障流量下的服務承諾。",
+      "hint": "哪些數字能讓兩個方案分出是否達標？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-8",
+      "chapter": "chapter-04",
+      "lesson": "c04-sync-async",
+      "skill": "可靠訊息",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "API已回202與job_id，worker後來失敗。客戶端如何取得可行動的結果？",
+      "choices": [
+        {
+          "text": "把202視為處理完成，不再更新狀態",
+          "feedback": "非同步契約需要可查詢終態，回呼也可搭配查詢補救漏送。"
+        },
+        {
+          "text": "只等原HTTP連線自己重新出現",
+          "feedback": "非同步契約需要可查詢終態，回呼也可搭配查詢補救漏送。"
+        },
+        {
+          "text": "用job_id查詢持久狀態，回傳錯誤與可重試資訊",
+          "feedback": "非同步契約需要可查詢終態，回呼也可搭配查詢補救漏送。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "非同步契約需要可查詢終態，回呼也可搭配查詢補救漏送。",
+      "hint": "202之後需要哪個可持續追蹤的識別？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-9",
+      "chapter": "chapter-04",
+      "lesson": "c04-messaging-patterns",
+      "skill": "可靠訊息",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "同一事件需要寄信、更新搜尋、計費各做一次；每種功能有3個worker。應如何分配？",
+      "choices": [
+        {
+          "text": "讓broker隨機挑一個功能處理",
+          "feedback": "功能間是發布訂閱，每個功能都要收到；同功能內再使用工作佇列分攤。"
+        },
+        {
+          "text": "每種功能各有獨立訂閱或consumer group，組內分工",
+          "feedback": "功能間是發布訂閱，每個功能都要收到；同功能內再使用工作佇列分攤。"
+        },
+        {
+          "text": "全部worker在同一consumer group競爭一份訊息",
+          "feedback": "功能間是發布訂閱，每個功能都要收到；同功能內再使用工作佇列分攤。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "功能間是發布訂閱，每個功能都要收到；同功能內再使用工作佇列分攤。",
+      "hint": "先分清每個功能要一份，還是每台機器要一份。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-10",
+      "chapter": "chapter-04",
+      "lesson": "c04-network-protocols",
+      "skill": "可靠訊息",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "TCP已確認位元組送達，付款RPC卻逾時。最合理的處理是？",
+      "choices": [
+        {
+          "text": "以原操作ID查詢或冪等重試付款結果",
+          "feedback": "傳輸確認沒有說明應用交易提交到哪裡，穩定操作ID讓重試找回既有結果。"
+        },
+        {
+          "text": "直接認定付款失敗並換新ID再扣款",
+          "feedback": "傳輸確認沒有說明應用交易提交到哪裡，穩定操作ID讓重試找回既有結果。"
+        },
+        {
+          "text": "直接認定交易已提交並出貨",
+          "feedback": "傳輸確認沒有說明應用交易提交到哪裡，穩定操作ID讓重試找回既有結果。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "傳輸確認沒有說明應用交易提交到哪裡，穩定操作ID讓重試找回既有結果。",
+      "hint": "用業務操作結果回答是否完成。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-11",
+      "chapter": "chapter-04",
+      "lesson": "c04-encoding",
+      "skill": "可靠訊息",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "舊reader忽略未知欄位，新writer要加入可選的currency欄位。發布前必測哪一組？",
+      "choices": [
+        {
+          "text": "只測新reader讀新事件",
+          "feedback": "滾動發布與歷史重播同時存在兩個相容方向，預設值還必須符合業務語意。"
+        },
+        {
+          "text": "只測JSON語法可以parse",
+          "feedback": "滾動發布與歷史重播同時存在兩個相容方向，預設值還必須符合業務語意。"
+        },
+        {
+          "text": "新reader讀舊事件與舊reader讀新事件，含重播及預設值",
+          "feedback": "滾動發布與歷史重播同時存在兩個相容方向，預設值還必須符合業務語意。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "滾動發布與歷史重播同時存在兩個相容方向，預設值還必須符合業務語意。",
+      "hint": "想像舊服務尚未全部退出。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-12",
+      "chapter": "chapter-05",
+      "lesson": "c05-deduplication-cache",
+      "skill": "可靠訊息",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "相同冪等鍵再次送來，但payload的金額從100改成1000，伺服器應如何回應？",
+      "choices": [
+        {
+          "text": "把兩筆金額相加後扣款",
+          "feedback": "冪等鍵代表同一意圖，payload不一致需被攔下；相同payload才回傳已有結果。"
+        },
+        {
+          "text": "拒絕同鍵不同意圖，回傳明確衝突",
+          "feedback": "冪等鍵代表同一意圖，payload不一致需被攔下；相同payload才回傳已有結果。"
+        },
+        {
+          "text": "直接扣1000，覆寫之前結果",
+          "feedback": "冪等鍵代表同一意圖，payload不一致需被攔下；相同payload才回傳已有結果。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "冪等鍵代表同一意圖，payload不一致需被攔下；相同payload才回傳已有結果。",
+      "hint": "同一識別是否還代表同一個業務動作？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-13",
+      "chapter": "chapter-06",
+      "lesson": "c06-full-empty",
+      "skill": "佇列與背壓",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "佇列滿載且請求無法在期限內完成，入口應採取什麼行為？",
+      "choices": [
+        {
+          "text": "在接受前回覆可重試拒絕與等待建議，保護已接受工作",
+          "feedback": "接受工作就是承諾處理；容量不足要在承諾前拒絕並控制重試。"
+        },
+        {
+          "text": "回成功再默默丟棄",
+          "feedback": "接受工作就是承諾處理；容量不足要在承諾前拒絕並控制重試。"
+        },
+        {
+          "text": "繼續無界配置記憶體",
+          "feedback": "接受工作就是承諾處理；容量不足要在承諾前拒絕並控制重試。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "接受工作就是承諾處理；容量不足要在承諾前拒絕並控制重試。",
+      "hint": "把容量檢查放在何時承諾成功？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-14",
+      "chapter": "chapter-06",
+      "lesson": "c06-start-simple",
+      "skill": "佇列與背壓",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "兩個worker同時從jobs表挑一筆pending工作，如何避免都當成自己擁有？",
+      "choices": [
+        {
+          "text": "先SELECT，十秒後無條件UPDATE為running",
+          "feedback": "領取必須原子化；可使用資料庫支援的鎖定跳過已鎖列方式，租約支援當機接手。"
+        },
+        {
+          "text": "只靠worker名稱不同就足夠",
+          "feedback": "領取必須原子化；可使用資料庫支援的鎖定跳過已鎖列方式，租約支援當機接手。"
+        },
+        {
+          "text": "在交易內鎖定並領取，保存租約與世代",
+          "feedback": "領取必須原子化；可使用資料庫支援的鎖定跳過已鎖列方式，租約支援當機接手。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "領取必須原子化；可使用資料庫支援的鎖定跳過已鎖列方式，租約支援當機接手。",
+      "hint": "讀取與取得所有權之間有競爭窗口。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-15",
+      "chapter": "chapter-06",
+      "lesson": "c06-blocking-producer-consumer",
+      "skill": "佇列與背壓",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "condition variable喚醒consumer後，為何通常用while重新檢查佇列是否非空？",
+      "choices": [
+        {
+          "text": "while只是為了降低CPU頻率",
+          "feedback": "醒來表示應重新競爭鎖與檢查條件；狀態才是可取資料的依據。"
+        },
+        {
+          "text": "可能是假喚醒，或另一個consumer已先取走工作",
+          "feedback": "醒來表示應重新競爭鎖與檢查條件；狀態才是可取資料的依據。"
+        },
+        {
+          "text": "喚醒保證佇列一定永久非空",
+          "feedback": "醒來表示應重新競爭鎖與檢查條件；狀態才是可取資料的依據。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "醒來表示應重新競爭鎖與檢查條件；狀態才是可取資料的依據。",
+      "hint": "喚醒通知與共享狀態之間可能發生什麼？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-16",
+      "chapter": "chapter-07",
+      "lesson": "c07-learning-goals",
+      "skill": "儲存與索引",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "應用write()成功後立即斷電，你要確認提交可恢復，最關鍵的問題是？",
+      "choices": [
+        {
+          "text": "對應提交紀錄是否已通過所需的持久化邊界",
+          "feedback": "頁面快取成功與持久化是不同步驟；提交承諾依WAL或資料檔的持久化條件。"
+        },
+        {
+          "text": "目前程序的buffer有沒有印出成功文字",
+          "feedback": "頁面快取成功與持久化是不同步驟；提交承諾依WAL或資料檔的持久化條件。"
+        },
+        {
+          "text": "讀取第二次是不是變快",
+          "feedback": "頁面快取成功與持久化是不同步驟；提交承諾依WAL或資料檔的持久化條件。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "頁面快取成功與持久化是不同步驟；提交承諾依WAL或資料檔的持久化條件。",
+      "hint": "斷電後哪個儲存層還存在？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-17",
+      "chapter": "chapter-07",
+      "lesson": "c07-simple-kv",
+      "skill": "儲存與索引",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "append-only KV日誌依序出現a=1、b=2、a=3、delete b。重播後應得到？",
+      "choices": [
+        {
+          "text": "a=1與b=2",
+          "feedback": "依順序套用覆寫與刪除；記憶體索引指向每個key最新的有效紀錄。"
+        },
+        {
+          "text": "a=3與b=2",
+          "feedback": "依順序套用覆寫與刪除；記憶體索引指向每個key最新的有效紀錄。"
+        },
+        {
+          "text": "只有a=3",
+          "feedback": "依順序套用覆寫與刪除；記憶體索引指向每個key最新的有效紀錄。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "依順序套用覆寫與刪除；記憶體索引指向每個key最新的有效紀錄。",
+      "hint": "相同key後面的操作會改變哪些可見狀態？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-18",
+      "chapter": "chapter-07",
+      "lesson": "c07-embedded",
+      "skill": "儲存與索引",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "把SQLite嵌入每個無狀態容器後，容器被替換導致資料消失。要維持這個部署選擇，應補哪一項？",
+      "choices": [
+        {
+          "text": "只把資料庫檔名改成shared.db",
+          "feedback": "嵌入式資料庫的持久性依檔案生命週期；多副本還需明確的資料擁有與複寫策略。"
+        },
+        {
+          "text": "明確持久卷、擁有者與備份恢復流程",
+          "feedback": "嵌入式資料庫的持久性依檔案生命週期；多副本還需明確的資料擁有與複寫策略。"
+        },
+        {
+          "text": "只增加容器副本就會自動合併資料",
+          "feedback": "嵌入式資料庫的持久性依檔案生命週期；多副本還需明確的資料擁有與複寫策略。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "嵌入式資料庫的持久性依檔案生命週期；多副本還需明確的資料擁有與複寫策略。",
+      "hint": "資料檔的生命週期是否長於容器？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-19",
+      "chapter": "chapter-07",
+      "lesson": "c07-lsm-btree",
+      "skill": "儲存與索引",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "寫入密集的LSM系統出現大量tombstone，範圍掃描變慢，優先檢查什麼？",
+      "choices": [
+        {
+          "text": "compaction積壓、層級重疊與讀取放大",
+          "feedback": "刪除標記需等安全條件才可清理；compaction落後會增加需要合併與跳過的資料。"
+        },
+        {
+          "text": "只看API服務的執行緒名稱",
+          "feedback": "刪除標記需等安全條件才可清理；compaction落後會增加需要合併與跳過的資料。"
+        },
+        {
+          "text": "立刻把所有tombstone刪掉而不看舊版本",
+          "feedback": "刪除標記需等安全條件才可清理；compaction落後會增加需要合併與跳過的資料。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "刪除標記需等安全條件才可清理；compaction落後會增加需要合併與跳過的資料。",
+      "hint": "一個範圍查詢要跨過多少份排序資料？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-20",
+      "chapter": "chapter-07",
+      "lesson": "c07-page-cache",
+      "skill": "儲存與索引",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "第二次讀檔從20ms降到0.2ms，最合理的下一個驗證是？",
+      "choices": [
+        {
+          "text": "認定磁碟永久變快100倍",
+          "feedback": "熱快取能解釋讀取速度；持久提交要用落盤與恢復行為驗證。"
+        },
+        {
+          "text": "把熱讀延遲直接當作斷電恢復時間",
+          "feedback": "熱快取能解釋讀取速度；持久提交要用落盤與恢復行為驗證。"
+        },
+        {
+          "text": "分別量測冷熱快取，另查提交時的fsync與恢復測試",
+          "feedback": "熱快取能解釋讀取速度；持久提交要用落盤與恢復行為驗證。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "熱快取能解釋讀取速度；持久提交要用落盤與恢復行為驗證。",
+      "hint": "讀取路徑變快的是哪一層？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-21",
+      "chapter": "chapter-07",
+      "lesson": "c07-capstone",
+      "skill": "儲存與索引",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "搜尋索引全部遺失，重建進度要從哪裡取得？",
+      "choices": [
+        {
+          "text": "用每台worker的CPU圖重建",
+          "feedback": "快照提供起始內容，日誌補上快照之後變更；版本與游標避免漏掉或倒退。"
+        },
+        {
+          "text": "權威資料快照加上有游標的變更日誌",
+          "feedback": "快照提供起始內容，日誌補上快照之後變更；版本與游標避免漏掉或倒退。"
+        },
+        {
+          "text": "從搜尋索引自己的空資料開始猜",
+          "feedback": "快照提供起始內容，日誌補上快照之後變更；版本與游標避免漏掉或倒退。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "快照提供起始內容，日誌補上快照之後變更；版本與游標避免漏掉或倒退。",
+      "hint": "找出可重建衍生視圖的持久來源。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-22",
+      "chapter": "chapter-07",
+      "lesson": "c07-references",
+      "skill": "儲存與索引",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "依資料庫WAL文件設計故障測試，哪個注入點最能檢查已承諾交易的恢復？",
+      "choices": [
+        {
+          "text": "提交已回覆、資料頁尚未全部刷回時強制停止，再重啟讀取",
+          "feedback": "這個時點讓恢復真正依靠已持久化的WAL，能檢查提交承諾。"
+        },
+        {
+          "text": "只在程式啟動前關閉資料庫",
+          "feedback": "這個時點讓恢復真正依靠已持久化的WAL，能檢查提交承諾。"
+        },
+        {
+          "text": "只測SELECT是否會回一個字串",
+          "feedback": "這個時點讓恢復真正依靠已持久化的WAL，能檢查提交承諾。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "這個時點讓恢復真正依靠已持久化的WAL，能檢查提交承諾。",
+      "hint": "選一個需要用到恢復機制的故障窗口。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-23",
+      "chapter": "chapter-08",
+      "lesson": "c08-learning-goals",
+      "skill": "資料分發",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "同一產品有檔案上傳、單向進度通知與雙向協作。合理的通道配置是？",
+      "choices": [
+        {
+          "text": "所有資料塞在DNS查詢",
+          "feedback": "不同流的方向、資料量與重連語意不同；協定選擇要對準互動模式。"
+        },
+        {
+          "text": "全改成每秒下載完整影片",
+          "feedback": "不同流的方向、資料量與重連語意不同；協定選擇要對準互動模式。"
+        },
+        {
+          "text": "上傳HTTP，進度SSE，協作WebSocket，分別定義恢復方式",
+          "feedback": "不同流的方向、資料量與重連語意不同；協定選擇要對準互動模式。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "不同流的方向、資料量與重連語意不同；協定選擇要對準互動模式。",
+      "hint": "各流量是單次、單向持續，還是雙向持續？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-24",
+      "chapter": "chapter-08",
+      "lesson": "c08-push-pull",
+      "skill": "資料分發",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "consumer處理變慢時，pull模式如何自然形成流量控制？",
+      "choices": [
+        {
+          "text": "要求producer加倍發送",
+          "feedback": "拉取節奏由消費速度決定，仍需限制預取大小與保留時間。"
+        },
+        {
+          "text": "完成目前批次後再拉下一批，限制在途量",
+          "feedback": "拉取節奏由消費速度決定，仍需限制預取大小與保留時間。"
+        },
+        {
+          "text": "不停預取所有未來資料",
+          "feedback": "拉取節奏由消費速度決定，仍需限制預取大小與保留時間。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "拉取節奏由消費速度決定，仍需限制預取大小與保留時間。",
+      "hint": "誰決定下一批何時進來？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-25",
+      "chapter": "chapter-08",
+      "lesson": "c08-host-discovery",
+      "skill": "資料分發",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "DNS已更新到新IP，仍有部分請求到舊IP。合理解釋與處理是？",
+      "choices": [
+        {
+          "text": "快取TTL與既有長連線仍有效，安排連線汰換及舊站退場窗口",
+          "feedback": "解析快取和已建立連線有各自生命週期；退場要等待或主動排空。"
+        },
+        {
+          "text": "DNS變更保證所有連線立即中斷",
+          "feedback": "解析快取和已建立連線有各自生命週期；退場要等待或主動排空。"
+        },
+        {
+          "text": "只要新主機改名流量就會清空",
+          "feedback": "解析快取和已建立連線有各自生命週期；退場要等待或主動排空。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "解析快取和已建立連線有各自生命週期；退場要等待或主動排空。",
+      "hint": "DNS何時被查詢，連線何時被重建？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-26",
+      "chapter": "chapter-08",
+      "lesson": "c08-service-discovery",
+      "skill": "故障容量",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "新節點程序已啟動但模型尚未載入，何時應加入流量？",
+      "choices": [
+        {
+          "text": "程序PID出現就立即滿載",
+          "feedback": "存活與可服務是不同檢查，新節點要完成預熱才能接請求。"
+        },
+        {
+          "text": "等到記憶體用光才加入",
+          "feedback": "存活與可服務是不同檢查，新節點要完成預熱才能接請求。"
+        },
+        {
+          "text": "readiness確認模型和必要依賴可服務後再註冊",
+          "feedback": "存活與可服務是不同檢查，新節點要完成預熱才能接請求。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "存活與可服務是不同檢查，新節點要完成預熱才能接請求。",
+      "hint": "使用者請求在這台機器上能完成了嗎？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-27",
+      "chapter": "chapter-08",
+      "lesson": "c08-peer-discovery",
+      "skill": "分區與協調",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "DHT節點收到不屬於自己區間的key，通常怎麼找owner？",
+      "choices": [
+        {
+          "text": "每次都把全部資料複製給所有節點",
+          "feedback": "路由表將查找逐步導向負責區間，過期路由要能更新或重試。"
+        },
+        {
+          "text": "依路由表往更接近key位置的節點轉送並限制跳數",
+          "feedback": "路由表將查找逐步導向負責區間，過期路由要能更新或重試。"
+        },
+        {
+          "text": "任意回覆不存在",
+          "feedback": "路由表將查找逐步導向負責區間，過期路由要能更新或重試。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "路由表將查找逐步導向負責區間，過期路由要能更新或重試。",
+      "hint": "如何讓每一步距離目標更近？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-28",
+      "chapter": "chapter-08",
+      "lesson": "c08-choose-protocol",
+      "skill": "資料分發",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "瀏覽器只需要持續接收後端轉檔進度，偶爾用HTTP取消工作，優先選哪種持續通道？",
+      "choices": [
+        {
+          "text": "SSE，並定義事件ID與斷線重播",
+          "feedback": "單向事件適合SSE，取消仍可走普通HTTP；事件游標支援接續。"
+        },
+        {
+          "text": "只接受UDP broadcast",
+          "feedback": "單向事件適合SSE，取消仍可走普通HTTP；事件游標支援接續。"
+        },
+        {
+          "text": "必須開十條WebSocket才可單向通知",
+          "feedback": "單向事件適合SSE，取消仍可走普通HTTP；事件游標支援接續。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "單向事件適合SSE，取消仍可走普通HTTP；事件游標支援接續。",
+      "hint": "這條持續連線需要雙向嗎？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-29",
+      "chapter": "chapter-08",
+      "lesson": "c08-real-protocols",
+      "skill": "可靠訊息",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "上傳已完成、進度推送斷線，客戶端最合理的恢復路徑是？",
+      "choices": [
+        {
+          "text": "重新上傳一次並產生新job_id",
+          "feedback": "查詢提供目前狀態，事件通道恢復後提供後續變更；上傳不應因通知斷線重做。"
+        },
+        {
+          "text": "畫面永久停在0%",
+          "feedback": "查詢提供目前狀態，事件通道恢復後提供後續變更；上傳不應因通知斷線重做。"
+        },
+        {
+          "text": "以job_id查詢權威狀態，再從有效事件游標接續",
+          "feedback": "查詢提供目前狀態，事件通道恢復後提供後續變更；上傳不應因通知斷線重做。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "查詢提供目前狀態，事件通道恢復後提供後續變更；上傳不應因通知斷線重做。",
+      "hint": "哪個API能確認同一份工作的真實進度？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-30",
+      "chapter": "chapter-08",
+      "lesson": "c08-push-technologies",
+      "skill": "資料分發",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "每個使用者每秒輪詢一次，10萬人同時在線，多數狀態十分鐘才變。哪個變更直接減少空查詢？",
+      "choices": [
+        {
+          "text": "把回覆文字改短一個字就足夠",
+          "feedback": "事件只在變更時送出，連線容量與重連尖峰也需納入規畫。"
+        },
+        {
+          "text": "改為事件通知並保留查詢補救與重連游標",
+          "feedback": "事件只在變更時送出，連線容量與重連尖峰也需納入規畫。"
+        },
+        {
+          "text": "把輪詢頻率提高到每秒10次",
+          "feedback": "事件只在變更時送出，連線容量與重連尖峰也需納入規畫。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "事件只在變更時送出，連線容量與重連尖峰也需納入規畫。",
+      "hint": "目前大部分請求是否都拿到一樣的狀態？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-31",
+      "chapter": "chapter-08",
+      "lesson": "c08-real-push-pull",
+      "skill": "可靠訊息",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "推送訊息說job_id=7的狀態已更新，通知亂序送達時怎麼避免畫面倒退？",
+      "choices": [
+        {
+          "text": "依版本判斷新舊，或收到通知後查詢權威最新狀態",
+          "feedback": "同一job需要自己的版本序列，推送可只負責提醒重新讀取。"
+        },
+        {
+          "text": "按照通知到達順序無條件覆寫",
+          "feedback": "同一job需要自己的版本序列，推送可只負責提醒重新讀取。"
+        },
+        {
+          "text": "把較大的job_id當較新版本",
+          "feedback": "同一job需要自己的版本序列，推送可只負責提醒重新讀取。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "同一job需要自己的版本序列，推送可只負責提醒重新讀取。",
+      "hint": "通知到達順序與狀態提交順序是否相同？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-32",
+      "chapter": "chapter-08",
+      "lesson": "c08-capstone",
+      "skill": "可靠訊息",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "完成事件重送3次，使用者應只收到一次業務通知。哪個識別適合去重？",
+      "choices": [
+        {
+          "text": "每次送達產生的隨機UUID",
+          "feedback": "同一業務事件在重送時必須保留識別，消費端原子保存處理結果。"
+        },
+        {
+          "text": "worker目前的CPU核心ID",
+          "feedback": "同一業務事件在重送時必須保留識別，消費端原子保存處理結果。"
+        },
+        {
+          "text": "持久的完成event_id或(job_id,完成版本)",
+          "feedback": "同一業務事件在重送時必須保留識別，消費端原子保存處理結果。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "同一業務事件在重送時必須保留識別，消費端原子保存處理結果。",
+      "hint": "三次傳輸背後是哪一個相同的業務事件？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-33",
+      "chapter": "chapter-09",
+      "lesson": "ch09-reliable-systems",
+      "skill": "可靠性",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "服務回200，但下載URL指向不存在的檔案。哪個成功條件應調整？",
+      "choices": [
+        {
+          "text": "只把狀態文字改成完成中",
+          "feedback": "成功要對應使用者可用的成品；物件版本及狀態提交順序要能恢復。"
+        },
+        {
+          "text": "結果物件與權威任務狀態都可讀後才標成完成",
+          "feedback": "成功要對應使用者可用的成品；物件版本及狀態提交順序要能恢復。"
+        },
+        {
+          "text": "只要HTTP回200就算成功",
+          "feedback": "成功要對應使用者可用的成品；物件版本及狀態提交順序要能恢復。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "成功要對應使用者可用的成品；物件版本及狀態提交順序要能恢復。",
+      "hint": "使用者要拿到的結果究竟在哪裡？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-34",
+      "chapter": "chapter-09",
+      "lesson": "ch09-timeouts",
+      "skill": "可靠訊息",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "扣款請求10秒逾時，後端可能已提交。此刻已知的是？",
+      "choices": [
+        {
+          "text": "客戶端尚未得知結果，應用原操作ID查詢或重試",
+          "feedback": "逾時界定等待上限，持久操作狀態才回答副作用是否發生。"
+        },
+        {
+          "text": "後端一定回滾",
+          "feedback": "逾時界定等待上限，持久操作狀態才回答副作用是否發生。"
+        },
+        {
+          "text": "後端一定成功兩次",
+          "feedback": "逾時界定等待上限，持久操作狀態才回答副作用是否發生。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "逾時界定等待上限，持久操作狀態才回答副作用是否發生。",
+      "hint": "把等待結束與業務完成的觀察位置分清。",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-35",
+      "chapter": "chapter-09",
+      "lesson": "ch09-failed-requests",
+      "skill": "可靠訊息",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "信用卡被明確回覆餘額不足，同一張卡立即重試100次最可能帶來什麼？",
+      "choices": [
+        {
+          "text": "必定有一次變成功",
+          "feedback": "永久或業務拒絕需要改變輸入；暫時故障才適用受預算控制的重試。"
+        },
+        {
+          "text": "保證觸發資料庫回滾",
+          "feedback": "永久或業務拒絕需要改變輸入；暫時故障才適用受預算控制的重試。"
+        },
+        {
+          "text": "增加無效負載，應顯示可處理的拒絕並讓使用者改付款方式",
+          "feedback": "永久或業務拒絕需要改變輸入；暫時故障才適用受預算控制的重試。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "永久或業務拒絕需要改變輸入；暫時故障才適用受預算控制的重試。",
+      "hint": "錯誤會因為等待一小段時間自動消失嗎？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-36",
+      "chapter": "chapter-09",
+      "lesson": "ch09-how-retry",
+      "skill": "可靠性",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "1萬個client在同一秒逾時，固定1秒後重試會形成什麼問題？",
+      "choices": [
+        {
+          "text": "固定等待能讓服務容量增加1萬倍",
+          "feedback": "jitter打散時間，退避減少頻率，預算避免無限放大原始流量。"
+        },
+        {
+          "text": "同步重試尖峰；加入指數退避、jitter與總重試預算",
+          "feedback": "jitter打散時間，退避減少頻率，預算避免無限放大原始流量。"
+        },
+        {
+          "text": "所有重試自動平均分散",
+          "feedback": "jitter打散時間，退避減少頻率，預算避免無限放大原始流量。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "jitter打散時間，退避減少頻率，預算避免無限放大原始流量。",
+      "hint": "下一波流量何時抵達？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-37",
+      "chapter": "chapter-09",
+      "lesson": "ch09-delivery-guarantees",
+      "skill": "可靠訊息",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "扣款提交成功但ACK遺失，broker重送同訊息。如何維持一次扣款效果？",
+      "choices": [
+        {
+          "text": "在同一交易保存event_id與扣款效果，重送時回既有結果",
+          "feedback": "至少一次交付允許重複，業務效果靠原子去重與結果保存。"
+        },
+        {
+          "text": "ACK前先刪除所有去重資料",
+          "feedback": "至少一次交付允許重複，業務效果靠原子去重與結果保存。"
+        },
+        {
+          "text": "只要求網路永遠不丟封包",
+          "feedback": "至少一次交付允許重複，業務效果靠原子去重與結果保存。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "至少一次交付允許重複，業務效果靠原子去重與結果保存。",
+      "hint": "提交之後重送時，需要哪份已完成證據？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-38",
+      "chapter": "chapter-11",
+      "lesson": "ch11-partitioning-strategies",
+      "skill": "分區與協調",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "一個租戶占80%流量，依tenant_id分區造成單區熱點。哪個調整有機會分散負載？",
+      "choices": [
+        {
+          "text": "把tenant_id字串改長",
+          "feedback": "熱鍵要拆成多個可分配單位，代價是聚合與一致性處理。"
+        },
+        {
+          "text": "增加完全不接該租戶的空節點",
+          "feedback": "熱鍵要拆成多個可分配單位，代價是聚合與一致性處理。"
+        },
+        {
+          "text": "將大租戶按子鍵或時間桶分片，重算跨片查詢與順序需求",
+          "feedback": "熱鍵要拆成多個可分配單位，代價是聚合與一致性處理。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "熱鍵要拆成多個可分配單位，代價是聚合與一致性處理。",
+      "hint": "雜湊再均勻也無法拆開哪一種工作單位？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-39",
+      "chapter": "chapter-11",
+      "lesson": "ch11-request-routing",
+      "skill": "分區與協調",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "資料從A搬到B後，舊路由仍送到A，怎麼安全過渡？",
+      "choices": [
+        {
+          "text": "遇到舊路由就回成功但丟資料",
+          "feedback": "遷移需要明確owner世代與重試語意，避免雙寫分裂與遺失。"
+        },
+        {
+          "text": "使用路由版本與轉送/重導，確認新owner後重試同一操作ID",
+          "feedback": "遷移需要明確owner世代與重試語意，避免雙寫分裂與遺失。"
+        },
+        {
+          "text": "讓A、B無條件各寫一份",
+          "feedback": "遷移需要明確owner世代與重試語意，避免雙寫分裂與遺失。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "遷移需要明確owner世代與重試語意，避免雙寫分裂與遺失。",
+      "hint": "在遷移期間誰有權提交這筆key的更新？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-40",
+      "chapter": "chapter-12",
+      "lesson": "c12-autoscaling-system-design",
+      "skill": "故障容量",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "兩個控制器同時觀察到需要總共20台，當下10台。怎麼避免各加10台變30台？",
+      "choices": [
+        {
+          "text": "協調desired replicas=20，使用版本化狀態與單一生效決策",
+          "feedback": "控制迴路應寫期望總量並觀察實際狀態，冪等收斂避免重複增量。"
+        },
+        {
+          "text": "兩者各自無條件執行add10",
+          "feedback": "控制迴路應寫期望總量並觀察實際狀態，冪等收斂避免重複增量。"
+        },
+        {
+          "text": "每秒把目標數再加20",
+          "feedback": "控制迴路應寫期望總量並觀察實際狀態，冪等收斂避免重複增量。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "控制迴路應寫期望總量並觀察實際狀態，冪等收斂避免重複增量。",
+      "hint": "控制指令應表達目標狀態還是一次性的加法？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-41",
+      "chapter": "chapter-12",
+      "lesson": "c12-load-shedding",
+      "skill": "佇列與背壓",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "工作期限剩1秒，預計排隊3秒且處理需0.5秒，入口怎麼回覆較符合契約？",
+      "choices": [
+        {
+          "text": "接受後先回已完成",
+          "feedback": "等待加處理已超過期限，提前拒絕能保護可在期限內完成的工作。"
+        },
+        {
+          "text": "放入佇列並假裝期限重新開始",
+          "feedback": "等待加處理已超過期限，提前拒絕能保護可在期限內完成的工作。"
+        },
+        {
+          "text": "拒絕或降級，提供明確可重試結果",
+          "feedback": "等待加處理已超過期限，提前拒絕能保護可在期限內完成的工作。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "等待加處理已超過期限，提前拒絕能保護可在期限內完成的工作。",
+      "hint": "這筆工作現在是否還有完成的可能？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-42",
+      "chapter": "chapter-13",
+      "lesson": "c13-fail-fast",
+      "skill": "需求與驗收",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "20 MB上傳缺少必填tenant_id，何時拒絕最省資源？",
+      "choices": [
+        {
+          "text": "先為它建立三份GPU副本",
+          "feedback": "便宜且確定的檢查應放前面，錯誤回覆還要明確說明可修正欄位。"
+        },
+        {
+          "text": "驗證授權與必要metadata後，在昂貴轉檔前拒絕",
+          "feedback": "便宜且確定的檢查應放前面，錯誤回覆還要明確說明可修正欄位。"
+        },
+        {
+          "text": "全部轉檔完成才檢查",
+          "feedback": "便宜且確定的檢查應放前面，錯誤回覆還要明確說明可修正欄位。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "便宜且確定的檢查應放前面，錯誤回覆還要明確說明可修正欄位。",
+      "hint": "哪一步已能確定無法合法完成？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-43",
+      "chapter": "chapter-16",
+      "lesson": "c16-guidelines",
+      "skill": "需求與驗收",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "商品推薦慢5秒與付款授權慢5秒，為何可能選不同降級？",
+      "choices": [
+        {
+          "text": "推薦可回熱門清單，付款要維持交易語意並回可查詢狀態",
+          "feedback": "降級要保留業務核心承諾；付款的不確定副作用需要查詢與冪等控制。"
+        },
+        {
+          "text": "任何API都回成功就好",
+          "feedback": "降級要保留業務核心承諾；付款的不確定副作用需要查詢與冪等控制。"
+        },
+        {
+          "text": "兩者都永久關閉資料庫",
+          "feedback": "降級要保留業務核心承諾；付款的不確定副作用需要查詢與冪等控制。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "降級要保留業務核心承諾；付款的不確定副作用需要查詢與冪等控制。",
+      "hint": "各操作最不能破壞的承諾是什麼？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-44",
+      "chapter": "chapter-16",
+      "lesson": "c16-monitoring-system",
+      "skill": "可靠性",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "錯誤率圖表歸零，但心跳與請求計數同時消失，應如何告警？",
+      "choices": [
+        {
+          "text": "直接判定服務完全正常",
+          "feedback": "沒有觀測資料時分母與錯誤都消失，必須用獨立心跳或抓取失敗偵測。"
+        },
+        {
+          "text": "把空值一律補零後關閉告警",
+          "feedback": "沒有觀測資料時分母與錯誤都消失，必須用獨立心跳或抓取失敗偵測。"
+        },
+        {
+          "text": "把資料缺失和零錯誤分開，檢查telemetry pipeline及服務存活",
+          "feedback": "沒有觀測資料時分母與錯誤都消失，必須用獨立心跳或抓取失敗偵測。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "沒有觀測資料時分母與錯誤都消失，必須用獨立心跳或抓取失敗偵測。",
+      "hint": "零值與沒有樣本的意義相同嗎？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-45",
+      "chapter": "chapter-17",
+      "lesson": "c17-ml-lifecycle",
+      "skill": "機器學習系統",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "離線評估表現很好，上線後特徵卻拿到事件發生後才知道的結果。優先修什麼？",
+      "choices": [
+        {
+          "text": "只把測試集的答案混進特徵",
+          "feedback": "未來資訊洩漏會讓離線分數過高，特徵必須符合當時可知範圍。"
+        },
+        {
+          "text": "依事件時間建立point-in-time正確的訓練資料與線上特徵契約",
+          "feedback": "未來資訊洩漏會讓離線分數過高，特徵必須符合當時可知範圍。"
+        },
+        {
+          "text": "把模型參數加倍",
+          "feedback": "未來資訊洩漏會讓離線分數過高，特徵必須符合當時可知範圍。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "未來資訊洩漏會讓離線分數過高，特徵必須符合當時可知範圍。",
+      "hint": "推論當下真的拿得到這個欄位嗎？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-46",
+      "chapter": "chapter-17",
+      "lesson": "c17-ml-serving",
+      "skill": "機器學習系統",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "新模型延遲正常但重要客群品質下降，合理發布流程是？",
+      "choices": [
+        {
+          "text": "分客群看品質與業務指標，達停損門檻時回滾並保留模型/資料版本",
+          "feedback": "模型發布要同時驗證系統服務與預測品質，版本讓問題能重現。"
+        },
+        {
+          "text": "只看全體CPU，忽略品質",
+          "feedback": "模型發布要同時驗證系統服務與預測品質，版本讓問題能重現。"
+        },
+        {
+          "text": "直接刪掉舊模型與所有版本",
+          "feedback": "模型發布要同時驗證系統服務與預測品質，版本讓問題能重現。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "模型發布要同時驗證系統服務與預測品質，版本讓問題能重現。",
+      "hint": "平均指標是否掩蓋受影響的客群？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-47",
+      "chapter": "chapter-20",
+      "lesson": "c20-rag-index",
+      "skill": "檢索與排序",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "原文件刪除後，向量索引尚未更新，如何阻止已撤銷內容進模型？",
+      "choices": [
+        {
+          "text": "只在答案畫面遮住文件標題",
+          "feedback": "模型讀取前就要確認目前授權與文件有效性，衍生索引清理則追蹤端到端延遲。"
+        },
+        {
+          "text": "等向量索引下週重建前照常使用",
+          "feedback": "模型讀取前就要確認目前授權與文件有效性，衍生索引清理則追蹤端到端延遲。"
+        },
+        {
+          "text": "以目前權威ACL/刪除版本過濾候選，並追蹤索引刪除進度",
+          "feedback": "模型讀取前就要確認目前授權與文件有效性，衍生索引清理則追蹤端到端延遲。"
+        }
+      ],
+      "answer": 2,
+      "explanation": "模型讀取前就要確認目前授權與文件有效性，衍生索引清理則追蹤端到端延遲。",
+      "hint": "權限應在哪個資料使用點生效？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-48",
+      "chapter": "chapter-21",
+      "lesson": "c21-agent-state",
+      "skill": "Agent 系統",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "Agent已成功建立工單，寫入下一步狀態前當機。恢復後怎麼避免再建一張？",
+      "choices": [
+        {
+          "text": "只依模型回憶猜工單是否存在",
+          "feedback": "持久操作ID連接工具結果與狀態機，崩潰窗口透過查詢或冪等重試恢復。"
+        },
+        {
+          "text": "工具呼叫用穩定操作ID，先查既有結果再推進狀態",
+          "feedback": "持久操作ID連接工具結果與狀態機，崩潰窗口透過查詢或冪等重試恢復。"
+        },
+        {
+          "text": "每次恢復都用新UUID重做全部工具",
+          "feedback": "持久操作ID連接工具結果與狀態機，崩潰窗口透過查詢或冪等重試恢復。"
+        }
+      ],
+      "answer": 1,
+      "explanation": "持久操作ID連接工具結果與狀態機，崩潰窗口透過查詢或冪等重試恢復。",
+      "hint": "不可重複的副作用是否有可找回的識別？",
+      "minutes": 3
+    },
+    {
+      "id": "sd-review-choice-49",
+      "chapter": "chapter-22",
+      "lesson": "c22-llm-observability",
+      "skill": "LLMOps",
+      "difficulty": 2,
+      "type": "choice",
+      "prompt": "同一問題今天開始錯答，要追到哪組資料才容易重現？",
+      "choices": [
+        {
+          "text": "prompt版本、模型版本、檢索文件版本、路由與工具結果",
+          "feedback": "生成結果由多個可變元件共同決定，版本與trace讓比較有相同條件。"
+        },
+        {
+          "text": "只保存回答字數",
+          "feedback": "生成結果由多個可變元件共同決定，版本與trace讓比較有相同條件。"
+        },
+        {
+          "text": "只保存每月總帳單",
+          "feedback": "生成結果由多個可變元件共同決定，版本與trace讓比較有相同條件。"
+        }
+      ],
+      "answer": 0,
+      "explanation": "生成結果由多個可變元件共同決定，版本與trace讓比較有相同條件。",
+      "hint": "哪些輸入在兩次發布之間可能改變？",
       "minutes": 3
     }
   ]
