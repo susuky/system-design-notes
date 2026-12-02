@@ -1,0 +1,101 @@
+{
+  "id": "capstone-inference-engine",
+  "title": "從 KV 分頁寫出連續批次推論引擎",
+  "subtitle": "實作記憶體、排程、ragged attention 與延遲量測",
+  "level": "Staff / Frontier AI Systems",
+  "minutes": 480,
+  "prerequisites": [
+    "完成 research-stack 的 causal attention 與 KV cache",
+    "Python、矩陣運算及 PyTorch 2.0 以上"
+  ],
+  "outcomes": [
+    "讓不同長度請求的輸出對齊完整重算 oracle",
+    "完成分頁配置、釋放、取消與容量准入",
+    "量測 TTFT、TPOT、完成率與實際執行時間"
+  ],
+  "commands": [
+    "Copy-Item starter.py learner.py",
+    "python evaluate.py --module learner --seed 71 --report serving-result.json",
+    "python benchmark.py --module learner --requests 12 --repeats 5 --output latency.json",
+    "python test_project.py"
+  ],
+  "references": [
+    {
+      "title": "PagedAttention 原始論文",
+      "url": "https://arxiv.org/abs/2309.06180"
+    },
+    {
+      "title": "vLLM 原始碼",
+      "url": "https://github.com/vllm-project/vllm"
+    }
+  ],
+  "exercises": [
+    {
+      "id": "kv-budget",
+      "title": "8K context 需要多少 KV",
+      "prompt": "32 層、8 個 KV heads、head_dim=128、fp16，8192 tokens 需要多少 KV bytes？",
+      "hint": "先求每 token，再乘長度。",
+      "answer": "每 token 為 2×32×8×128×2=131072 bytes；8192 tokens 為1073741824 bytes，即1 GiB。"
+    },
+    {
+      "id": "ragged-mask",
+      "title": "一列 padding 為何污染結果",
+      "prompt": "batch cache 長度為[1,5,3]，把 padding logits 設0再softmax，第一個請求會發生什麼？",
+      "hint": "0 仍然具有 exp(0)=1 的權重。",
+      "answer": "第一個請求會對四個無效位置分配機率，稀釋有效 value。應在softmax前設負無限。"
+    },
+    {
+      "id": "reservation",
+      "title": "實體空頁與未來承諾",
+      "prompt": "共8頁、B=4；A prompt=5/max_new=8，B prompt=2/max_new=3，目前A2頁B1頁。新請求可承諾幾頁？",
+      "hint": "分別計算最大cache extent。",
+      "answer": "A保留ceil(12/4)=3頁，B保留ceil(4/4)=1頁，剩4頁。實體目前有5頁空，不等於可承諾5頁。"
+    },
+    {
+      "id": "fairness",
+      "title": "短請求持續插隊",
+      "prompt": "掃描可容納請求時，長請求一直放不下，但短請求不停到達，如何改排程？",
+      "hint": "吞吐和等待上界一起看。",
+      "answer": "可設定等待老化、保留即將釋出的額度，或限制短請求插隊次數。比較長請求TTFT、整體tokens/s與完成率。"
+    },
+    {
+      "id": "prefix-fork",
+      "title": "兩個分支共用半頁",
+      "prompt": "兩個請求共用最後一個尚未填滿的prefix頁，同時追加不同token，要如何保持結果？",
+      "hint": "寫入會改變另一個分支可見的內容。",
+      "answer": "完整不變頁可引用計數共用；要修改的部分頁先copy-on-write，各自更新block table。取消一個分支只減引用計數。"
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "cache",
+      "title": "完成分頁 KV 記憶體",
+      "deliverable": "learner.py、配置與租戶隔離測試",
+      "criteria": [
+        "跨頁追加與讀回一致",
+        "釋放後能重用且存活請求內容不變",
+        "容量失敗不破壞已配置內容"
+      ]
+    },
+    {
+      "id": "scheduler",
+      "title": "完成動態請求生命週期",
+      "deliverable": "serving-result.json 與工作負載",
+      "criteria": [
+        "完整重算與批次輸出逐token一致",
+        "EOS、取消、到達與超額拒絕都符合契約",
+        "結束後所有頁歸還"
+      ]
+    },
+    {
+      "id": "latency",
+      "title": "用同一負載驗證效能假說",
+      "deliverable": "latency.json 與兩個方案比較",
+      "criteria": [
+        "保留warmup和多次實測",
+        "同時比較TTFT、TPOT、tokens/s和完成率",
+        "解釋頁大小與工作負載改變後的結果"
+      ]
+    }
+  ]
+}

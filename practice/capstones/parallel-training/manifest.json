@@ -1,0 +1,9 @@
+{
+  "project": "parallel-training",
+  "course": "sd",
+  "version": 1,
+  "runtime": "Python 3.10+ and PyTorch 2.0+",
+  "entrypoint": "evaluate.py",
+  "learner": "starter.py",
+  "report": "course-capstone-result"
+}

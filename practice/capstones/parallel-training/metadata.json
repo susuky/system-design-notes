@@ -1,0 +1,134 @@
+{
+  "id": "capstone-parallel-training",
+  "title": "親手拆解 TP、PP、EP 與故障續訓",
+  "subtitle": "兩個真實程序對照完整模型的前向、梯度與恢復結果",
+  "level": "Staff / Frontier AI Research Engineer",
+  "minutes": 600,
+  "prerequisites": [
+    "完成 research-stack 的梯度與分散式實驗",
+    "矩陣乘法、反向傳播與 PyTorch 2.0 以上"
+  ],
+  "outcomes": [
+    "推導並實作tensor parallel通訊的前反向",
+    "驗證不等長microbatch與token權重",
+    "跨rank派送expert tokens並還原結果",
+    "在真實程序故障後恢復相同參數與optimizer"
+  ],
+  "commands": [
+    "Copy-Item starter.py learner.py",
+    "python evaluate.py --module learner --seed 71 --report parallel-result.json",
+    "python train.py --module learner --steps 8 --checkpoint run.pt --report train-result.json",
+    "python test_recovery.py"
+  ],
+  "references": [
+    {
+      "title": "Megatron-LM",
+      "url": "https://arxiv.org/abs/1909.08053"
+    },
+    {
+      "title": "GPipe",
+      "url": "https://arxiv.org/abs/1811.06965"
+    },
+    {
+      "title": "Switch Transformers",
+      "url": "https://jmlr.org/papers/v23/21-0998.html"
+    },
+    {
+      "title": "PyTorch distributed",
+      "url": "https://docs.pytorch.org/docs/stable/distributed.html"
+    },
+    {
+      "title": "torchrun 多節點啟動",
+      "url": "https://docs.pytorch.org/docs/stable/elastic/run.html"
+    }
+  ],
+  "exercises": [
+    {
+      "id": "tp-backward",
+      "title": "哪個方向需要all-reduce",
+      "prompt": "W1按欄、W2按列切成兩份，各rank算相同loss。column輸入和row輸出各在哪個方向加總？",
+      "hint": "兩份loss是複製；dX則來自不同shard。",
+      "answer": "column輸入前向copy、反向加總dX；row輸出前向加總局部Y，反向把同一份dY傳給各shard。"
+    },
+    {
+      "id": "microbatch-weight",
+      "title": "2、3、2三個microbatches",
+      "prompt": "七筆資料每筆3個輸出，三批size=[2,3,2]。每批loss的正確分母？",
+      "hint": "累積後要等於完整batch的mean。",
+      "answer": "各批squared-error sum都除以21，再累加梯度。各批mean再平均會使兩筆的小批次單樣本權重偏大。"
+    },
+    {
+      "id": "expert-capacity",
+      "title": "容量是每rank還是每expert",
+      "prompt": "路由[0,1,1,0,0,1]，每expert capacity=2，依全域token順序接收。哪些overflow？",
+      "hint": "同一expert不因資料起點不同就多一份capacity。",
+      "answer": "token0、3送expert0；token1、2送expert1；token4、5 overflow，以residual bypass。"
+    },
+    {
+      "id": "dp-weight",
+      "title": "兩筆與五筆如何同權",
+      "prompt": "兩rank各算local mean，再平均梯度；有效token為2與5，各乘多少？",
+      "hint": "world_size乘local_count除global_count。",
+      "answer": "分別乘4/7和10/7，最後每個token權重都是1/7。"
+    },
+    {
+      "id": "recovery-state",
+      "title": "loss恢復但軌跡不同",
+      "prompt": "續訓載入相同model與step，卻沒載入momentum，結果為何不同？",
+      "hint": "下一次更新同時使用目前gradient與歷史動量。",
+      "answer": "SGD momentum狀態被重設，下一步的更新方向不同。需恢復optimizer、資料位置及決定隨機運算的狀態。"
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "tensor",
+      "title": "對齊切分模型的前反向",
+      "deliverable": "TP數值報告與shape推導",
+      "criteria": [
+        "output、dX、局部dW都對齊完整模型",
+        "至少兩個新seeds",
+        "說明copy與sum兩個autograd primitive"
+      ]
+    },
+    {
+      "id": "pipeline",
+      "title": "完成不等長microbatch管線",
+      "deliverable": "PP報告與訊息時間線",
+      "criteria": [
+        "真正跨程序傳activation和gradient",
+        "2/3/2微批次梯度等於全batch",
+        "分析bubble與最慢stage"
+      ]
+    },
+    {
+      "id": "experts",
+      "title": "完成expert dispatch和combine",
+      "deliverable": "EP容量與回傳順序案例",
+      "criteria": [
+        "跨rank實際傳送tokens與結果",
+        "容量由全域順序計算",
+        "overflow保留residual且計數正確"
+      ]
+    },
+    {
+      "id": "topology",
+      "title": "選擇並量測訓練拓樸",
+      "deliverable": "記憶體/通訊推導與多主機執行紀錄",
+      "criteria": [
+        "列明DP/TP/PP群組與有效token分母",
+        "比較頻寬和延遲主導的案例",
+        "報告實際hostname、rank與backend"
+      ]
+    },
+    {
+      "id": "recovery",
+      "title": "故障後恢復同一條訓練軌跡",
+      "deliverable": "故障退出、checkpoint與resumed report",
+      "criteria": [
+        "真實rank程序退出後可恢復",
+        "最後參數與momentum對齊連續訓練",
+        "說明資料位置和分片ownership"
+      ]
+    }
+  ]
+}

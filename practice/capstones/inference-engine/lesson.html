@@ -1,0 +1,41 @@
+<h3>從一個 token 到共享推論服務</h3>
+<p>你要讓多個長短不同的請求共用同一個模型。每個請求在不同時間抵達，有的提早遇到 EOS，有的被取消；服務只有固定數量的 KV blocks。完成後，任何請求的輸出都要和獨立完整重算相同，而且請求離開後，下一個人能立即使用它釋放的空間。</p>
+<p>下載包裡的模型是一層、單頭 causal attention，權重由 seed 產生。你可以逐行追完 Q、K、V、mask 與 logits。<code>model.py</code> 提供完整序列 oracle；你負責 <code>learner.py</code> 的分頁記憶體、批次注意力與准入排程。</p>
+
+<h3>1. 算清楚 KV 預算</h3>
+<p>自回歸模型產生下一個 token 時，已看過的 K、V 可以保留。L 層、H<sub>kv</sub> 個 KV heads、每個 head 維度 D、T 個 tokens、每元素 b bytes，快取占用是 <code>2 × L × H_kv × D × T × b</code>。2 來自 K 與 V。若 L=32、H<sub>kv</sub>=8、D=128、b=2，每個 token 需要 131,072 bytes，即 128 KiB；8,192 tokens 需要 1 GiB。</p>
+<p>這個數字用 KV head 數計算。把 query heads 直接代入 GQA 模型，會高估記憶體；只算 K 或漏掉層數，則會讓排程器過度接單。模型權重、暫存 activation、allocator 與工作區另有占用，先從可分配給 KV 的實際預算開始。</p>
+<p>本專案模型 L=1、H<sub>kv</sub>=1、D=16，使用 float64。24 個 blocks、每個 4 tokens，實體池需要 <code>2 × 24 × 4 × 16 × 8 = 24,576 bytes</code>。把 block size 改成 3 與 7，再看小請求的尾端浪費。</p>
+
+<h3>2. 邏輯位置與實體分頁</h3>
+<p>請求 A 的第 t 個 token，邏輯頁號為 <code>t // block_size</code>，頁內位置為 <code>t % block_size</code>。A 的 block table 再把邏輯頁號轉成實體頁號。連續的邏輯序列可以分散在實體池的不同位置。</p>
+<table><thead><tr><th>請求</th><th>有效 tokens</th><th>block table，B=3</th><th>有效位置</th></tr></thead><tbody><tr><td>A</td><td>5</td><td>[0, 2]</td><td>page 0 的 0–2；page 2 的 0–1</td></tr><tr><td>B</td><td>4</td><td>[1, 3]</td><td>page 1 的 0–2；page 3 的 0</td></tr></tbody></table>
+<p>實作 <code>append</code> 時，只在跨過頁界才配置新頁。A 追加兩個 tokens，原長度 5 變成 7，需要第三頁；先確認 free list 能提供所需頁數，再寫入。當容量不足，既有 A 與 B 的長度、內容和 ownership 都要維持原狀。</p>
+<p><code>read</code> 只回傳有效 token 區間。頁尾可能有前一次使用留下的位置，讀整頁後忘記裁掉尾端，會讓其他請求的內容或 padding 參與 attention。釋放時歸還所屬頁、移除 table 和 length；測試會用新的請求重新占用那些頁，再回頭驗證仍存活的請求。</p>
+<details><summary>延伸：共用 prefix 要如何修改 ownership？</summary><p>本實作每個 block 只有一個 owner。若兩個請求要共用相同 prefix，可以讓完整頁共用引用計數；最後一頁若未填滿，寫入前做 copy-on-write。兩個分支各自延長時，共用 prefix 的 K、V 必須維持不變。先寫出兩個分支交錯延伸與其中一個取消的測試，再加入 prefix cache。</p></details>
+
+<h3>3. 長短不同的請求如何一起 decode</h3>
+<p>每個活動請求每次產生一個 token。假設三個請求 cache 長度為 [1,5,3]，query shape 是 [3,D]；gather 後 K、V 為 [3,5,D]。每列都有自己的有效長度，scores 的 shape 是 [3,5]。先把無效位置設成負無限，再做 softmax。</p>
+<pre><code>scores[b,t] = dot(query[b], keys[b,t]) / sqrt(D)
+scores[b,t] = -inf   when t &gt;= valid_length[b]
+context[b] = sum_t softmax(scores[b])[t] * values[b,t]</code></pre>
+<p>cache decode 的單一 query 位於目前序列末端，能看見自己的完整 prefix。套用左上角的 1×T 三角遮罩會只剩 key 0。測試用完整 causal attention 的最後一列作為 oracle，三種長度會同時對照。</p>
+<p>只比較最後生成文字容易漏掉接近 argmax 的錯誤。因此 attention 測試直接比較 logits；連續解碼再比較整串 token IDs。修改 seed 後，權重與邊界條件都會變，驗收不能靠特定序列湊答案。</p>
+
+<h3>4. Continuous batching 與請求生命週期</h3>
+<p>靜態 batch 等整批都結束才換人。continuous batching 每個 token step 都重新看活動請求：取消者離開、新請求進來、各產生一個 token，遇到 EOS 或長度上限立即釋放頁面。測試中的 long 仍在解碼時，short 已離開，late 會在中途加入。</p>
+<p>排程器需要分清楚「目前用量」與「已承諾的未來用量」。本專案採取易於推導的保留策略：每個請求先保留 <code>ceil((prompt_length + max_new - 1) / B)</code> 個頁額度，實體頁則隨著寫入才配置。最後生成的 token 尚未回填 cache，所以公式是 max_new−1。</p>
+<p>例如 B=4、共 8 頁，A 的 prompt=5、max_new=8，保留 3 頁；B 的 prompt=2、max_new=3，保留 1 頁。A 此時可能只實際占 2 頁，但新請求可用的保留額度仍是 4 頁。若把「空實體頁」當成可無限制承諾的空間，所有長請求一起成長時就會耗盡。</p>
+<p>本版依等待順序掃描可容納的請求。大請求超過整個池時回報 over-budget；未超過總池但暫時放不下則等待。這個策略可能讓長請求等待較久。實驗時增加老化權重或限制短請求插隊次數，觀察長請求 TTFT 與整體吞吐的變化。</p>
+
+<h3>5. 分開看排隊、prefill 與 decode</h3>
+<p>TTFT 從請求進入佇列到第一個 token；TPOT 看第一個 token 之後，相鄰輸出的時間。引擎另外量 projection/prefill 與 decode 的實際執行時間。工作負載以離散 arrival tick 安排抵達，牆鐘時間由 <code>perf_counter</code> 測量，沒有網路與 tokenizer 服務。</p>
+<p><code>benchmark.py</code> 先 warm up，再重跑相同請求分布，輸出各次耗時與中位數；同時跑完整重算的 serial baseline，逐 token 對齊結果。小型 CPU 模型常由 Python 排程與 gather 成本主導，請用量測決定哪一部分值得向量化。</p>
+<pre><code>python evaluate.py --module learner --seed 71 --report serving-result.json
+python benchmark.py --module learner --requests 12 --repeats 5 --output latency.json</code></pre>
+<p>實驗一次只改一項：頁大小、長短請求比例、抵達密度或保留策略。比較相同 token 數量、相同權重與相同輸出；同時呈現 peak used blocks、TTFT、TPOT 與吞吐。當延遲變好只是因為拒絕更多請求，產品決策要一起看完成比例。</p>
+
+<h3>6. 完成交付與進一步研究</h3>
+<p>先完成三個 learner 介面，讓五組 oracle 與生命週期測試在至少兩個新 seeds 通過。再選一個排程問題提出假設，例如「在長 prompt 占比 60% 時，分段 prefill 能降低短請求 TTFT」。寫下工作負載、預期作用與反例，實作後比較。</p>
+<p>向更完整的推論引擎擴展時，可依序加入位置編碼、多層 GQA、prefix copy-on-write、chunked prefill、speculative decoding 的接受／拒絕契約，以及量化權重。每次擴展都保留單請求完整重算的 oracle，讓效能改動能逐步驗證。</p>
+<p>閱讀 <a href="https://arxiv.org/abs/2309.06180" target="_blank" rel="noopener">PagedAttention 論文</a>時，對照本專案的 block table 與生命週期；到 <a href="https://github.com/vllm-project/vllm" target="_blank" rel="noopener">vLLM 原始碼</a>尋找 scheduler、block manager 與 attention backend 的分工。挑一個真實 issue，追出請求從排程到 kernel 的路徑，附上可重現案例與修改建議。</p>
