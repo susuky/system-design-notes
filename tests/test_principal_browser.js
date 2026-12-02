@@ -49,6 +49,13 @@ const html='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name
           await page.locator('[data-pl-stage="'+s.id+'"]').click();
           if(c===lab.cases[0]&&s===c.stages[0]){
             await page.locator('.pl-objective button[type=submit]').click();assert.ok(await page.locator('.pl-objective [aria-invalid]').count());groups++;
+            const partial=s.questions[0];await page.fill('[data-pl-answer="'+partial.id+'"]','1');
+            await page.locator('.pl-objective button[type=submit]').click();
+            const feedback=await page.locator('.pl-result').innerText();
+            assert.ok(feedback.includes('請先完成全部'));
+            assert.ok(!feedback.includes(partial.explanation));
+            assert.equal(await page.evaluate(()=>PrincipalLab.progress().tested),0);groups++;
+
           }
           for(const q of s.questions){const a=(q.answers||[q.answer])[0];if(q.type==='number')await page.fill('[data-pl-answer="'+q.id+'"]',String(a));else await page.locator('[data-pl-answer="'+q.id+'"][value="'+a+'"]').check();}
           await page.locator('.pl-objective button[type=submit]').click();assert.ok((await page.locator('.pl-result').innerText()).includes('通過'));stageRuns++;
@@ -69,6 +76,14 @@ const html='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name
       const firstCase=lab.cases[0],firstStage=firstCase.stages[0];await page.selectOption('#pl-case-picker',firstCase.id);await page.locator('[data-pl-stage="'+firstStage.id+'"]').click();
       await page.reload();await page.locator('#pl-case-picker').waitFor({state:'visible'});assert.equal(await page.locator('#pl-case-picker').inputValue(),firstCase.id);assert.equal(await page.locator('.pl-stages [aria-current]').getAttribute('data-pl-stage'),firstStage.id);assert.ok((await page.locator('[data-pl-writing]').first().inputValue()).includes('對帳'));groups++;
       assert.ok(page.url().includes('principalCase='+firstCase.id));groups++;
+      if(await page.evaluate(()=>!!window.CourseTraining)){
+        const id='principal-'+firstCase.id+'-'+firstStage.id;
+        const bundle=await page.evaluate(()=>CourseTraining.buildBundle());
+        assert.equal(bundle.training.work[id].assessment,'objective-with-self-review');
+        assert.ok(bundle.training.workHistory.some(e=>e.id===id&&e.assessment==='objective-with-self-review'));
+        assert.equal(await page.evaluate(()=>TrainingCore.workEvidence(CourseTraining.buildBundle().training).independent),0);groups++;
+      }
+
       const before=await page.evaluate(()=>PrincipalLab.progress());assert.equal(before.objectivePassed,lab.cases.reduce((n,c)=>n+c.stages.length,0));assert.equal(before.independent,before.objectivePassed);assert.equal(before.due.length,0);groups++;
       await page.locator('.pl-worked summary').click();await page.waitForFunction(()=>PrincipalLab.snapshot().cases[PrincipalLab.cases[0].id].stages[PrincipalLab.cases[0].stages[0].id].assisted);assert.equal(await page.evaluate(()=>PrincipalLab.progress().independent),before.independent-1);groups++;
       const changedWriting=firstStage.writing[0];await page.fill('[data-pl-writing="'+changedWriting.id+'"]','改成按租戶逐批遷移，重新推演停用與回退。');

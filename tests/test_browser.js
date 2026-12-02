@@ -369,7 +369,12 @@ async function run(){
  assert.ok(await staticPage.locator('#chapter-01').isVisible());
  assert.ok(await staticPage.locator('#chapter-'+String(count).padStart(2,'0')).isVisible());
  assert.ok(await staticPage.locator('#search-button').isHidden());
- assert.ok(await staticPage.locator('noscript').first().isVisible());
+ assert.ok(await staticPage.locator('main > noscript .notice').isVisible())
+    const principalLink = staticPage.locator('main > noscript a[href="#principal-reading"]')
+    assert.ok(await principalLink.isVisible())
+    await principalLink.click()
+    assert.ok(staticPage.url().endsWith('#principal-reading'))
+    assert.ok(await staticPage.locator('#principal-reading').isVisible());
  assert.ok(await staticPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  pass('No JavaScript: all chapters readable at 390px');
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);

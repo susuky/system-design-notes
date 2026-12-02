@@ -364,7 +364,9 @@
       const target = link('開啟工作室', 'engineering-workshop');
       target.dataset.workId = item.id;
       target.addEventListener('click', event => {event.preventDefault();openWork(item.id);});
-      row.append(el('strong', item.skill || item.id), el('span', (item.passed ? '通過' : '繼續調整') + (item.assisted ? ' · 參考解答後' : '') + ' · ' + Math.round(item.score * 100) + '%'), target);
+      const principalWork=item.id.startsWith('principal-');
+      if(principalWork)target.textContent='開啟決策演練';
+      row.append(el('strong', item.skill || item.id), el('span', principalWork ? '曾提交討論 · 計算通過／理由自評' : (item.passed ? '通過' : '繼續調整') + (item.assisted ? ' · 參考解答後' : '') + ' · ' + Math.round(item.score * 100) + '%'), target);
       return row;
     }) : [el('p', '從第一個工程挑戰開始，通過的案例和最近一次評分會出現在這裡。')]));
   }

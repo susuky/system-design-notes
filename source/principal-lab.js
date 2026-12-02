@@ -65,7 +65,7 @@
     return {items,reviewed:items.filter(x=>x.reviewed).length,total:items.length,ready:items.length>0&&items.every(x=>x.ready),kind:'self-review'};
   }
   function stageStatus(caseId,stageId,draft){
-    const stage=findStage(caseId,stageId),d=draft||{},objective=d.lastResult?evaluate(caseId,stageId,d.answers||{}):null,writing=assessWriting(stage.writing,d.writing,d.reviews);
+    const stage=findStage(caseId,stageId),d=draft||{},result=d.lastResult?evaluate(caseId,stageId,d.answers||{}):null,objective=result&&result.valid?result:null,writing=assessWriting(stage.writing,d.writing,d.reviews);
     return {objective,writing,submitted:!!d.submittedAt&&!!objective&&objective.passed&&writing.ready,independent:!!objective&&objective.passed&&!d.assisted&&d.attempts===1};
   }
   function progress(state=snapshot(),now=Date.now()){
@@ -131,6 +131,7 @@
       return '<fieldset class="pl-question"><legend>'+esc(q.label)+'</legend>'+(q.options||[]).map(o=>'<label class="pl-option"><input data-pl-answer="'+q.id+'" type="radio" name="'+q.id+'" value="'+esc(o.value)+'"'+(value!==undefined&&String(value)===String(o.value)?' checked':'')+'><span>'+esc(o.label)+'</span></label>').join('')+'</fieldset>';
     }
     function resultMarkup(d){if(!d.lastResult)return '<p>完成估算後，檢查這一階段的假設。</p>';const r=evaluate(state.caseId,caseDraft().stageId,d.answers),independent=r.passed&&!d.assisted&&d.attempts===1;
+      if(!r.valid)return '<h4>請先完成全部估算與選擇</h4><ul class="pl-checks">'+r.errors.map(e=>'<li class="is-revise">'+esc(e.message)+'</li>').join('')+'</ul>';
       return '<h4>'+(r.passed?(independent?'第一次獨立通過':'計算與策略條件通過'):'有幾個地方需要重算')+'</h4><ul class="pl-checks">'+r.checks.map(c=>'<li class="'+(c.pass?'is-pass':'is-revise')+'"><strong>'+(c.pass?'✓ ':'↻ ')+esc(c.label)+'</strong><p>'+esc(!c.valid?'尚未填入有效答案。':c.explanation)+'</p></li>').join('')+'</ul>';
     }
     function renderCases(){const scenario=findCase(state.caseId),c=caseDraft(),stage=findStage(scenario.id,c.stageId),d=stageDraft(),status=stageStatus(scenario.id,stage.id,d);

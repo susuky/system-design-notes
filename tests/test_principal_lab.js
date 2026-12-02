@@ -41,7 +41,7 @@ test('reference viewing and repeated attempts are not reported as first independ
   assert.equal(lab.stageStatus(c.id,s.id,{...d,reviews:{}}).submitted,false);
 });
 test('editing an answer invalidates a stale successful submission',()=>{
-  const c=lab.cases[0],s=c.stages[0],d=reviewedDraft(c,s),q=s.questions[0];d.answers[q.id]='';assert.equal(lab.stageStatus(c.id,s.id,d).submitted,false);assert.equal(lab.stageStatus(c.id,s.id,d).objective.passed,false);
+  const c=lab.cases[0],s=c.stages[0],d=reviewedDraft(c,s),q=s.questions[0];d.answers[q.id]='';assert.equal(lab.stageStatus(c.id,s.id,d).submitted,false);assert.equal(lab.stageStatus(c.id,s.id,d).objective,null);
 });
 test('a week review becomes due only after every stage has been submitted',()=>{
   const state=lab.initial(),c=lab.cases[0],at=Date.UTC(2026,11,2,4);state.cases[c.id]={stageId:c.stages[0].id,stages:{},updatedAt:at};

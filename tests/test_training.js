@@ -175,4 +175,17 @@ check('paused practice sessions round-trip with answers, choice order and draft'
  assert.deepEqual(C.restore({...s,pausedSessions:[{ids:['invalid'],cursor:0}]},'dsa',bank).pausedSessions,[]);
 });
 
+
+check('Principal self-review survives restore without inflating independent engineering work', () => {
+ const id='principal-inference-budget-inference-budget-baseline';
+ const draft=C.recordWork(C.initial('sd'),{id,kind:'design',score:1,passed:true,assisted:false},now);
+ const restored=C.restore(draft,'sd',[]);
+ assert.equal(restored.work[id].assessment,'objective-with-self-review');
+ assert.equal(restored.workHistory.length,1);
+ assert.equal(restored.workHistory[0].assessment,'objective-with-self-review');
+ assert.equal(C.workEvidence(restored,[],now).independent,0);
+ const withCode=C.recordWork(restored,{id:'design-orders',kind:'design',score:1,passed:true,assisted:false},now+1);
+ assert.equal(C.workEvidence(withCode,[],now+1).independent,1);
+});
+
 console.log(JSON.stringify({checks,questions:data.questions.length,chapters:new Set(data.questions.map(q=>q.chapter)).size}));
