@@ -40,6 +40,11 @@ function checkpointStatus(row){
  if(current)return {label:current.verdict==='ready'?'這份作品通過評審':'依回饋修訂',kind:current.verdict==='ready'?'reviewed':'revise',reviewer:current.reviewer};
  return {label:row.completedAt?'作品待評審':'作品草稿',kind:row.completedAt?'submitted':'draft'};
 }
+function principalNext(goal,data,lookup){
+ if(goal.level!==4)return null;
+ const units=data.advancedFor(goal.role,goal.level).flatMap(track=>track.units);
+ return units.find(unit=>['new','draft','revise'].includes(checkpointStatus(lookup(unit)).kind))||null;
+}
 function trackProgress(track,lookup){
  const rows=track.units.map(unit=>({unit,status:checkpointStatus(lookup(unit))}));
  return {total:rows.length,reviewed:rows.filter(row=>row.status.kind==='reviewed').length,submitted:rows.filter(row=>row.status.kind==='submitted').length,rows};
@@ -63,6 +68,21 @@ function mountApp(win,data){
  const doc=win.document,course=win.CoursePractice.course,key=course+'-growth-path-v1',passportKey=course+'-learning-passport-v1';
  let state=initial(course),foreign={dsa:[],sd:[]};
  try{state=restore(JSON.parse(win.localStorage.getItem(key)),course);const v=JSON.parse(win.localStorage.getItem(passportKey));if(v)foreign=readPassport(v).courses;}catch(_){}
+ const initialUrl=new win.URL(win.location.href),incomingRole=initialUrl.searchParams.get('goalRole'),incomingLevel=initialUrl.searchParams.get('goalLevel'),incomingAt=Number(initialUrl.searchParams.get('goalAt'));
+ if(data.roles.some(r=>r.id===incomingRole)&&/^[0-4]$/.test(incomingLevel||'')&&incomingAt>state.goalAt){
+  state={...state,role:incomingRole,level:Number(incomingLevel),goalAt:incomingAt};
+  try{win.localStorage.setItem(key,JSON.stringify(state));}catch(_){}
+ }
+ function carryGoal(url){
+  if(state.goalAt){url.searchParams.set('goalRole',state.role);url.searchParams.set('goalLevel',String(state.level));url.searchParams.set('goalAt',String(state.goalAt));}
+  return url;
+ }
+ doc.addEventListener('click',e=>{
+  const a=e.target.closest?.('a[href]');if(!a||!state.goalAt)return;
+  const url=new win.URL(a.href,win.location.href);
+  const sibling=course==='dsa'?'/system-design-notes/index.html':'/data-structures-algorithms-notes/index.html';
+  if(url.origin===win.location.origin&&url.pathname.endsWith(sibling))a.href=carryGoal(url).href;
+ });
  const el=(tag,text,cls)=>{const n=doc.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
  const link=(text,href)=>{const a=el('a',text);a.href=href;return a;};
  const btn=(text,fn)=>{const b=el('button',text,'small-button');b.type='button';b.onclick=fn;return b;};
@@ -73,7 +93,7 @@ function mountApp(win,data){
  function latest(courseId){return [...(bundles()[courseId]||[])].sort((a,b)=>Date.parse(b.exportedAt)-Date.parse(a.exportedAt))[0];}
  function projectState(courseId,project){const snapshots=bundles()[courseId]||[],result={checkpoints:{}};for(const b of snapshots){const p=b.storage?.[courseId+'-engineering-path-v1']?.projects?.[project];for(const [id,c]of Object.entries(p?.checkpoints||{})){if(!result.checkpoints[id]||(c.updatedAt||0)>=(result.checkpoints[id].updatedAt||0))result.checkpoints[id]=c;}}return result;}
  function taskStatus(t){const p=projectState(t.course,t.project),rows=t.step?[p.checkpoints[t.step]]:Object.values(p.checkpoints);if(!rows.length)return checkpointStatus(null);const statuses=rows.map(checkpointStatus);if(statuses.every(s=>s.kind==='reviewed'))return {label:statuses.length+' 份作品通過評審',kind:'reviewed'};return statuses.find(s=>s.kind==='revise')||statuses.find(s=>s.kind==='submitted')||statuses.find(s=>s.kind==='draft')||checkpointStatus(null);}
- function projectLink(t){const base=t.course===course?'':t.course==='dsa'?'../data-structures-algorithms-notes/index.html':'../system-design-notes/index.html';const params=new URLSearchParams({project:t.project,projectTab:'learn'});if(t.step){params.set('projectTab','build');params.set('projectStep',t.step);}const a=link(t.label,base+'?'+params+'#engineering-path');if(t.course===course)a.onclick=e=>{e.preventDefault();win.EngineeringPath.open(t.project,t.step?'build':'learn',t.step);};return a;}
+ function projectLink(t){const base=t.course===course?'':t.course==='dsa'?'../data-structures-algorithms-notes/index.html':'../system-design-notes/index.html';const params=new URLSearchParams({project:t.project,projectTab:'learn'});if(t.step){params.set('projectTab','build');params.set('projectStep',t.step);}if(t.course!==course&&state.goalAt){params.set('goalRole',state.role);params.set('goalLevel',String(state.level));params.set('goalAt',String(state.goalAt));}const a=link(t.label,base+'?'+params+'#engineering-path');if(t.course===course)a.onclick=e=>{e.preventDefault();win.EngineeringPath.open(t.project,t.step?'build':'learn',t.step);};return a;}
  function openPassport(){const focus=()=>{const target=doc.getElementById('growth-passport');if(target){target.tabIndex=-1;target.scrollIntoView({block:'start'});target.focus({preventScroll:true});}};if(win.location.hash==='#learning-progress'){win.CourseTraining.route(doc.getElementById('learning-progress'),null);win.requestAnimationFrame(focus);}else{win.addEventListener('hashchange',()=>win.requestAnimationFrame(focus),{once:true});win.location.hash='learning-progress';}}
  function mountPath(host,opts){
   const box=el('section',null,'growth-path');box.id='growth-role-path';
@@ -98,10 +118,27 @@ function mountApp(win,data){
   function make(){const temp=el('div');mountPath(temp,opts);return temp.firstElementChild;}
   host.prepend(box);
  }
+ function goalWork(training){
+  if(state.level!==4)return null;
+  const pool=win.CoursePractice.questions.filter(q=>win.TrainingCore.matchesTrack(q,course,training.settings.track));
+  if(win.TrainingCore.summary(pool,training,Date.now()).due)return null;
+  return principalNext(state,data,unit=>projectState(unit.course,unit.project).checkpoints[unit.step]);
+ }
+ function openGoalWork(unit){
+  if(unit.course===course)win.EngineeringPath.open(unit.project,'build',unit.step);
+  else win.location.href=projectLink(unit).href;
+ }
  function daily(opts){
   const pool=opts.data.questions.filter(q=>win.TrainingCore.matchesTrack(q,course,opts.state.settings.track));
   const plan=followup(opts.state,pool,data.followups);
-  const ongoing=opts.state.session&&opts.state.session.cursor<opts.state.session.ids.length;
+  const ongoing=opts.state.session&&opts.state.session.cursor<opts.state.session.ids.length&&opts.state.session.ids.every(id=>pool.some(q=>q.id===id));
+  const goal=!ongoing&&!plan?goalWork(opts.state):null;
+  if(goal){
+   doc.getElementById('training-plan-title').textContent='Principal · '+goal.label;
+   doc.getElementById('training-plan-copy').textContent='推進這份工程作品，保留實作結果與評審回饋。';
+   doc.getElementById('training-start').textContent='開始 Principal 訓練';
+   return goal;
+  }
   if(!plan&&!ongoing&&!win.TrainingCore.select(pool,opts.state,{mode:'daily',track:opts.state.settings.track},Date.now()).length){
    const work=win.TrainingCore.recommendWork(win.LearningPath.catalogue(),opts.state,pool);
    if(work){doc.getElementById('training-plan-title').textContent=work.title;doc.getElementById('training-plan-copy').textContent=work.reason;doc.getElementById('training-start').textContent='開始今天的實作';}
@@ -150,7 +187,7 @@ function mountApp(win,data){
  }
  function exportMarkdown(){const lines=['# 工程學習與作品','',data.roles.find(r=>r.id===state.role).title+' · '+data.levels[state.level]+' 練習路徑',''];for(const c of ['dsa','sd']){const b=latest(c);if(!b)continue;const s=trends(b.training);lines.push('## '+(c==='dsa'?'資料結構與演算法':'系統設計'),'',s.practiced+' 題練習；'+s.retained+' 題間隔複習通過。','');for(const [id,p]of Object.entries(b.storage?.[c+'-engineering-path-v1']?.projects||{})){for(const [step,row]of Object.entries(p.checkpoints||{})){if(!row.artifact)continue;lines.push('### '+id+' / '+step,'',checkpointStatus(row).label,'',row.artifact,'');for(const f of row.feedback||[])lines.push('評審 '+f.reviewer+'：'+f.comment,'');}}for(const r of b.storage?.[c+'-growth-path-v1']?.reports||[])lines.push('測試結果：'+r.project+(r.stage?' / '+r.stage:'')+' / '+r.implementation+' / '+(r.passed?'通過':'失敗')+' / '+r.checks.filter(c=>c.passed).length+'/'+r.checks.length+' 項 / seed '+r.seed,'');}return lines.join('\n');}
  win.addEventListener('storage',e=>{if(e.key===key&&e.newValue){try{state=merge(state,JSON.parse(e.newValue),course);}catch(_){}}});
- return {storageKey:key,snapshot:()=>copy(state),merge:(a,b)=>merge(a,b,course),mountPath,mountProgress,daily,next,passport,exportMarkdown,activities:()=>[],searchEntries:()=>[{id:'learning-path',chapter:'工程成長',title:'工程方向與能力證據',text:'Junior Mid Senior Staff Principal SWE ML research 跨課程 學習護照 成果 評審',keywords:'職涯 研究工程 成長',nodes:[],href:'#learning-path',activate:()=>{win.location.hash='learning-path';}}]};
+ return {storageKey:key,snapshot:()=>copy(state),merge:(a,b)=>merge(a,b,course),mountPath,mountProgress,daily,next,goalWork,openGoalWork,passport,exportMarkdown,activities:()=>[],searchEntries:()=>[{id:'learning-path',chapter:'工程成長',title:'工程方向與能力證據',text:'Junior Mid Senior Staff Principal SWE ML research 跨課程 學習護照 成果 評審',keywords:'職涯 研究工程 成長',nodes:[],href:'#learning-path',activate:()=>{win.location.hash='learning-path';}}]};
 }
-return {DAY,initial,restore,merge,followup,trends,checkpointStatus,trackProgress,readPassport,parseReport,mountApp};
+return {DAY,initial,restore,merge,followup,trends,checkpointStatus,principalNext,trackProgress,readPassport,parseReport,mountApp};
 });

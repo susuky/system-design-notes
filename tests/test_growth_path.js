@@ -23,4 +23,14 @@ test('advanced routes point to real local deliverables',()=>{const fs=require('n
 test('one reviewed work cannot fill the whole advanced progress bar',()=>{const track=data.advanced.find(t=>t.id==='principal'),first=track.units[0];const row={artifact:'RFC v1',completedAt:5,feedback:[{artifact:'RFC v1',submittedAt:5,at:8,verdict:'ready',reviewer:'Peer'}]};const progress=core.trackProgress(track,u=>u.step===first.step?row:null);assert.equal(progress.total,6);assert.equal(progress.reviewed,1);assert.equal(progress.rows.filter(r=>r.status.kind==='new').length,5);assert.equal(core.trackProgress(track,()=>({...row,artifact:'RFC v2'})).reviewed,0);});
 test('advanced roles expose the intended learning routes',()=>{assert.deepEqual(data.advancedFor('swe',0),[]);assert.deepEqual(data.advancedFor('swe',4).map(t=>t.id),['principal']);assert.deepEqual(data.advancedFor('research',4).map(t=>t.id),['principal','frontier']);assert.equal(data.advanced.find(t=>t.id==='frontier').units.length,20);});
 test('all new executable reports import with their test scope',()=>{for(const [course,project]of [['dsa','autograd-engine'],['sd','principal-strategy'],['sd','inference-engine'],['sd','parallel-training'],['sd','research-reproduction']]){const r={format:'course-capstone-result',version:1,course,project,implementation:'learner',stage:'independent-cases',passed:true,checks:[{name:'real behavior',passed:true}]};assert.equal(core.parseReport(r,course).stage,'independent-cases');assert.throws(()=>core.parseReport(r,course==='dsa'?'sd':'dsa'));}});
+test('daily Principal work follows the ordered curriculum and skips work awaiting review',()=>{
+ const goal={role:'research',level:4},units=data.advancedFor(goal.role,goal.level).flatMap(t=>t.units);
+ const submitted={artifact:'draft',completedAt:5,feedback:[]};
+ const reviewed={...submitted,feedback:[{artifact:'draft',submittedAt:5,at:8,verdict:'ready',reviewer:'Peer'}]};
+ const revision={...submitted,feedback:[{artifact:'draft',submittedAt:5,at:8,verdict:'revise',reviewer:'Peer'}]};
+ assert.equal(core.principalNext(goal,data,()=>null),units[0]);
+ assert.equal(core.principalNext(goal,data,u=>u===units[0]?reviewed:u===units[1]?submitted:u===units[2]?revision:null),units[2]);
+ assert.equal(core.principalNext(goal,data,()=>reviewed),null);
+ assert.equal(core.principalNext({...goal,level:0},data,()=>null),null);
+});
 console.log(passed+' growth-path behavioral checks passed');
