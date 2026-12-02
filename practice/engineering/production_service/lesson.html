@@ -1,0 +1,30 @@
+<section class="engineering-lesson" aria-labelledby="production-service-lesson-title">
+  <h3 id="production-service-lesson-title">HTTP 200，全站使用者卻等太久</h3>
+  <p>報價服務正常回傳 200，但價格依賴從 10 ms 變成 180 ms。若儀表板只看錯誤碼，它會一片正常。這個實驗讓你定義客戶端 SLI、注入延遲、沿 trace 找依賴、回復設定，再用新流量驗證效果。</p>
+  <p>下載後執行 <code>python drill.py --output drill-output</code>。程式會啟動真實服務程序，依序跑正常、每五次失敗一次、依賴延遲 180 ms、恢復正常四組流量。各組 30 次，共 120 次；完成後保留 metrics、traces 與每筆請求結果。</p>
+  <h4>讓服務承諾變成可以計算的條件</h4>
+  <p>本課好事件的定義是：<code>/quote</code> 回傳 200，而且從預定送出到收完回應不超過 100 ms。分母包含 timeout；慢成功也算壞事件。負載器會從預定發送時間計算延遲，因此 worker 排隊也會反映在客戶端體驗裡。</p>
+  <table><thead><tr><th>情境</th><th>好事件／總請求</th><th>99% SLO 的結果</th></tr></thead><tbody>
+    <tr><td>10,000 次中 40 次壞事件</td><td>9,960／10,000</td><td>SLI 99.6%；額度剩 60；burn rate 0.4</td></tr>
+    <tr><td>10,000 次中 200 次壞事件</td><td>9,800／10,000</td><td>SLI 98%；額度剩 −100；burn rate 2</td></tr>
+    <tr><td>沒有流量</td><td>0／0</td><td>沒有可計算的 SLI；保留無流量狀態</td></tr>
+  </tbody></table>
+  <p><code>burn rate = 壞事件比例 ÷ (1 − SLO)</code>。用事件數訂額度時，尖峰請求會占更大權重；用時間訂可用性時，每個時間窗口權重不同。從產品承諾選擇分母，再決定告警。</p>
+  <h4>用一條 trace 找出時間花在哪裡</h4>
+  <p>每條 trace 包含 <code>GET /quote</code> 父 span 與 <code>price.lookup</code> 子 span。負載器傳入 <code>traceparent</code>，服務沿用 trace ID 並建立父子關係。從某筆慢請求的 trace ID 找進 JSONL：子 span 幾乎占滿父 span 時，延遲來自價格查詢；若服務內部時間很短、客戶端卻很慢，往排隊、網路與傳送路徑找。</p>
+  <p>Metrics 以固定 route/status 聚合，trace ID 留在單次事件裡。把每個 trace ID 放進 metric label，會讓 time series 數量跟請求數一起長大。先由聚合資料縮小範圍，再查特定請求。</p>
+  <h4>把壓測器也當作系統的一部分</h4>
+  <p>每秒 30 次請求、每次等待 180 ms，平均需要約 <code>30 × 0.18 = 5.4</code> 個並行請求。把負載器降成兩個 worker，排隊就會持續增加。比較 offered RPS、總時長與 p99，判斷是服務接不住，還是負載器先卡住。</p>
+  <p>30 筆樣本採 nearest-rank 算 p99，結果就是最大值。做性能決策時，擴大樣本並保留流量形狀、機器條件與慢請求。每個修正都用相同負載再跑一次，才能回答改善來自哪個改動。</p>
+  <h4>從告警走到恢復</h4>
+  <ol>
+    <li>檢查長、短窗口是否都持續燃燒額度。短窗口已回復時，停止重複叫醒同一個事件。</li>
+    <li>找一筆受影響的 trace，確認依賴與延遲位置，提出可回復的動作。</li>
+    <li>將 fault 設回 <code>delay_ms=10, fail_every=0</code>，用新的 200 次請求檢查 HTTP 結果與尾延遲。</li>
+    <li>交出事件時間線、回復決策、前後樣本與下次能提早發現的改動；安排另一人照步驟重做。</li>
+  </ol>
+  <p>部署練習附 Dockerfile：容器以非 root 身分執行，<code>/healthz</code> 提供健康檢查。OTLP 匯出工具與 Collector 設定讓你把本機 trace 送進真正的接收端。下載內含命令、練習 starter、參考答案及實際 HTTP 測試。</p>
+  <h4>Senior 到 Principal 的追問</h4>
+  <p>如果 canary 只有兩次請求都成功，還需要觀察多少流量？全站平均變好、付費客戶切片變差，是否擴大發版？錯誤額度耗盡後，誰能批准修復變更，誰負責跨團隊依賴？用計算、操作權責與下一個實驗回答，讓團隊能據此做決定。</p>
+  <p>原始資料：<a href="https://sre.google/workbook/alerting-on-slos/" target="_blank" rel="noopener">Google SRE：SLO 告警</a>；<a href="https://opentelemetry.io/docs/concepts/signals/traces/" target="_blank" rel="noopener">OpenTelemetry：Traces</a>；<a href="https://sre.google/workbook/canarying-releases/" target="_blank" rel="noopener">Canary 發版評估</a>。</p>
+</section>

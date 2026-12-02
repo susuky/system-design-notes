@@ -1,0 +1,28 @@
+{
+  "id": "raft-kv",
+  "title": "三程序 Raft 與故障恢復",
+  "subtitle": "選舉、持久化、隔離與線性一致讀取",
+  "level": "Senior → Staff",
+  "minutes": 180,
+  "prerequisites": ["一致性與複寫", "HTTP 與程序", "Python 基礎"],
+  "outcomes": ["實作與解釋投票、日誌新舊及當前任期提交規則", "在真實程序故障與網路隔離後檢查已提交前綴", "用多數派屏障提供線性一致讀取", "把不變量、故障案例與設計取捨寫成可審查的作品"],
+  "commands": ["python test_raft.py", "python cluster.py demo", "python test_exercises.py", "python test_exercises.py --reference", "python cluster.py serve --directory runtime"],
+  "references": [
+    {"title": "Raft 原始論文：Figure 2、§5.4、§8", "url": "https://raft.github.io/raft.pdf"},
+    {"title": "Raft 官方互動與進階資料", "url": "https://raft.github.io/"},
+    {"title": "Python subprocess 文件", "url": "https://docs.python.org/3/library/subprocess.html"}
+  ],
+  "exercises": [
+    {"id": "raft-freshness", "title": "較長的日誌能當選嗎？", "prompt": "本機最後一項為 term=3,index=2；candidate 為 term=2,index=100。同一任期尚未投票，該不該投給它？列出比較順序。", "hint": "先問哪個任期更新，再在任期相同時比較長度。", "answer": "拒絕。比較 (lastLogTerm,lastLogIndex) 的字典順序，(2,100) 小於 (3,2)。較長的舊任期後綴可能全部未提交。"},
+    {"id": "raft-old-term", "title": "三份副本還不能直接提交？", "prompt": "三節點叢集的 leader 在 term=4，某個 term=3 的項目已有三份。它可以只憑副本數直接把 commitIndex 推到該項目嗎？如何讓前綴安全提交？", "hint": "檢查直接計數規則中的任期條件，想想新 leader 的 no-op。", "answer": "直接計數的候選項目必須屬於 term=4。先複寫並提交 term=4 的項目（例如 no-op），該項目之前的日誌才隨之前進。這讓後續選舉與 leader completeness 的推理成立。"},
+    {"id": "raft-stale-read", "title": "舊 leader 有資料，能回覆讀取嗎？", "prompt": "A 被隔離時仍有 x=7；B、C 選出新 leader 並成功寫入 x=8。客戶這時向 A 讀 x，你會怎麼實作？", "hint": "本地 role 和本地記憶體都可能過時。", "answer": "讀取必須確認當前領導權並等待已提交狀態。本實作用日誌屏障取得多數派後才回覆；隔離的 A 取得不了多數，會逾時。下一個優化是具備任期與 applied-index 條件的 ReadIndex。"},
+    {"id": "raft-timeout", "title": "逾時後重送會寫兩次嗎？", "prompt": "客戶送出扣庫存請求後逾時，leader 可能已提交但回應遺失。設計重試契約與驗收方式。", "hint": "把業務操作識別和網路嘗試識別拆開思考。", "answer": "同一操作沿用相同 request_id 與內容，狀態機保存第一次操作結果，重複日誌不重複套用。新操作用新 ID。測試應在提交後換 leader 再重試，核對回傳原操作的 index，並在全叢集重啟後確認結果保留。"},
+    {"id": "raft-scale", "title": "三節點改五節點的代價", "prompt": "三節點與五節點各能容忍幾個節點失效？提交分別需要幾份？增加節點後要用哪個實驗決定是否值得？", "hint": "容錯與寫入延遲分別計算。", "answer": "三節點需2份，可失去1個；五節點需3份，可失去2個。用相同流量、不同慢磁碟與網路延遲，測提交p99、吞吐與故障恢復時間；額外副本改善容錯，但多數派順序統計與複寫成本會改變寫入性能。"}
+  ],
+  "checkpoints": [
+    {"id": "raft-rules", "title": "寫出協定判準", "deliverable": "完成 exercises.py 與三個反例推演", "criteria": ["python test_exercises.py 通過", "正確比較最後任期與索引", "解釋當前任期提交限制與四節點多數派"]},
+    {"id": "raft-failure", "title": "重現分區與恢復", "deliverable": "一次 demo 的事件時間線與三份狀態比較", "criteria": ["少數派寫入與讀取均未回成功", "多數派選出新 leader 並提交新值", "恢復後共同已提交前綴一致"]},
+    {"id": "raft-regression", "title": "抓出破壞安全性的改動", "deliverable": "一個刻意錯誤、一個會失敗的測試、修復後輸出", "criteria": ["測試對應具體協定反例", "並行24筆寫入符合單一提交順序", "leader與全叢集重啟後資料保留"]},
+    {"id": "raft-review", "title": "提出下一個設計變更", "deliverable": "ReadIndex、snapshot、批次落盤或成員異動的設計審查", "criteria": ["明列不變量與儲存邊界", "包含可重現的故障測試", "另一位工程師能重做並給出具體回饋"]}
+  ]
+}

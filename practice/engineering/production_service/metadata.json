@@ -1,0 +1,30 @@
+{
+  "id": "production-service",
+  "title": "上線、觀測與值班演練",
+  "subtitle": "從慢請求追到依賴，驗證回復與發版決策",
+  "level": "Mid → Principal",
+  "minutes": 150,
+  "prerequisites": ["HTTP 與服務部署", "百分位與基本統計", "可用性與 SLO"],
+  "outcomes": ["以客戶端成功與延遲定義可執行 SLI", "用真實負載與故障注入定位慢依賴", "理解 metrics cardinality 與 trace context propagation", "完成回復演練、canary gate 與跨團隊值班設計"],
+  "commands": ["python test_service.py", "python drill.py --output drill-output", "python test_exercises.py", "python test_exercises.py --reference", "python service.py --port 8090", "python export_traces.py --file drill-output/traces.jsonl"],
+  "references": [
+    {"title": "Google SRE：Alerting on SLOs", "url": "https://sre.google/workbook/alerting-on-slos/"},
+    {"title": "OpenTelemetry：Traces", "url": "https://opentelemetry.io/docs/concepts/signals/traces/"},
+    {"title": "OTLP 規格", "url": "https://opentelemetry.io/docs/specs/otlp/"},
+    {"title": "Collector 設定", "url": "https://opentelemetry.io/docs/collector/configuration/"},
+    {"title": "Google SRE：Canarying Releases", "url": "https://sre.google/workbook/canarying-releases/"}
+  ],
+  "exercises": [
+    {"id": "slo-budget", "title": "錯誤額度還剩多少？", "prompt": "SLO=99%，觀測期間10,000次請求，40次503、160次HTTP200但超過延遲門檻。SLI、允許壞事件、剩餘額度與burn rate是多少？", "hint": "慢成功也屬於壞事件。", "answer": "壞事件共200；SLI=9800/10000=98%；允許100；剩餘−100；burn rate=(200/10000)/(1−0.99)=2。"},
+    {"id": "slo-recovery", "title": "長窗口仍紅，要繼續 page 嗎？", "prompt": "一小時burn rate=20，五分鐘burn rate=1，雙窗口門檻為14.4。現在要page嗎？還要做什麼？", "hint": "短窗口用來確認目前是否仍持續快速消耗。", "answer": "這個雙窗口條件不再page，因為短窗口已低於14.4。保留事故追蹤，確認新流量恢復並完成原因與改善；避免同一個已恢復事件重複叫醒值班人。"},
+    {"id": "slo-load", "title": "兩個 worker 怎麼越測越慢？", "prompt": "每秒30次、每次依賴180ms，只有2個load-generator worker。估計需要的平均並行數，並解釋為何只量送出後的時間會誤判。", "hint": "Little's Law：L=λW。", "answer": "需要約5.4個並行請求；2個worker的服務能力不足以追上排定到達率，佇列會成長。只從真正送出才計時會漏掉壓測器等待。本工具從預定發送時間計算elapsed_ms。"},
+    {"id": "slo-trace", "title": "Trace 很短，客戶卻很慢", "prompt": "客戶端p99=600ms，GET /quote span約20ms，price.lookup約10ms。你會先查哪三個地方？", "hint": "從客戶端排程到服務處理，以及回應離開服務後，還有哪些時間？", "answer": "查load-generator等待與worker佇列、連線建立與網路等待、回應傳送或代理佇列。用同一trace ID對照客戶端與服務時間，並比較offered RPS和實際完成時間；先不要把600ms全歸因給10ms的價格依賴。"},
+    {"id": "slo-canary", "title": "兩次都成功的 canary", "prompt": "baseline成功率99.5%，canary只有2次請求全部成功。是否擴大發版？若總體通過但付費客戶切片變差呢？", "hint": "先看樣本與使用者分群，再談平均值。", "answer": "先累積足夠的canary流量並覆蓋重要請求型態。練習gate要求至少100次、達到SLO且不差於baseline；實際發版還要依所需差異設定觀測量。重要付費切片回歸時停止擴大，檢查該切片與回復方案。"}
+  ],
+  "checkpoints": [
+    {"id": "slo-contract", "title": "寫出 SLI 與告警", "deliverable": "完成 exercises.py 與一頁 SLO 定義", "criteria": ["好事件與分母具體明確", "處理慢200、503、timeout與無流量", "雙窗口回復行為通過測試"]},
+    {"id": "slo-diagnose", "title": "追出慢請求", "deliverable": "baseline、incident、recovery結果與三條trace", "criteria": ["能由trace ID串起客戶端與服務", "能辨認依賴延遲和負載器排隊", "用新流量驗證回復"]},
+    {"id": "slo-deploy", "title": "演練部署與觀測匯出", "deliverable": "服務啟動／回復步驟與OTLP接收結果", "criteria": ["服務程序可停止並重新啟動", "OTLP包含正確父子span與service.name", "說明健康檢查與業務SLI的操作用途"]},
+    {"id": "slo-review", "title": "主持一次事故與發版審查", "deliverable": "事故時間線、canary gate與跨團隊權責決策", "criteria": ["數字對得上實驗輸出", "重要使用者切片有驗收條件", "改善措施有負責人、可執行實驗與通過條件"]}
+  ]
+}
