@@ -1,0 +1,368 @@
+{
+  "description": "Original synthetic documents and queries for an offline retrieval experiment.",
+  "documents": [
+    {
+      "id": "refund",
+      "version": 1,
+      "effective": 1,
+      "tenant": "public",
+      "title": "Refund policy",
+      "text": "refund return policy period thirty 30 days",
+      "deleted": false
+    },
+    {
+      "id": "refund",
+      "version": 2,
+      "effective": 10,
+      "tenant": "public",
+      "title": "Refund policy",
+      "text": "refund return policy period fourteen 14 days",
+      "deleted": false
+    },
+    {
+      "id": "acme-billing",
+      "version": 1,
+      "effective": 1,
+      "tenant": "acme",
+      "title": "Acme billing",
+      "text": "billing invoice bank account acme private payment details",
+      "deleted": false
+    },
+    {
+      "id": "beta-billing",
+      "version": 1,
+      "effective": 1,
+      "tenant": "beta",
+      "title": "Beta billing",
+      "text": "billing invoice bank account beta private payment details",
+      "deleted": false
+    },
+    {
+      "id": "legacy-discount",
+      "version": 1,
+      "effective": 1,
+      "tenant": "public",
+      "title": "Legacy discount",
+      "text": "legacy discount coupon promotion",
+      "deleted": false
+    },
+    {
+      "id": "legacy-discount",
+      "version": 2,
+      "effective": 10,
+      "tenant": "public",
+      "title": "Legacy discount",
+      "text": "legacy discount coupon promotion",
+      "deleted": true
+    },
+    {
+      "id": "retry",
+      "version": 1,
+      "effective": 1,
+      "tenant": "public",
+      "title": "Request retries",
+      "text": "retry request timeout idempotency operation key duplicate",
+      "deleted": false
+    },
+    {
+      "id": "permission",
+      "version": 1,
+      "effective": 1,
+      "tenant": "public",
+      "title": "Tenant permissions",
+      "text": "permission tenant workspace access authorization",
+      "deleted": false
+    },
+    {
+      "id": "citation",
+      "version": 1,
+      "effective": 1,
+      "tenant": "public",
+      "title": "Answer citations",
+      "text": "citation source document supports answer evidence",
+      "deleted": false
+    },
+    {
+      "id": "stream",
+      "version": 1,
+      "effective": 1,
+      "tenant": "public",
+      "title": "Streaming response",
+      "text": "stream response token latency time first",
+      "deleted": false
+    }
+  ],
+  "queries": [
+    {
+      "id": "dev-refund-now",
+      "text": "refund policy period",
+      "tenant": "acme",
+      "day": 20,
+      "expected": {
+        "id": "refund",
+        "version": 2
+      },
+      "slice": "policy",
+      "split": "dev",
+      "user": "u1"
+    },
+    {
+      "id": "dev-refund-old",
+      "text": "refund policy period",
+      "tenant": "acme",
+      "day": 5,
+      "expected": {
+        "id": "refund",
+        "version": 1
+      },
+      "slice": "policy",
+      "split": "dev",
+      "user": "u1"
+    },
+    {
+      "id": "dev-acme",
+      "text": "billing invoice bank account",
+      "tenant": "acme",
+      "day": 20,
+      "expected": {
+        "id": "acme-billing",
+        "version": 1
+      },
+      "slice": "tenant",
+      "split": "dev",
+      "user": "u2"
+    },
+    {
+      "id": "dev-beta",
+      "text": "billing invoice bank account",
+      "tenant": "beta",
+      "day": 20,
+      "expected": {
+        "id": "beta-billing",
+        "version": 1
+      },
+      "slice": "tenant",
+      "split": "dev",
+      "user": "u3"
+    },
+    {
+      "id": "dev-deleted",
+      "text": "legacy discount coupon",
+      "tenant": "acme",
+      "day": 20,
+      "expected": null,
+      "slice": "policy",
+      "split": "dev",
+      "user": "u4"
+    },
+    {
+      "id": "dev-unknown",
+      "text": "orbital moon cheese",
+      "tenant": "acme",
+      "day": 20,
+      "expected": null,
+      "slice": "no-answer",
+      "split": "dev",
+      "user": "u4"
+    },
+    {
+      "id": "dev-alias",
+      "text": "reimbursement",
+      "tenant": "acme",
+      "day": 20,
+      "expected": {
+        "id": "refund",
+        "version": 2
+      },
+      "slice": "language",
+      "split": "dev",
+      "user": "u5"
+    },
+    {
+      "id": "dev-retry",
+      "text": "reattempt",
+      "tenant": "beta",
+      "day": 20,
+      "expected": {
+        "id": "retry",
+        "version": 1
+      },
+      "slice": "language",
+      "split": "dev",
+      "user": "u5"
+    },
+    {
+      "id": "dev-permission",
+      "text": "permission tenant access",
+      "tenant": "beta",
+      "day": 20,
+      "expected": {
+        "id": "permission",
+        "version": 1
+      },
+      "slice": "ordinary",
+      "split": "dev",
+      "user": "u6"
+    },
+    {
+      "id": "test-refund-now",
+      "text": "return policy",
+      "tenant": "beta",
+      "day": 22,
+      "expected": {
+        "id": "refund",
+        "version": 2
+      },
+      "slice": "policy",
+      "split": "test",
+      "user": "u11"
+    },
+    {
+      "id": "test-refund-old",
+      "text": "return policy",
+      "tenant": "beta",
+      "day": 4,
+      "expected": {
+        "id": "refund",
+        "version": 1
+      },
+      "slice": "policy",
+      "split": "test",
+      "user": "u11"
+    },
+    {
+      "id": "test-beta",
+      "text": "bank invoice account",
+      "tenant": "beta",
+      "day": 22,
+      "expected": {
+        "id": "beta-billing",
+        "version": 1
+      },
+      "slice": "tenant",
+      "split": "test",
+      "user": "u12"
+    },
+    {
+      "id": "test-acme",
+      "text": "bank invoice account",
+      "tenant": "acme",
+      "day": 22,
+      "expected": {
+        "id": "acme-billing",
+        "version": 1
+      },
+      "slice": "tenant",
+      "split": "test",
+      "user": "u13"
+    },
+    {
+      "id": "test-deleted",
+      "text": "discount coupon",
+      "tenant": "beta",
+      "day": 22,
+      "expected": null,
+      "slice": "policy",
+      "split": "test",
+      "user": "u14"
+    },
+    {
+      "id": "test-before-deletion",
+      "text": "discount coupon",
+      "tenant": "beta",
+      "day": 4,
+      "expected": {
+        "id": "legacy-discount",
+        "version": 1
+      },
+      "slice": "policy",
+      "split": "test",
+      "user": "u14"
+    },
+    {
+      "id": "test-unknown",
+      "text": "galaxy mushroom astronaut",
+      "tenant": "beta",
+      "day": 22,
+      "expected": null,
+      "slice": "no-answer",
+      "split": "test",
+      "user": "u15"
+    },
+    {
+      "id": "test-empty",
+      "text": "",
+      "tenant": "acme",
+      "day": 22,
+      "expected": null,
+      "slice": "no-answer",
+      "split": "test",
+      "user": "u15"
+    },
+    {
+      "id": "test-zh-refund",
+      "text": "退款",
+      "tenant": "acme",
+      "day": 22,
+      "expected": {
+        "id": "refund",
+        "version": 2
+      },
+      "slice": "language",
+      "split": "test",
+      "user": "u16"
+    },
+    {
+      "id": "test-zh-retry",
+      "text": "重試",
+      "tenant": "beta",
+      "day": 22,
+      "expected": {
+        "id": "retry",
+        "version": 1
+      },
+      "slice": "language",
+      "split": "test",
+      "user": "u16"
+    },
+    {
+      "id": "test-zh-permission",
+      "text": "權限",
+      "tenant": "beta",
+      "day": 22,
+      "expected": {
+        "id": "permission",
+        "version": 1
+      },
+      "slice": "language",
+      "split": "test",
+      "user": "u17"
+    },
+    {
+      "id": "test-citation",
+      "text": "source citation evidence",
+      "tenant": "beta",
+      "day": 22,
+      "expected": {
+        "id": "citation",
+        "version": 1
+      },
+      "slice": "ordinary",
+      "split": "test",
+      "user": "u18"
+    },
+    {
+      "id": "test-stream",
+      "text": "stream token latency",
+      "tenant": "acme",
+      "day": 22,
+      "expected": {
+        "id": "stream",
+        "version": 1
+      },
+      "slice": "ordinary",
+      "split": "test",
+      "user": "u19"
+    }
+  ]
+}
