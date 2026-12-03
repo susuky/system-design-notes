@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -23,7 +27,8 @@ jobs:
           python tools/build_principal_assets.py
           python build.py
           python -m unittest discover -s tests -p 'test_build.py'
-          python tests/test_content.py --html index.html
+          python tests/test_packaging_portability.py
+          python tests/test_content.py --html offline.html
           python tests/test_principal_projects.py
           python tests/test_engineering_projects.py
           python tests/test_principal_strategy.py
@@ -45,12 +50,17 @@ jobs:
           node tests/test_principal_lab.js
           node tests/test_engineering_path.js
           node tests/test_growth_path.js
+          node tests/test_solo_progress.js
+          node tests/test_advanced_visuals.js
+          node tests/test_capstone_visuals.js
           node tests/test_engineering_review.js
           node tests/test_leadership_studio.js
           node tests/test_architecture_workbench.js
       - name: Verify learning flows in Chromium
         env:
           NODE_PATH: ${{ runner.temp }}/notes-browser/node_modules
+          COURSE_TEST_ARTIFACT_DIR: ${{ runner.temp }}/course-artifacts
+          COURSE_SCREENSHOTS: ${{ runner.temp }}/course-screenshots
         run: |
           python -m pip install playwright==1.60.0
           npm install --prefix "$RUNNER_TEMP/notes-browser" --no-package-lock --no-audit --no-fund playwright@1.65.1
@@ -79,8 +89,19 @@ jobs:
           node tests/test_leadership_browser.js
           node tests/test_ux_review_browser.js
           node tests/test_browser.js
-      - name: Check generated HTML
-        run: git diff --exit-code -- index.html
+          node tests/test_home_navigation_browser.js
+          node tests/test_package_browser.js
+          for edition in index.html offline.html; do
+            COURSE_ENTRY="$edition" node tests/test_advanced_visuals_browser.js
+            COURSE_ENTRY="$edition" node tests/test_capstone_visuals_browser.js
+            COURSE_ENTRY="$edition" node tests/test_capstone_visuals_download_browser.js
+          done
+      - name: Package and rebuild the source download
+        run: |
+          python tools/package_source.py
+          python tests/test_source_package.py
+      - name: Check committed reading editions
+        run: git diff --exit-code -- index.html offline.html assets downloads system-design-notes-source.zip
 
   training-cpu:
     runs-on: ubuntu-latest
