@@ -224,13 +224,13 @@ const shots=process.env.COURSE_TEST_ARTIFACT_DIR||path.join(root,'docs','review'
    await stale.addInitScript(()=>window.addEventListener('storage',event=>event.stopImmediatePropagation(),true));
    await stale.goto(url+'#'+unitB);await stale.waitForFunction(()=>!!window.CourseReaderState);
    await readerA.locator('#bookmark-button').click();await stale.locator('#bookmark-button').click();
-   let s=await stale.evaluate(()=>CourseReaderState.snapshot());assert.deepEqual([...s.bookmarks].sort(),[chapterA,chapterB]);
-   await readerA.waitForFunction(id=>CourseReaderState.snapshot().bookmarks.includes(id),chapterB);
+   let s=await stale.evaluate(()=>CourseReaderState.snapshot());assert.deepEqual([...s.bookmarks].sort(),[unitA,unitB]);
+   await readerA.waitForFunction(id=>CourseReaderState.snapshot().bookmarks.includes(id),unitB);
    await readerA.locator('#bookmark-button').click();
-   assert((await stale.evaluate(()=>CourseReaderState.snapshot())).bookmarks.includes(chapterA),'fixture keeps the old bookmark until its next save');
+   assert((await stale.evaluate(()=>CourseReaderState.snapshot())).bookmarks.includes(unitA),'fixture keeps the old bookmark until its next save');
    await stale.locator('#complete-button').click();
    s=await stale.evaluate(key=>JSON.parse(localStorage.getItem(key)),readerKey);
-   assert.equal(s.bookmarks.includes(chapterA),false);assert(s.bookmarks.includes(chapterB));assert.equal(s.unitRead[unitB].done,false);
+   assert.equal(s.bookmarks.includes(unitA),false);assert(s.bookmarks.includes(unitB));assert.equal(s.unitRead[unitB].done,false);
    await readerA.waitForFunction(id=>CourseReaderState.snapshot().unitRead[id]?.done===false,unitB);
  });
  await check('the last deliberate lesson change survives scrolling and a stale-tab save and restores the resume link',async()=>{
@@ -248,7 +248,7 @@ const shots=process.env.COURSE_TEST_ARTIFACT_DIR||path.join(root,'docs','review'
    assert.equal(afterScroll.lastAt,selectedAt,'layout scrolling does not become a newer lesson choice');
    await stale.locator('#bookmark-button').click();
    const s=await stale.evaluate(key=>JSON.parse(localStorage.getItem(key)),readerKey);
-   assert.equal(typeof s.last==='string'?s.last:s.last.anchor,target);assert.equal(s.bookmarks.includes(chapterA),false);assert.equal(s.unitRead[unitB].done,false);
+   assert.equal(typeof s.last==='string'?s.last:s.last.anchor,target);assert.equal(s.bookmarks.includes(unitA),false);assert.equal(s.unitRead[unitB].done,false);
    assert.equal(await readerB.evaluate(()=>location.hash),'#'+unitB);
    await readerA.evaluate(()=>{location.hash='learning-hub';});await readerA.locator('#learning-today').waitFor({state:'visible'});
    await readerA.reload();await readerA.waitForFunction(()=>!!window.CourseReaderState);

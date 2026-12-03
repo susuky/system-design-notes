@@ -290,3 +290,19 @@ html:has(body.is-reading) { scroll-padding-top:232px; }
 html:has(body.is-reading[data-reading-view="chapter"]) { scroll-padding-top:144px; }
 
 .chapter-map .map-summary { display:block; }
+
+/* Precise lesson bookmarks keep their controls on the same row. */
+.bookmark-list > li {display:flex;align-items:center;gap:8px;}
+.bookmark-list .bookmark-result {flex:1;min-width:0;}
+.bookmark-remove {flex:0 0 auto;min-height:44px;}
+@media (max-width:650px) {
+  html:has(body.is-reading) {scroll-padding-top:132px;}
+  .reader-tools {flex-wrap:nowrap;gap:4px;min-block-size:52px;padding-block:4px;}
+  .reader-location {flex:0 0 44px;min-width:0;}
+  .reader-location .back-to-map {display:flex;align-items:center;min-height:44px;}
+  .reader-location #reader-position,.reader-location #reader-context {display:none;}
+  .reader-tool-buttons {width:auto;flex:1;min-width:0;grid-template-columns:92px 44px minmax(0,1fr);}
+  .reading-view {padding:0;justify-content:center;}
+  #bookmark-button span {display:none;}
+  #bookmark-button svg {inline-size:18px;block-size:18px;}
+}

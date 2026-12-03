@@ -13,7 +13,7 @@ const workshopKey = course === 'sd' ? 'sd-design-studio-v1' : 'dsa-code-arena-v1
 const readerKey = course === 'sd' ? 'system-design-textbook-v1' : 'dsa-course-state-v1';
 const keys = [trainingKey, workshopKey, readerKey];
 const lesson = data.questions[0].lesson;
-const chapter = data.questions[0].chapter;
+const bookmark = lesson;
 const originalDraft = course === 'sd' ? '原有的工程草稿' : 'function solve(nums, target) { return -10; }\n// 原有的工程草稿';
 const importedDraft = course === 'sd' ? '匯入的工程草稿' : 'function solve(nums, target) { return -20; }\n// 匯入的工程草稿';
 const liveDraft = course === 'sd' ? '記憶體中的工程草稿' : 'function solve(nums, target) { return -30; }\n// 記憶體中的工程草稿';
@@ -99,7 +99,7 @@ function changeWorkshopText(value, text) {
         assert.equal(bundle.course, course);
         assert.equal(workshopText(bundle.storage[workshopKey]), liveDraft);
         assert.equal(bundle.training.notes[lesson], '仍在記憶體中的筆記');
-        assert(bundle.storage[readerKey].bookmarks.includes(chapter), 'The unsaved bookmark must be exported');
+        assert(bundle.storage[readerKey].bookmarks.includes(bookmark), 'The unsaved bookmark must be exported');
         assert.equal(await page.evaluate(key => localStorage.getItem(key), workshopKey), null);
         assert.equal(await page.evaluate(key => localStorage.getItem(key), readerKey), null);
       } finally {await context.close();}
@@ -122,7 +122,7 @@ function changeWorkshopText(value, text) {
         bundle.storage[readerKey].bookmarks = [];
         // Model the same removal record that the live reader exports.
         bundle.storage[readerKey].bookmarkEdits = {...bundle.storage[readerKey].bookmarkEdits,
-          [chapter]: {saved:false, when:Math.max(Date.now(), Number(bundle.storage[readerKey].bookmarkEdits?.[chapter]?.when || 0) + 1)}};
+          [bookmark]: {saved:false, when:Math.max(Date.now(), Number(bundle.storage[readerKey].bookmarkEdits?.[bookmark]?.when || 0) + 1)}};
 
         // Only the workshop operation fails; preceding successful writes must roll back.
         await page.evaluate(({key,operation}) => {
