@@ -1,0 +1,23 @@
+/* Primary reading action and the shared practice directory. */
+.course-overview .hero-actions{align-items:center;gap:22px;margin-top:28px}
+.course-overview .home-start{background:var(--accent);color:var(--paper);border:1px solid var(--accent);padding:13px 20px;max-width:100%;text-decoration:none}
+.course-overview .home-start:hover{background:var(--accent-deep);color:var(--paper)}
+.home-daily{font-size:.95rem;text-underline-offset:5px}
+.chapter-directory .section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.chapter-directory .section-heading>a{font-size:.9rem}
+.training-personalize,.training-alternative,.training-week-details,.practice-recommendations{border:0;border-bottom:1px solid var(--line);padding:14px 0;margin:16px 0;background:none}
+.training-personalize>summary,.training-alternative>summary,.training-week-details>summary,.practice-recommendations>summary{cursor:pointer;min-height:32px;line-height:2;color:var(--accent);font-weight:550}
+.training-personalize[open]>summary,.training-alternative[open]>summary,.training-week-details[open]>summary,.practice-recommendations[open]>summary{margin-bottom:20px}
+#learning-today .training-plan{grid-template-columns:1fr}
+#learning-today .training-next{border:0;padding:0}
+.practice-catalogue{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;margin:24px 0 40px}
+.practice-catalogue h3{font-size:1rem;margin:0;padding-bottom:14px;border-bottom:2px solid var(--line);color:var(--muted)}
+.practice-catalogue ul{padding:0;margin:0;list-style:none}
+.practice-catalogue li+li{border-top:1px solid var(--line)}
+.practice-catalogue a{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:58px;padding:14px 0;text-decoration:none;color:var(--ink);line-height:1.5}
+.practice-catalogue a>span:last-child{color:var(--accent)}
+.practice-catalogue a:hover{color:var(--accent)}
+.training-nav{gap:4px}
+@media(max-width:700px){.practice-catalogue{grid-template-columns:1fr;gap:26px}.course-overview .hero-actions{gap:18px;align-items:flex-start}.course-overview .home-start{font-size:1rem}.training-nav a{padding:10px 11px}.home-daily{padding:8px 0}.practice-catalogue{margin-top:12px}.training-personalize,.training-alternative,.training-week-details{margin:8px 0}}
+
+.sd-overview .home-daily{color:#c0e8dd}.sd-overview .home-daily:hover{color:#fff}

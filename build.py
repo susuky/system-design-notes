@@ -342,7 +342,7 @@ def build(root: Path = ROOT, output: Path | None = None):
         *((prism / f'prism-{name}.min.js').read_text(encoding='utf-8') for name in HIGHLIGHT_COMPONENTS),
         (source / 'highlight.js').read_text(encoding='utf-8'),
     ])
-    topic_count = sum(len(ch['topics']) for ch in outline['chapters'])
+    topic_count = sum(len(ch['topics']) for ch in meta)
     replacements = {
         'STYLES': '\n'.join((source / name).read_text(encoding='utf-8') for name in ['styles.css', 'legacy-visuals.css', 'labs.css', 'highlight.css', 'scenes.css', 'reader.css', 'simulations.css', 'ai-labs.css']),
         'HIGHLIGHT_JS': highlight_js,
@@ -363,7 +363,7 @@ def build(root: Path = ROOT, output: Path | None = None):
         'TRAINING_HTML': (source / 'training.html').read_text(encoding='utf-8').replace('<!-- ADVANCED_PANE -->', (source / 'principal-lab.html').read_text(encoding='utf-8')),
         'TRAINING_JS': chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training-core.js', 'practice-data.js', 'recall-practice.js', 'progress-transfer.js', 'learning-path.js', 'course-sync.js', 'design-scenarios.js', 'architecture-workbench.js', 'design-studio.js', 'principal-data.js', 'principal-lab.js', 'leadership-data.js', 'leadership-studio.js', 'engineering-path.js', 'growth-data.js', 'growth-path.js', 'learning-extensions.js', 'training-ui.js']),
     })
-    replacements['STYLES'] += chr(10) + chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training.css', 'growth-path.css', 'engineering-path.css', 'recall-practice.css', 'principal-lab.css', 'leadership-studio.css', 'learning-path.css', 'architecture-workbench.css', 'design-studio.css'])
+    replacements['STYLES'] += chr(10) + chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training.css', 'home-navigation.css', 'growth-path.css', 'engineering-path.css', 'recall-practice.css', 'principal-lab.css', 'leadership-studio.css', 'learning-path.css', 'architecture-workbench.css', 'design-studio.css'])
     engineering_reading, engineering_data = engineering_assets(root, 'sd')
     replacements['ENGINEERING_READING'] = engineering_reading
     replacements['TRAINING_JS'] = engineering_data + replacements['TRAINING_JS']

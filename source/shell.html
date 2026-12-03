@@ -45,7 +45,7 @@
 <button class="drawer-backdrop" id="drawer-backdrop" type="button" tabindex="-1" aria-label="關閉章節目錄" hidden></button>
 <aside class="sidebar" id="sidebar" aria-label="教材導覽">
 <div class="sidebar-top"><span>目錄</span><button class="icon-button sidebar-close js-only" id="sidebar-close" type="button" aria-label="關閉章節目錄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
-<div class="sidebar-links"><a class="home-link js-only" href="#learning-hub">今天的訓練</a><noscript><a class="home-link" href="#principal-reading">Principal Engineer</a></noscript><a class="home-link" href="#course-home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/></svg>課程地圖</a><a class="home-link" href="#system-labs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v7l-6 9a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2l-6-9V3M7 15h10"/></svg>互動實驗</a><a class="home-link mobile-course-link" href="../data-structures-algorithms-notes/index.html">資料結構與演算法</a></div>
+<div class="sidebar-links"><a class="home-link" href="#course-home">課程目錄</a><a class="home-link js-only" href="#learning-hub">今天的練習</a><a class="home-link js-only" href="#practice-library">練習與專題</a><a class="home-link js-only" href="#learning-progress">我的進展</a><a class="home-link mobile-course-link" href="../data-structures-algorithms-notes/index.html">資料結構與演算法</a></div>
 <nav aria-label="全部章節"><ol class="chapter-nav">{{SIDEBAR}}</ol></nav>
 <div class="sidebar-bottom js-only"><div class="course-progress-label"><span>讀完的單元</span><strong id="course-progress-text">0 / {{CHAPTER_COUNT}}</strong></div><progress id="course-progress" max="{{CHAPTER_COUNT}}" value="0" aria-label="讀完的單元">0 / {{CHAPTER_COUNT}}</progress><div class="sidebar-actions"><button class="text-button" id="show-bookmarks" type="button">書籤 <span id="bookmark-count">0</span></button><button class="text-button sidebar-print" id="sidebar-print" type="button">列印</button></div><p class="local-note" id="storage-note" hidden></p></div>
 </aside>
@@ -58,11 +58,7 @@
     <h1 id="course-title">系統設計</h1>
     <div class="course-facts"><span>{{CHAPTER_COUNT}} 章</span><span>{{TOPIC_COUNT}} 個主題</span></div>
     <p class="sd-intro">從分散式系統的可靠性基礎出發，一路延伸到大型 AI、GPU 叢集與 LLM 產品架構。</p>
-    <div class="hero-actions">
-      <a class="button sd-start hero-labs js-only" href="#system-labs">互動實驗 <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sd-icon-arrow"></use></svg></a>
-      <a class="button sd-start" href="#chapter-01">系統設計基礎</a><a class="button sd-start" href="#chapter-17">AI / LLM 系統</a>
-      <a class="resume-link js-only" id="resume-link" href="#chapter-01" hidden>繼續上次閱讀</a>
-    </div>
+    <div class="hero-actions"><a class="button home-start" id="resume-link" href="#chapter-01">從第 1 章開始 <span aria-hidden="true">→</span></a><a class="home-daily js-only" href="#learning-hub">今天的練習</a></div>
   </div>
   <figure class="sd-preview">
     <svg viewBox="0 0 470 230" role="img" aria-labelledby="sd-home-diagram">
@@ -86,8 +82,7 @@
   </figure>
 </div>
 {{TRAINING_HTML}}
-<section class="home-section" data-home-overview aria-labelledby="ai-track-title"><div class="section-heading"><h2 id="ai-track-title">大型 AI / LLM 系統設計</h2></div><p>先掌握資料流程與模型訓練，再進一步設計推論服務、檢索架構、Agent 與端到端 AI 產品。</p><ol class="chapter-map"><li><a href="#chapter-17"><span class="map-number">17</span><span class="map-content"><strong>大型 AI 系統</strong><span class="map-summary">串起資料、特徵、訓練、部署與線上回饋流程。</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-18"><span class="map-number">18</span><span class="map-content"><strong>大型模型訓練</strong><span class="map-summary">掌握 GPU 記憶體配置、DP／TP／PP／FSDP 與訓練復原。</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-19"><span class="map-number">19</span><span class="map-content"><strong>LLM 推論服務</strong><span class="map-summary">拆解 Prefill、Decode、KV Cache、動態批次與請求路由。</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-20"><span class="map-number">20</span><span class="map-content"><strong>RAG 與向量搜尋</strong><span class="map-summary">從索引、混合檢索、重排序做到權限控管與來源引用。</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-21"><span class="map-number">21</span><span class="map-content"><strong>AI Agent 平台</strong><span class="map-summary">管理多步狀態、工具呼叫、模型路由、成本與權限邊界。</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-22"><span class="map-number">22</span><span class="map-content"><strong>LLMOps 與評估</strong><span class="map-summary">把關輸出品質、可觀測性、漸進發布、成本與資料隱私。</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-23"><span class="map-number">23</span><span class="map-content"><strong>推薦與多模態</strong><span class="map-summary">涵蓋候選召回、排序模型與影像、語音多模態推論。</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-24"><span class="map-number">24</span><span class="map-content"><strong>大型 LLM 系統實戰</strong><span class="map-summary">面對百萬日活規模，處理容量估算、架構拆解、故障演練與驗收。</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li></ol><p><a href="../data-structures-algorithms-notes/index.html#chapter-25">先學 AI 系統背後的演算法</a></p></section>
-<section class="home-section chapter-directory" data-home-overview aria-labelledby="chapter-map-title"><h2 id="chapter-map-title">課程地圖</h2><ol class="chapter-map">{{CHAPTER_MAP}}</ol></section>
+<section class="home-section chapter-directory" data-home-overview aria-labelledby="chapter-map-title"><div class="section-heading"><h2 id="chapter-map-title">課程目錄</h2><a class="js-only" href="#practice-library">練習與專題 <span aria-hidden="true">→</span></a></div><ol class="chapter-map">{{CHAPTER_MAP}}</ol></section>
 <section class="home-section" id="system-labs" aria-labelledby="labs-title">
   <div class="section-heading"><h2 id="labs-title">互動實驗</h2></div>
   <nav class="sim-index js-only" aria-label="即時模擬">

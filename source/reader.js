@@ -85,7 +85,9 @@
         else link.removeAttribute('aria-current');
       });
       document.querySelectorAll('.sidebar-links a').forEach(link => {
-        const active = inTraining || target.closest('#engineering-reading') ? link.hash === '#learning-hub' : inGallery ? link.hash === '#' + gallery.id : link.hash === '#course-home';
+        const section = target.closest('.training-pane')?.id;
+        const navigation = section === 'learning-progress' ? '#learning-progress' : inTraining && (!section || section === 'learning-today') ? '#learning-hub' : inTraining || inGallery || target.closest('#engineering-reading') ? '#practice-library' : '#course-home';
+        const active = link.hash === navigation;
         if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
       });
       return target;

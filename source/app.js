@@ -153,7 +153,7 @@
   }
   function route() {
     const hash = safeHash(), routeURL = location.href;
-    let target = $(hash || 'learning-hub');
+    let target = $(hash || 'course-home');
     if (!target || target.closest('dialog')) target = $('course-home');
     if (pendingSearchTarget?.id === hash) target = pendingSearchTarget.node;
     pendingSearchTarget = null;

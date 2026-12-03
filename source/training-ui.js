@@ -482,13 +482,14 @@
   }
   function route(target, chapter) {
     const inHub = target === hub || hub.contains(target);
-    hub.hidden = !!chapter || (!inHub && target.id !== 'course-home');
+    hub.hidden = !!chapter || !inHub;
     if (!hub.hidden) {
       const pane = target.closest('.training-pane');
       activePane = pane?.id || 'learning-today';
       for (const p of hub.querySelectorAll(':scope > .training-pane')) p.hidden = p.id !== activePane;
       for (const a of hub.querySelectorAll('.training-nav a')) {
-        const current = a.hash === '#' + (activePane === 'learning-today' ? 'learning-hub' : activePane === 'recall-practice' ? 'practice-session' : activePane);
+        const navigation = activePane === 'learning-today' ? 'learning-hub' : ['learning-path', 'learning-progress'].includes(activePane) ? activePane : 'practice-library';
+        const current = a.hash === '#' + navigation;
         if (current) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       }
       const navigation=hub.querySelector('.training-nav'), selected=navigation?.querySelector('[aria-current="page"]');
