@@ -8,7 +8,7 @@
 
 整套筆記都圍繞著同一個場景展開：使用者上傳一份 PDF 後，系統怎麼接收、處理、保存，最後讓有權限的人拿到結果？每個單元都會從實際會踩到的問題切入，像是舊讀取為什麼會把剛刪掉的快取填回來、加開了 Worker 卻還是消化不完佇列，或是三層重試怎麼把一次請求放大成 27 次查詢。正文、狀態圖、推算過程和練習題，都共用同一組案件數據。
 
-日常開啟 `index.html`；要帶走一個檔案時下載 `offline.html`，即可離線閱讀、作答、操作實驗及下載專題。手機與桌面使用相同的課程內容。
+平時可以直接開啟 `index.html` 閱讀；如果要帶出門離線使用，下載 `offline.html` 就好，這一個檔案就包含閱讀、作答、互動實驗與專題壓縮包。手機與桌面版看到的課程內容完全相同。
 
 ## 工程實戰：讓設計經過程序、網路與 GPU
 
@@ -30,7 +30,7 @@
 
 ## Principal：帶人做出更好的決定
 
-[開始領導情境](index.html?project=capstone-principal-leadership&projectTab=build&projectStep=listen#engineering-path)：練習聆聽、主持分歧、向上溝通、授權與教練、事故溝通，以及組織採用。六個主題各有三組限制條件，每輪依序完成自己的決定、利害關係人的追問、兩份提案評閱、條件變更後的修訂，以及新情境遷移。判斷回饋會指出案例依據，首次作答與後續修訂都會留下來，方便回看自己改變了什麼。
+[開始領導情境](index.html?project=capstone-principal-leadership&projectTab=build&projectStep=listen#engineering-path)：練習聆聽、主持分歧、向上溝通、授權與教練、事故溝通，以及組織採用。六個主題各有三組限制條件，每輪依序完成自己的決定、利害關係人的追問、兩份提案審閱、條件變更後的修訂，以及新情境遷移。判斷回饋會指出案例依據，首次作答與後續修訂都會留下來，方便回看自己改變了什麼。
 
 每輪都能獨自完成；重新開啟會接回原本的步驟，「我的進展」會記錄獨練完成數，「今天」也會在七天後安排回顧。正式作品另有逐項評審與修訂紀錄。
 
@@ -245,7 +245,7 @@ python tools/build_principal_assets.py
 python build.py
 ```
 
-建置器會檢查章序、重複 ID、內部連結與離線資源，同時產生 `index.html`（搭配 `assets/`、`downloads/`）及完整的 `offline.html`。只需要單檔時執行 `python build.py --standalone --output my-course.html`。修改 SVG 時，一併更新圖中的推導、文字說明與互動案例。
+建置器會檢查章節順序、重複 ID、內部連結與離線資源，並同時產出日常用的 `index.html`（搭配 `assets/` 與 `downloads/`）以及獨立完整的 `offline.html`。如果只需要單檔離線版，執行 `python build.py --standalone --output my-course.html` 即可。修改 SVG 圖檔時，請記得一併更新圖中的推導數字、文字說明與互動案例。
 
 | 路徑 | 內容 |
 |---|---|
@@ -338,7 +338,7 @@ node tests/test_engineering_storage_browser.js
 
 瀏覽器測試包含桌面版與 390px／320px 手機版面。設定 `COURSE_SCREENSHOTS` 可保存支援該選項的測試截圖，學習動線測試則會另外保存到 `docs/review/upgrade-20261202/`。
 
-提交時一併更新兩種 HTML、assets、downloads 與原始碼 ZIP。GitHub Actions 會重建教材、測試學習流程，並實際解壓原始碼 ZIP 在獨立目錄重新建置。
+提交變更時，請一併更新兩種 HTML 入口、`assets/`、`downloads/` 與原始碼 ZIP。GitHub Actions 會重新建置教材、跑過學習流程測試，並實際把原始碼 ZIP 解壓縮到獨立目錄重建一次來確認打包沒問題。
 
 ## 參考
 
@@ -357,6 +357,6 @@ node tests/test_engineering_storage_browser.js
 - [新實作專案課程](docs/capstone-curriculum.md)
 
 
-## 共用程式與發佈
+## 共用程式與發布
 
-兩課共用來源統一在系統設計 repo 編輯，使用 `python tools/sync_shared.py` 同步。入口、原始碼打包與提交步驟見 [維護兩課教材](docs/maintaining-courses.md)。
+兩門課的共用來源統一在系統設計 repo 編輯，改完後執行 `python tools/sync_shared.py` 同步到演算法 repo。關於兩種入口、原始碼打包與提交流程，請見 [維護兩課教材](docs/maintaining-courses.md)。

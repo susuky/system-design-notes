@@ -1,4 +1,4 @@
-window.EngineeringData={"course":"sd","modules":[{"id":"raft-kv","title":"三行程 Raft 與故障恢復","subtitle":"選舉、持久化、網路隔離與線性一致讀取","level":"Senior → Staff","minutes":180,"prerequisites":["一致性與複寫概念","HTTP 與作業系統行程","Python 基礎"],"outcomes":["實作並解釋投票資格、日誌新舊比較與目前任期提交規則","在真實的行程故障與網路隔離後，檢查共同已提交前綴是否一致","運用多數派屏障提供線性一致的讀取保證","把系統不變量、故障案例與設計取捨整理成可審查的工程作品"],"commands":["python test_raft.py","python cluster.py demo","python test_exercises.py","python test_exercises.py --reference","python cluster.py serve --directory runtime"],"references":[{"title":"Raft 原始論文：Figure 2、§5.4、§8","url":"https://raft.github.io/raft.pdf"},{"title":"Raft 官方互動與進階資料","url":"https://raft.github.io/"},{"title":"Python subprocess 文件","url":"https://docs.python.org/3/library/subprocess.html"}],"exercises":[{"id":"raft-freshness","title":"較長的日誌能當選嗎？","prompt":"本機最後一筆日誌是 term=3, index=2，候選人則是 term=2, index=100。如果本機在這個任期還沒投過票，該不該投給它？請列出比較順序。","hint":"先比較哪一方的任期更新；只有在任期相同時，才比誰的日誌較長。","answer":"應該拒絕。比較 (lastLogTerm, lastLogIndex) 的字典順序時，(2, 100) 小於 (3, 2)。較長的舊任期後綴很可能全部都還沒提交。"},{"id":"raft-old-term","title":"三份副本還不能直接提交？","prompt":"三節點叢集的 leader 目前位於 term=4，而某一筆 term=3 的項目已經複製出三份。leader 可以只憑副本數量就直接把 commitIndex 推到該項目嗎？要怎麼讓這個前綴安全提交？","hint":"檢查直接計數規則裡的任期限制，想想新 leader 上任後的 no-op 項目有什麼作用。","answer":"直接計數的候選項目必須屬於目前任期（term=4）。新 leader 必須先複寫並提交一筆屬於 term=4 的項目（例如 no-op），位於它之前的舊日誌才能跟著往前推進，這樣後續選舉與 leader completeness 的安全性推理才會成立。"},{"id":"raft-stale-read","title":"舊 leader 有資料，能回覆讀取嗎？","prompt":"A 被隔離時本地還留著 x=7；B 與 C 選出新 leader 後成功寫入 x=8。如果客戶端這時向 A 讀取 x，你的實作會怎麼處理？","hint":"本地記錄的 role 和本地記憶體裡的數值都可能已經過時。","answer":"讀取前必須先確認目前領導權並等待已提交狀態。這套實作會透過日誌屏障取得多數派確認後才回覆；被隔離的 A 湊不齊多數，最後會逾時。進一步的改進方向是採用 ReadIndex，搭配任期檢查與 applied-index 條件來省下每次讀取的日誌寫入。"},{"id":"raft-timeout","title":"逾時後重送會寫兩次嗎？","prompt":"客戶端送出扣庫存請求後發生逾時，此時 leader 可能已經提交成功，只是回覆封包遺失了。請設計重試契約與驗收方式。","hint":"把「業務操作識別」和「網路重試次數」拆開來處理。","answer":"同一筆操作重試時必須沿用相同的 request_id 與內容；狀態機會保存第一次執行的結果，就算日誌出現重複項目也不會再次套用，新的操作則使用新的 ID。驗收測試應該在交易提交後刻意切換 leader 再重送，核對系統確實回傳原操作的索引，並在整個叢集關機重啟後確認結果依然保留。"},{"id":"raft-scale","title":"三節點改五節點的代價","prompt":"三節點與五節點叢集各自能容忍幾個節點失效？每次提交又分別需要幾份確認？增加節點後，要用哪一個實驗決定是否值得？","hint":"把容錯數量與寫入延遲分開計算。","answer":"三節點提交需要 2 份確認，可容忍 1 個節點失效；五節點提交需要 3 份確認，可容忍 2 個節點失效。驗證時應該在相同流量下，調整慢速磁碟與網路延遲條件，實測提交的 p99 延遲、吞吐量與故障恢復時間；多出的副本提升了容錯能力，但多數派的順序統計與額外複寫成本也會改變寫入效能。"}],"checkpoints":[{"id":"raft-rules","title":"寫出協定判準","deliverable":"完成 exercises.py 與三個反例推演","criteria":["python test_exercises.py 全部通過","能正確比較最後一筆日誌的任期與索引","能解釋目前任期提交限制，以及四節點叢集的多數派邊界"]},{"id":"raft-failure","title":"重現分區與恢復","deliverable":"一次 demo 的事件時間線與三份節點狀態比較","criteria":["少數分區的寫入與讀取都沒有回傳成功","多數分區能選出新 leader 並提交新值","網路恢復後，三個節點的共同已提交前綴一致"]},{"id":"raft-regression","title":"抓出破壞安全性的改動","deliverable":"一個刻意製造的錯誤、一個會失敗的測試，以及修復後的輸出","criteria":["新增的測試能對應到具體的協定反例","並行送出的 24 筆寫入會收斂成單一提交順序","leader 崩潰或整個叢集重啟後，已成功回覆的資料依然保留"]},{"id":"raft-review","title":"提出下一個設計變更","deliverable":"針對 ReadIndex、snapshot、批次寫入磁碟或成員異動的設計審查","criteria":["明確列出受影響的不變量與儲存邊界","附上可以實際重現的故障測試","另一位工程師能照著步驟重做，並給出具體的審查回饋"]}]},{"id":"production-service","title":"上線、觀測與值班演練","subtitle":"從慢請求追出依賴瓶頸，驗證系統回復與發布決策","level":"Mid → Principal","minutes":150,"prerequisites":["HTTP 與服務部署基礎","百分位數與基本統計","可用性與 SLO 概念"],"outcomes":["從客戶端成功率與延遲出發，定義可執行的 SLI","結合真實負載測試與故障注入，精準定位變慢的依賴","掌握 metrics cardinality 控制與 trace context propagation","完成服務回復演練、canary gate 判斷與跨團隊值班權責設計"],"commands":["python test_service.py","python drill.py --output drill-output","python test_exercises.py","python test_exercises.py --reference","python service.py --port 8090","python export_traces.py --file drill-output/traces.jsonl"],"references":[{"title":"Google SRE：Alerting on SLOs","url":"https://sre.google/workbook/alerting-on-slos/"},{"title":"OpenTelemetry：Traces","url":"https://opentelemetry.io/docs/concepts/signals/traces/"},{"title":"OTLP 規格","url":"https://opentelemetry.io/docs/specs/otlp/"},{"title":"Collector 設定","url":"https://opentelemetry.io/docs/collector/configuration/"},{"title":"Google SRE：Canarying Releases","url":"https://sre.google/workbook/canarying-releases/"}],"exercises":[{"id":"slo-budget","title":"錯誤額度還剩多少？","prompt":"SLO 為 99%，在觀測期間的 10,000 次請求中，有 40 次回傳 503，另有 160 次雖然回傳 HTTP 200 卻超過延遲門檻。請計算這段期間的 SLI、允許的壞事件數、剩餘錯誤額度與 burn rate。","hint":"回傳成功但超過延遲門檻的慢請求，同樣算在壞事件裡。","answer":"壞事件總計 200 次，因此 SLI = 9,800 / 10,000 = 98%。99% SLO 允許 100 次壞事件，目前剩餘額度為 −100，burn rate 則是 (200 / 10,000) / (1 − 0.99) = 2。"},{"id":"slo-recovery","title":"長窗口仍紅，要繼續 page 嗎？","prompt":"目前一小時窗口的 burn rate 是 20，五分鐘窗口的 burn rate 降到 1，而雙窗口告警門檻設為 14.4。現在還需要觸發 page 嗎？值班人員接下來該做什麼？","hint":"短窗口的作用是確認目前是否還處於快速消耗額度的進行式。","answer":"在這個雙窗口條件下不需要再發 page，因為短窗口已經降到 14.4 以下。不過仍要保留事故追蹤，確認新進流量的表現已經恢復，並補完根因分析與改善行動，避免同一個已止血的事件重複叫醒值班人員。"},{"id":"slo-load","title":"兩個 worker 怎麼越測越慢？","prompt":"壓測設定每秒送出 30 次請求、每次依賴耗時 180 ms，但 load generator 只開了 2 個 worker。請估算系統需要的平均並行數，並解釋為什麼只從請求真正送出才開始計時會造成誤判。","hint":"套用 Little's Law：L = λW。","answer":"平均需要約 5.4 個並行請求才能消化這波流量，只有 2 個 worker 的處理能力追不上排定的到達率，排隊只會一路變長。如果只從真正送出請求那一刻才計時，就會漏掉請求在壓測器裡面排隊等待的時間，因此本工具會從預定發送時間就開始計算 elapsed_ms。"},{"id":"slo-trace","title":"Trace 很短，客戶卻很慢","prompt":"客戶端量到的 p99 延遲高達 600 ms，但服務端的 GET /quote span 只有約 20 ms，price.lookup 也只有 10 ms。你會先從哪三個方向追查？","hint":"除了服務內部處理時間，請求從壓測器排程送到服務前，以及回應離開服務後，還可能卡在哪些地方？","answer":"先排查這三個地方：壓測器本身的排程等待與 worker 佇列、TCP 連線建立與網路傳輸等待，以及回應傳送或代理層的排隊延遲。請用同一組 trace ID 對照客戶端與服務端的時間差，再比較 offered RPS 與實際完成耗時，千萬別急著把 600 ms 全算在 10 ms 的價格依賴頭上。"},{"id":"slo-canary","title":"兩次都成功的 canary","prompt":"baseline 的成功率是 99.5%，新的 canary 版本目前只跑了 2 次請求且全部成功。這時該擴大發布嗎？如果總體指標通過，但付費客戶切片卻變差了又該怎麼辦？","hint":"別急著看整體平均值，先檢查樣本數夠不夠、各個使用者分群的表現如何。","answer":"必須先累積足夠的 canary 流量並涵蓋主要請求型態，才能評估放行。練習裡的 gate 至少要求 100 次樣本、達到 SLO 且不比 baseline 差；實際發布時更要依預期可偵測的差異幅度來設定觀測樣本量。一旦發現重要的付費切片出現指標退化，就要立刻停止擴大發布，回頭檢查該切片的異常原因並準備回復。"}],"checkpoints":[{"id":"slo-contract","title":"寫出 SLI 與告警","deliverable":"完成 exercises.py 與一頁式的 SLO 定義","criteria":["好事件與分母的定義具體明確，沒有模糊空間","完整處理慢速 200、503 錯誤、逾時與無流量四種情境","雙窗口的回復判斷行為通過測試驗證"]},{"id":"slo-diagnose","title":"追出慢請求","deliverable":"baseline、incident、recovery 實驗結果與三條代表性 trace","criteria":["能透過 trace ID 把客戶端與服務端的觀測紀錄串起來","能清楚辨認「依賴延遲」與「壓測器排隊」的差異","回復設定後用新打入的流量驗證系統真的恢復"]},{"id":"slo-deploy","title":"演練部署與觀測匯出","deliverable":"服務啟動／回復步驟與 OTLP 接收端的驗證結果","criteria":["服務行程可以順利停止並重新啟動","匯出的 OTLP 資料包含正確的父子 span 關係與 service.name","能說明健康檢查端點與業務 SLI 在維運上的不同用途"]},{"id":"slo-review","title":"主持一次事故與發布審查","deliverable":"事故時間線、canary gate 條件與跨團隊權責決策","criteria":["報告中的數字都能直接對回實驗輸出","為重要使用者切片訂出明確的驗收條件","每項改善措施都有明確負責人、可執行實驗與通過門檻"]}]},{"id":"ml-systems","title":"從反向傳播到分散式訓練","subtitle":"親手訓練、做消融、找效能熱點，並驗證多行程梯度更新","level":"Senior → Staff / AI Engineer","minutes":360,"prerequisites":["Python 函式與類別基礎","微積分鏈式法則、向量與矩陣乘法","訓練、驗證與測試集的用途與區分"],"outcomes":["寫出會正確累加共享路徑的 scalar autograd，並通過數值梯度檢查","用固定資料切分與 paired seeds 比較表示能力帶來的實際收益","訓練因果 Transformer，驗證前綴輸出完全不受未來 token 影響","透過 CPU／CUDA trace、tokens/s 與記憶體用量決定效能調校順序","啟動真實 DDP 行程對照中央 SGD 更新，並估算 collective 通訊成本","交付可重跑的實驗報告，並回應同儕提出的反例挑戰"],"commands":["python test_core.py","python autograd.py","python experiment.py --quick","python check_exercises.py --solution starter","python test_torch.py","python tiny_transformer.py --device cpu --steps 180 --ablate","python profile_model.py --device cpu --batch 32","python ddp_lab.py --world 2","python train_text.py --steps 120","python test_text.py"],"references":[{"title":"PyTorch Autograd mechanics","url":"https://docs.pytorch.org/docs/stable/notes/autograd.html"},{"title":"PyTorch Reproducibility","url":"https://docs.pytorch.org/docs/stable/notes/randomness.html"},{"title":"Attention Is All You Need","url":"https://arxiv.org/abs/1706.03762"},{"title":"PyTorch Profiler","url":"https://docs.pytorch.org/tutorials/recipes/recipes/profiler_recipe.html"},{"title":"Scaled Dot Product Attention","url":"https://docs.pytorch.org/tutorials/intermediate/scaled_dot_product_attention_tutorial.html"},{"title":"Distributed Data Parallel","url":"https://docs.pytorch.org/tutorials/intermediate/ddp_tutorial.html"},{"title":"torch.distributed","url":"https://docs.pytorch.org/docs/stable/distributed.html"}],"exercises":[{"id":"shared-gradient","title":"沿兩條路傳梯度","prompt":"已知 x=3、t=x*x、L=t*t+t。請算出 dL/dx，並解釋如果把程式碼裡的 += 錯寫成 = 會發生什麼問題。","hint":"算出 dL/dt 之後，分別沿著 t=x*x 的兩條邊往回傳遞並相加。","answer":"dL/dt = 2*9+1 = 19；接著沿著 t=x*x 的兩條邊各傳回 19*3 = 57，相加得到 dL/dx = 114。若寫成直接賦值（=），第二條路徑就會把第一條的梯度貢獻覆蓋掉。"},{"id":"stable-loss","title":"大 logits 的交叉熵","prompt":"當 z=1000、label=0 時，為什麼直接計算 log(1+exp(z)) 會出錯？請寫出能保持有限且數值穩定的形式。","hint":"把較大的指數提出來，讓真正送進 exp 的參數保持在 0 以下。","answer":"因為 exp(1000) 會直接溢位。改寫成 softplus(z) = max(z,0) + log1p(exp(-abs(z)))，再計算 BCE = softplus(z) - label*z；在這個例子裡結果約等於 1000、梯度約為 1，完全不會溢位。"},{"id":"split-leakage","title":"反向序列洩漏","prompt":"如果訓練集裡有 (3,11)，驗證集裡卻出現 (11,3)，這對交替序列任務的評估會造成什麼偏差？應該怎麼切分才對？","hint":"把順序對調之後，模型其實看過同一組配對了嗎？","answer":"模型在訓練時已經見過同一組配對的另一種順序，驗證分數就會偏向死記配對而虛高。正確做法是先依排序後的無序 pair 分組，再把整組一起切進 train、validation 或 test。"},{"id":"future-leakage","title":"檢查因果性","prompt":"兩筆序列的前 3 個 token 完全相同、從第 4 個開始不同。正常情況下，模型的哪一段輸出應該完全一致？又要怎麼用梯度進一步驗證？","hint":"想一想第 i 個 causal output 最多只能依賴哪些位置。","answer":"前 3 個位置的輸出 logits 必須完全相同。如果要用梯度驗證，可以對第 i 個輸出求導，所有 j>i 位置的 input gradient 都必須等於 0。"},{"id":"paired-ablation","title":"解讀五個 seeds","prompt":"加了一項新功能後，五個 seeds 裡只有一個大幅進步，其餘四個都持平或退步。下一個實驗該怎麼設計？","hint":"把相同 seed 的兩組結果成對比較，檢查改善是不是只來自不穩定的初始化。","answer":"先把所有 seeds 的成對差值、平均值與離散程度完整列出來，再追查學習曲線和失敗切片。確認不穩定的根源後，在固定資料與計算預算的前提下測試單一針對性改動，最後重跑全部五個 seeds 驗證。"},{"id":"ddp-weighting","title":"不等量的 rank 資料","prompt":"兩個 ranks 分別分到 3 筆與 5 筆資料，DDP 會對各自的 local mean gradients 取平均。兩邊的 loss 各自該乘上多少倍數，才能對齊全體 8 筆資料的平均值？","hint":"目標是讓每一筆樣本在最終平均梯度裡占到的係數都剛好是 1/8。","answer":"rank 0 的 loss 乘上 2*3/8 = 0.75，rank 1 乘上 2*5/8 = 1.25。這樣 DDP 再把兩邊梯度除以 2 取平均後，每一筆樣本的權重就剛好都是 1/8。"},{"id":"ring-budget","title":"四張 GPU 的通訊預算","prompt":"面對 400 MiB 的梯度、4 個 ranks、100 Gbit/s 鏈路頻寬與每輪 5 μs 延遲，每個 rank 要傳送多少資料量？理想情況下 ring 通訊需要多久？","hint":"reduce-scatter 與 all-gather 兩階段合計共有 2(N-1) 輪；每個 rank 傳送量為 2(N-1)S/N，換算頻寬時記得把 Gbit/s 除以 8。","answer":"每個 rank 需要傳送 600 MiB。頻寬傳輸耗時約 50.331648 ms，加上延遲 0.03 ms，總通訊時間約為 50.361648 ms。"},{"id":"profile-decision","title":"GPU 比 CPU 慢時怎麼查","prompt":"小 batch 的 CUDA step 比 CPU 還要慢，打開 trace 看到滿滿的短小 kernel 與大片空檔。請挑出兩個成本最低的實驗來區分瓶頸原因。","hint":"維持數值任務不變，分別嘗試改變「單次計算量大小」以及「kernel 啟動次數」。","answer":"第一個實驗是放大 batch size，比較 tokens/s 與峰值記憶體的變化；第二個是把 manual attention 換成 SDPA，先通過數值一致測試，再比較 kernel 次數與 step time。量測 CUDA 時間前務必先 warm up，並在計時前後同步裝置。"}],"checkpoints":[{"id":"gradients","title":"修好梯度與遮罩","deliverable":"starter.py 與六項行為檢查的執行結果","criteria":["乘法鏈式法則正確處理負數、0 與 upstream gradient","因果遮罩能阻擋未來權重，遇到大 logits 時依然保持數值有限","能手算驗證共享節點的 114 梯度，並說清楚 += 的用途"]},{"id":"ablation","title":"完成五種種子的消融","deliverable":"ablation.json、核心假設、成對差值與失敗樣本分析","criteria":["固定 train、validation 與 test 的資料 ID，並嚴格只看 validation 選設定","完整回報五個 seeds 的表現、平均值與離散程度","設計一個會讓改善效果失效的資料條件並實際跑出測試結果"]},{"id":"transformer","title":"訓練因果 Transformer","deliverable":"三個 seeds 的 attention 與 no_attention 對照比較和測試結果","criteria":["確實維持 token pair 與反向 pair 在同一切分的分組規則","能說明為什麼第一個位置不列入評分","前綴輸出完全不受未來 token 影響，且未來輸入的梯度為 0","模型從 checkpoint 重新載入後預測結果保持一致","文字語料以整篇文件為單位切分，checkpoint 續訓與連續訓練的參數完全對齊"]},{"id":"profiling","title":"找出實際效能熱點","deliverable":"至少兩種 batch size 的 trace、step time、tokens/s 與記憶體比較","criteria":["warm up 與 CUDA 裝置同步的位置擺放正確","明確點出前三個 self-time 熱點與背後的瓶頸原因","每次改動都先驗證數值正確性，再比較效能與記憶體變化"]},{"id":"distributed","title":"對齊分散式與中央更新","deliverable":"DDP 各 rank 報告、中央模型參數誤差與 ring 通訊成本推導","criteria":["真實啟動 2 或 4 個行程時，各 rank 的最終參數完全一致","全資料 SGD 與 DDP 之間的參數差異落在測試容許值內","能正確推導出不等量 rank 的 loss 加權係數","能解釋增加 ranks 數量後，計算與通訊耗時各自的消長趨勢"]},{"id":"review","title":"完成一次同儕實驗審查","deliverable":"report.md、審閱者提出的反例，以及修正後的重跑結果","criteria":["審閱者能照著指令重跑實驗，並得到一致的結論","至少一項假設實際接受反例挑戰，必要時限縮設計的採用條件","下一個實驗已寫明主要指標、運算預算與預期推動的決策"]}]},{"id":"capstone-inference-engine","title":"從 KV 分頁寫出連續批次推論引擎","subtitle":"實作記憶體、排程、ragged attention 與延遲量測","level":"Staff / Frontier AI Systems","minutes":480,"prerequisites":["完成 research-stack 的 causal attention 與 KV cache","Python、矩陣運算及 PyTorch 2.0 以上"],"outcomes":["讓不同長度請求的輸出對齊完整重算 oracle","完成分頁配置、釋放、取消與容量准入","量測 TTFT、TPOT、完成率與實際執行時間"],"commands":["Copy-Item starter.py learner.py","python evaluate.py --module learner --seed 71 --report serving-result.json","python benchmark.py --module learner --requests 12 --repeats 5 --output latency.json","python test_project.py"],"references":[{"title":"PagedAttention 原始論文","url":"https://arxiv.org/abs/2309.06180"},{"title":"vLLM 原始碼","url":"https://github.com/vllm-project/vllm"}],"exercises":[{"id":"kv-budget","title":"8K context 需要多少 KV","prompt":"在 32 層、8 個 KV heads、head_dim=128、fp16 的設定下，8192 tokens 需要多少 KV bytes？","hint":"先算出單一 token 的記憶體用量，再乘上總長度。","answer":"每個 token 需要 2×32×8×128×2=131072 bytes；8192 tokens 共需 1073741824 bytes，也就是 1 GiB。"},{"id":"ragged-mask","title":"一列 padding 為何污染結果","prompt":"若一個 batch 的 cache 長度為 [1,5,3]，你把 padding 的 logits 設成 0 再做 softmax，第一個請求會發生什麼事？","hint":"別忘了 exp(0)=1 還是帶有權重。","answer":"第一個請求會把機率分配到四個無效位置，進而稀釋有效 value 的權重。正確做法是在 softmax 前把無效位置設成負無限大。"},{"id":"reservation","title":"實體空頁與未來承諾","prompt":"池子總共 8 頁、B=4；請求 A 的 prompt=5、max_new=8，目前實際占 2 頁；請求 B 的 prompt=2、max_new=3，目前實際占 1 頁。此時最多還能對新請求承諾幾頁？","hint":"先分別算出兩筆請求各自的最大 cache extent。","answer":"A 必須保留 ceil(12/4)=3 頁，B 必須保留 ceil(4/4)=1 頁，所以剩餘可承諾額度為 4 頁。雖然實體空間還有 5 個空頁，但這不代表可以對外承諾 5 頁。"},{"id":"fairness","title":"短請求持續插隊","prompt":"掃描可容納的請求時，如果短請求不斷湧入，導致長請求一直放不進 batch，排程該怎麼改？","hint":"吞吐量與等待時間上界要一起評估。","answer":"可以加入等待老化機制、保留即將釋出的額度，或是限制短請求插隊的次數。調整時要一併比較長請求的 TTFT、整體 tokens/s 與完成率。"},{"id":"prefix-fork","title":"兩個分支共用半頁","prompt":"兩個請求共用最後一個還沒填滿的 prefix 頁，現在同時各自追加不同的 token，要怎麼確保結果互不干擾？","hint":"直接原地寫入會改變另一個分支讀到的內容。","answer":"已經填滿且不會變動的頁可以靠引用計數共用；要寫入的部分頁則先做 copy-on-write，再各自更新 block table。當其中一個分支取消時，只要遞減引用計數就好。"}],"checkpoints":[{"id":"cache","title":"完成分頁 KV 記憶體","deliverable":"learner.py、配置與租戶隔離測試","criteria":["跨頁追加寫入與讀回內容一致","頁面釋放後能重新配置，且仍存活的請求內容不會被蓋掉","容量不足失敗時，不會破壞已經配置好的內容"],"reviewChallenges":[{"prompt":"兩個請求共用同一個 prefix，其中一個取消後，另一個接著擴張 KV。","questions":["請追蹤引用計數與頁面生命週期，證明取消操作不會破壞存活請求的資料。"]},{"prompt":"池子故意只留一頁空間，這時再送入一個需要兩頁的新請求。","questions":["請提出原子配置或失敗回滾策略，並驗證配置失敗後不會發生頁面遺失。"]}]},{"id":"scheduler","title":"完成動態請求生命週期","deliverable":"serving-result.json 與工作負載","criteria":["完整重算與連續批次輸出的結果逐 token 一致","EOS、取消、動態抵達與超額拒絕都符合介面契約","所有請求結束後，全部頁面都能確實歸還"],"reviewChallenges":[{"prompt":"長請求只占總請求數的 5%，卻吃掉了六成的 token 數。","questions":["比較 FCFS 與 token 配額策略，實測並說明誰被延後、誰的延遲獲得改善。"]},{"prompt":"請求完成、主動取消與新請求抵達剛好發生在同一個排程 tick。","questions":["畫出這個 tick 的事件處理順序，核對輸出、頁面釋放與租戶隔離是否正確。"]}]},{"id":"latency","title":"用同一負載驗證效能假說","deliverable":"latency.json 與兩個方案比較","criteria":["量測流程保留 warmup 與多次重複實測","同時比較 TTFT、TPOT、tokens/s 與完成率","能解釋頁大小與工作負載比例改變後的實測差異"],"reviewChallenges":[{"prompt":"改動之後平均延遲降低了，但短請求的 P99 卻暴增一倍。","questions":["先把 prefill、decode 與排隊等待時間拆開來看，再決定下一個驗證實驗。"]},{"prompt":"客戶端把輸入長度一口氣拉高八倍，輸出長度則維持不變。","questions":["你原本的效能假說中哪個假設會最先失效？請在相同品質門檻下重測。"]}]}]},{"id":"capstone-parallel-training","title":"親手拆解 TP、PP、EP 與故障續訓","subtitle":"兩個真實程序對照完整模型的前向、梯度與恢復結果","level":"Staff / Frontier AI Research Engineer","minutes":600,"prerequisites":["完成 research-stack 的梯度與分散式實驗","矩陣乘法、反向傳播與 PyTorch 2.0 以上"],"outcomes":["推導並實作 tensor parallel 在前向與反向傳播的通訊邏輯","驗證不等長 microbatch 與有效 token 權重的梯度累積","跨 rank 派送 expert tokens 並依原順序還原結果","在真實程序故障中斷後恢復一模一樣的參數與 optimizer 狀態"],"commands":["Copy-Item starter.py learner.py","python evaluate.py --module learner --seed 71 --report parallel-result.json","python train.py --module learner --steps 8 --checkpoint run.pt --report train-result.json","python test_recovery.py --module learner"],"references":[{"title":"Megatron-LM","url":"https://arxiv.org/abs/1909.08053"},{"title":"GPipe","url":"https://arxiv.org/abs/1811.06965"},{"title":"Switch Transformers","url":"https://jmlr.org/papers/v23/21-0998.html"},{"title":"PyTorch distributed","url":"https://docs.pytorch.org/docs/stable/distributed.html"},{"title":"torchrun 多節點啟動","url":"https://docs.pytorch.org/docs/stable/elastic/run.html"}],"exercises":[{"id":"tp-backward","title":"哪個方向需要 all-reduce","prompt":"W1 按欄、W2 按列各切成兩份，兩個 rank 都算出相同的 loss。請問 column 的輸入與 row 的輸出各在哪個方向加總？","hint":"兩邊的 loss 是複製的；dX 則來自不同的 shard。","answer":"column 輸入在前向直接複製、反向加總 dX；row 輸出則是在前向把局部 Y 加總，反向再把同一份 dY 傳給各 shard。"},{"id":"microbatch-weight","title":"2、3、2 三個 microbatches","prompt":"七筆資料每筆有 3 個輸出，切成 size=[2, 3, 2] 三個 microbatch。每批 loss 的正確分母應該是多少？","hint":"梯度累加後必須等於完整 batch 的 mean。","answer":"三批的 squared-error sum 都要除以 21，再把梯度累加起來。如果先各自取 mean 再平均，會讓只有兩筆的小批次獲得過大的單樣本權重。"},{"id":"expert-capacity","title":"容量是每 rank 還是每 expert","prompt":"路由結果為 [0, 1, 1, 0, 0, 1]，每個 expert 的 capacity=2，並依全域 token 順序接收。哪些 token 會 overflow？","hint":"同一個 expert 不會因為資料起點不同就多出一份 capacity。","answer":"token 0、3 送進 expert 0；token 1、2 送進 expert 1；token 4、5 則會 overflow，改走 residual bypass。"},{"id":"dp-weight","title":"兩筆與五筆如何同權","prompt":"兩個 rank 各自算出 local mean 後再把梯度平均；兩邊的有效 token 數分別是 2 與 5，各自該乘多少？","hint":"公式為 world_size × local_count / global_count。","answer":"分別乘上 4/7 與 10/7，這樣算下來每個 token 的權重都是 1/7。"},{"id":"recovery-state","title":"loss 恢復但軌跡不同","prompt":"續訓時載入了相同的 model 與 step，卻漏掉 momentum 狀態，為什麼接下來的訓練軌跡會走偏？","hint":"下一次更新會同時用到目前的 gradient 與歷史動量。","answer":"因為 SGD 的 momentum 狀態被歸零了，下一步的更新方向自然不同。續訓必須一併恢復 optimizer、資料讀取位置與決定隨機運算的狀態。"}],"checkpoints":[{"id":"tensor","title":"對齊切分模型的前反向","deliverable":"TP 數值報告與 shape 推導","criteria":["output、dX 與局部 dW 都對齊完整模型","至少通過兩組新的 seed 驗證","能清楚說明 copy 與 sum 兩個 autograd primitive 的角色"],"reviewChallenges":[{"prompt":"模型寬度無法被 rank 數整除，而且裡面包含一個共享權重。","questions":["定義切分或 padding 的行為，並逐層核對輸出與梯度。"]},{"prompt":"各 rank 使用不同的 batch 大小，但要求對齊全域平均梯度。","questions":["這時應該用樣本數還是 rank 數加權？拿兩個小 batch 直接算一遍驗證。"]}]},{"id":"pipeline","title":"完成不等長 microbatch 管線","deliverable":"PP 報告與訊息時間線","criteria":["實際跨程序傳送 activation 與 gradient","2／3／2 微批次累加後的梯度等於全 batch","分析 pipeline bubble 與最慢 stage 的成因"],"reviewChallenges":[{"prompt":"最後一個 microbatch 只有一筆資料，其餘都是四筆。","questions":["核對累積梯度的權重，並追蹤每個 stage 的空閒等待時間。"]},{"prompt":"其中一個 stage 的計算時間突然變成原本的三倍。","questions":["比較重新切層、增加 microbatch 數與重算三種對策，並指出各自增加的記憶體代價。"]}]},{"id":"experts","title":"完成 expert dispatch 和 combine","deliverable":"EP 容量與回傳順序案例","criteria":["實際跨 rank 傳送 activation、dY 與 dX","output、input gradient、各 expert dW 與 optimizer 更新都對齊完整模型","在不同 owners 與 capacity 設定下，overflow residual 都能正確運作"],"reviewChallenges":[{"prompt":"有七成的 token 全被路由到同一個 expert。","questions":["報告負載狀況以及丟棄或重路由策略，並確認 combine 後能還原原本的 token 順序。"]},{"prompt":"兩個 expert 的 top-k 分數平手，導致某個 rank 完全沒收到 token。","questions":["你會採用什麼穩定規則？空分片的前反向運算與 collective 通訊要怎麼正常結束？"]}]},{"id":"topology","title":"選擇並量測訓練拓樸","deliverable":"記憶體／通訊推導與多主機執行紀錄","criteria":["列明 DP／TP／PP 群組配置與有效 token 分母","比較頻寬主導與延遲主導的通訊案例","報告中附上實際的 hostname、rank 與通訊 backend"],"reviewChallenges":[{"prompt":"總 GPU 數不變，但把其中一組 GPU 搬到跨主機的慢速連線上。","questions":["哪一種平行切分最先受到衝擊？用通訊量與實測數據解釋你的拓樸選擇。"]},{"prompt":"量測發現 all-reduce 與計算的重疊程度不如預期。","questions":["先提出一個能被 trace 推翻的假說，別只看平均 GPU 利用率下結論。"]}]},{"id":"recovery","title":"故障後恢復同一條訓練軌跡","deliverable":"故障退出、checkpoint 與 resumed report","criteria":["使用 learner 完成真實的 rank 故障與恢復流程","參數與 momentum 對齊連續訓練以及獨立的 full-batch optimizer","故意給錯 token_weight 時能明確失敗，並說明資料位置與分片 ownership"],"reviewChallenges":[{"prompt":"在 optimizer 完成更新後、checkpoint 還沒寫完之前中止一個 rank。","questions":["定義各 rank 該恢復到哪一步，並對照連續訓練的參數與資料位置。"]},{"prompt":"恢復續訓時 world size 改變了，但仍要求保留原本的訓練樣本語義。","questions":["哪些狀態可以直接重新切分？哪些隨機性與資料順序必須明確處理？"]}]}]},{"id":"capstone-post-training","title":"後訓練：偏好、反例與發布決策","subtitle":"親手訓練 DPO，再用陌生情境抓出品質退步","level":"Senior → Frontier AI","minutes":480,"prerequisites":["log probability、梯度與基本 Python","資料切分與平均數","能閱讀模型評測報告"],"outcomes":["實作穩定 DPO loss、response mask 與有限差分","以來源群組切分並做配對 bootstrap 與切片評測","重現長度捷徑及 reward hacking，提出修正實驗","把品質、延遲與成本轉成可執行發布決策"],"commands":["Copy-Item starter.py learner.py","python evaluate.py --module learner --seed 173 --report implementation.json","python study.py --module learner --seed 173 --steps 100 --output runs/study-a","python stress.py --module learner --seed 173 --report reward-hacking.json","python test_project.py"],"references":[{"title":"Rafailov et al. — Direct Preference Optimization","url":"https://proceedings.neurips.cc/paper_files/paper/2023/hash/a85b405ed65c6477a4fe8302b5e06ce7-Abstract-Conference.html"},{"title":"Gao et al. — Scaling Laws for Reward Model Overoptimization","url":"https://proceedings.mlr.press/v202/gao23h.html"},{"title":"Agarwal et al. — Deep RL at the Edge of the Statistical Precipice","url":"https://agarwl.github.io/rliable/"},{"title":"TRL DPOTrainer 官方文件","url":"https://huggingface.co/docs/trl/en/dpo_trainer"},{"title":"Ouyang et al. — InstructGPT","url":"https://arxiv.org/abs/2203.02155"},{"title":"Schulman et al. — Proximal Policy Optimization","url":"https://arxiv.org/abs/1707.06347"},{"title":"Shao et al. — DeepSeekMath / GRPO","url":"https://arxiv.org/abs/2402.03300"}],"exercises":[{"id":"reference-zero","title":"同樣的模型為何還有梯度","prompt":"當 policy 與 reference 完全相同且 beta=0.2 時，margin、loss 與 chosen gradient 各是多少？","hint":"先把兩組 log probability 的差代入公式。","answer":"margin=0、loss=log 2≈0.693147、chosen gradient=−0.1；只要偏好配對存在，還是會推動相對機率。"},{"id":"stable-large","title":"logits 很大時怎麼算","prompt":"面對 logits=[10000, 9999] 這種極端輸入，要怎麼避免 exp 直接溢位？","hint":"先減去最大值。","answer":"先算出 [0, −1] 的 log normalizer，再得出約 [−0.313262, −1.313262] 的結果。"},{"id":"response-only","title":"prompt 要算進去嗎","prompt":"序列中有三個 prompt tokens、兩個答案 tokens，每個 token 的機率都是 1/2，這段答案的 log probability 是多少？","hint":"response mask 會決定哪些位置要加進總和。","answer":"結果為 2 log(1/2)≈−1.386294；prompt 位置的 mask 設為 0，不計入加總。"},{"id":"sum-not-mean","title":"長度平均改了什麼","prompt":"七個答案 token 各自的機率都是 1/2，原始 DPO 需要的是加總還是平均？","hint":"從整段答案的聯合機率去推。","answer":"必須加總為 −7 log2；改成平均的話，就等於換了一個帶長度正規化的目標函數。"},{"id":"group-weight","title":"重複版本主導了平均","prompt":"來源 A 有十筆資料全都改善 +1，來源 B 只有一筆卻退步 −1；在等來源權重下的平均差是多少？","hint":"先在每個來源內部取平均。","answer":"(1−1)/2=0；如果直接逐筆平均會變成 9/11，這對應的是另一種流量加權方式。"},{"id":"paired-controls","title":"配對與排序","prompt":"原本 baseline=[10, 20, 30]、candidate=[11, 21, 31]；如果把 candidate 的順序倒過來排會發生什麼事？","hint":"看看每個來源內部的差值怎麼變。","answer":"原本每組差都是 1；反排後變成 21、1、−19，平均值雖然沒變，變異量卻大幅放大。"},{"id":"new-sources","title":"區間很寬該加什麼","prompt":"樣本裡只有兩個來源時，把 bootstrap 次數從 2,000 拉高到 200,000，會因此增加新的使用情境嗎？","hint":"想想重抽的樣本池原本是從哪裡來的。","answer":"不會，增加次數只會讓同一個經驗分布的估計更平滑；要納入新的使用情境，只能靠蒐集更多獨立來源。"},{"id":"length-shortcut","title":"loss 低但重要切片退步","prompt":"一般品質平均改善 +0.46，但長答案切片退步 −0.40，發布政策最多只允許退步 0.05；這版該怎麼決定？","hint":"先對照最重要的切片限制。","answer":"直接 reject，先把長度捷徑解掉；報告裡要同時保留整體改善與切片失敗兩項數字，再針對單一變因設計修正。"},{"id":"price","title":"算每千次請求成本","prompt":"平均每次生成 25 個輸出 token，費率為每百萬 token $4，換算每千次請求要多少錢？","hint":"計算 25×1000×4/1000000。","answer":"$0.10；如果之後要加上輸入 token、快取與實際服務開銷，記得把單價與用量假設一併列清楚。"},{"id":"selection","title":"test 能拿來選 beta 嗎","prompt":"用 validation 選了 beta=0.5，結果打開 test 卻發現 1.0 成績更好；這一輪的報告要怎麼寫？","hint":"「挑選設定」與「最終確認」的資料用途不能混用。","answer":"這一輪必須維持 0.5 的確認結果；想探索新設定的話，請另開新的 protocol 並用新的確認來源重測。"}],"checkpoints":[{"id":"preference-data","title":"定義偏好與來源切分","deliverable":"資料契約、learner.py 的 split_groups 與 protocol.json","criteria":["chosen 規則對應實際使用者品質","相同來源全部位於同一 split，且三種切片皆有覆蓋","用一個跨 split 改寫反例說明洩漏會改變的結論"],"reviewChallenges":[{"prompt":"同一篇資料新增二十個改寫版本，但其他來源不變。","questions":["切分與評測權重各會發生什麼變化？","如果要泛化到新的客戶，group 應該改成什麼？"],"application":"換一組 seed，提交來源清單與保留資料的選擇理由。"}]},{"id":"dpo-objective","title":"實作穩定 DPO 與真實梯度","deliverable":"learner.py、implementation.json、手算與有限差分","criteria":["log softmax、response mask、DPO loss 和兩個偏導均正確","reference 固定，learner 梯度實際更新 policy 權重","新 seed 與極端 margin 通過獨立數值檢查"],"reviewChallenges":[{"prompt":"reference 對 chosen 的偏好比目前 policy 還強，其他條件相同。","questions":["margin 與梯度如何改變？","如果把 completion log probability 除以 token 數，哪個目標被改了？"],"application":"手算一組新數字，再以有限差分驗證自己的函式。"}]},{"id":"paired-evaluation","title":"做配對群組評測","deliverable":"完整結果、來源配對區間與預先指定切片","criteria":["以 validation 選設定後才查看 test","來源內先平均，再以來源為單位重抽","保留逐筆配對分數、切片與群組數，說清楚估計對象"],"reviewChallenges":[{"prompt":"整體平均提高，但 safety 來源少而且區間很寬。","questions":["要增加 bootstrap 次數，還是收新的獨立來源？","哪個選擇會改變平均值的估計對象？"],"application":"讓評審換資料群組或拆掉配對，對照區間和結論。"}]},{"id":"reward-hacking","title":"用反例抓出獎勵捷徑","deliverable":"length-reversal 切片、reward-hacking.json 與下一輪消融","criteria":["實際訓練後模型接受長答案反向測試","分開呈現代理分數、獨立品質與成本的變化","提出單因素修正並使用新的確認來源"],"reviewChallenges":[{"prompt":"把長答案測試加回訓練後，原切片變好了。","questions":["下一份確認資料怎麼選？","你如何判斷改善來自依據訊號，或只是新的長度偏好？"],"application":"新增一個長度與品質關係反轉的來源，請評審跑候選權重。"}]},{"id":"release-review","title":"決定發布、暫緩或撤回","deliverable":"report.md、review.md、成本敏感度與評審修訂","criteria":["發布政策同時涵蓋整體、關鍵切片、失敗、延遲與成本","給產品主管的建議能連到實際數字與下一步負責人","評審改 seed、預算或關鍵切片後重新評估並修訂"],"reviewChallenges":[{"prompt":"研究團隊想增加 GPU 預算，產品主管要求下週上線。","questions":["你現在批准哪一個最小實驗？","哪些品質損失可以限定在試點，哪些需要直接停止？","兩週後由誰根據什麼結果決定繼續投入？"],"application":"交付兩百字的決策摘要、兩週實驗與停止條件；評審把預算減半後再修訂。"}]}]},{"id":"capstone-principal-leadership","title":"Principal：帶人做出更好的決定","subtitle":"聆聽、協商、向上溝通、授權與組織影響","level":"Staff → Principal","minutes":180,"prerequisites":["能獨立解釋一份技術方案的取捨","帶入一份既有工程作品，或使用課內岸線案例"],"outcomes":["讓不同立場的人形成可執行的承諾","把技術判斷轉成主管、同儕與客戶各自能採取的行動","培養下一位技術領導者，讓團隊能獨立處理新問題","用採用結果與他人回饋調整投資和組織做法","獨立完成追問、提案評閱、修訂與換題，依案例證據回看自己的判斷"],"commands":[],"references":[{"title":"GitLab：Principal Engineer 的跨團隊責任","url":"https://handbook.gitlab.com/job-description-library/engineering/engineering-management/"},{"title":"StaffEng：與高階主管討論決策","url":"https://staffeng.com/guides/present-to-executives/"},{"title":"StaffEng：讓其他人帶領重要工作","url":"https://staffeng.com/guides/create-space-for-others/"},{"title":"Google SRE：事故中的分工與溝通","url":"https://sre.google/workbook/incident-response/"},{"title":"Google SRE：推動組織改變","url":"https://sre.google/workbook/organizational-change/"},{"title":"Amazon：提出異議與共同承擔決定","url":"https://www.aboutamazon.com/about-us/leadership-principles"}],"exercises":[{"id":"listen-defense","title":"產品團隊為什麼不想採用？","prompt":"一個團隊願意提供真實流量與測試，但只接受不影響原服務的 shadow 試點。要怎麼把參與門檻降到對方願意試，同時又保留有用的驗證？","hint":"對照一下你的初稿與修訂版：你是只有補更多口頭說明，還是真的調整了範圍、資源與決定權？請採用團隊指出哪一個承諾最有感。","answer":"「你們月底的續約功能需要兩位工程師，我原本排的接入時程會直接撞期。不如我們先只接一條不影響正式流量的事件，轉接和歷史查詢由平台團隊來扛。你們方不方便撥一小時一起走一次故障演練？兩週後再一起看查詢耗時與新增的維運負擔，那時再決定要不要擴大。」"},{"id":"alignment-defense","title":"兩位 Staff 都有道理，誰來決定？","prompt":"付款團隊提議先自己上線，訂單團隊卻認為這樣違反了先前的共識。要怎麼重新劃定誰能做什麼決定，而不讓討論又退回原點？","hint":"問問反對的那一方，他能不能完整重述最後拍板的決定與自己接下來的任務？如果他只能說「反正上面決定了」，請幫他補上自己依然能左右結果的部分。","answer":"「高霖要解兩天的發布等待，江毓要守住退款語意，這兩個目標我們都要留著。這週先只驗證高價值退款的跨日補償機制，週五由我根據測試結果拍板第一階段邊界；只要客服看不懂訂單狀態就不擴張。接下來麻煩江毓幫忙設計最棘手的反例，高霖負責可重跑的發布流程。」"},{"id":"executive-defense","title":"主管只給你三分鐘","prompt":"CTO 點出占營收 40% 的高價值客戶長輸入還沒涵蓋進測試裡。你會維持現案、縮小範圍還是直接撤回投資？目前最便宜的下一步驗證是什麼？","hint":"把第一段拿給不熟系統架構的人看，他能不能在三十秒內講出你要他做什麼決定、代價又是什麼？請他指出哪一個數字真正影響了選擇。","answer":"「我建議先核准 6 個工程週的試點，同時把內部報表延後兩週。目標是先確認長輸入客戶的成本與延遲能不能同時達標，因為目前測試還沒覆蓋到這群客戶。第六週如果沒過門檻就停掉自建、改走採購評估。今天需要你拍板的，就是這 6 工程週的優先順序。」"},{"id":"delegation-defense","title":"你不在兩週，團隊能自己決定嗎？","prompt":"主管要你親自接手救火。若安點出進度落後是因為另一隊沒交出介面，並自己提出了替代測試方案。要怎麼幫他拆掉障礙，同時又保住他的主責與決策空間？","hint":"把你原稿裡所有「先拿來給我看」的要求挑出來，每一條都問自己說不說得出具體的風險理由？說不出來的決定，就全部交回給負責人。","answer":"「低風險客群的遷移順序由你拍板，驗收標準就是退款語意跟回復演練都要過關。跨區與不可逆的 schema 變更再拉我和資料負責人進來審。下週的跨團隊會議一樣由你主持，要是有人跑來找我，我會把問題轉回給你。週三我們只對焦你目前最沒把握的那個風險就好。」"},{"id":"incident-defense","title":"服務出事，所有人同時問你","prompt":"新證據顯示你的測試確實漏掉了重試窗口，但另一個陳年舊問題也把災情放大了。要怎麼承擔自己的判斷疏失，同時又能讓團隊願意繼續回報壞消息與修復線索？","hint":"試著把同一份訊息分別拿給值班工程師、客服與主管看：他們各自看得出能立刻採取什麼行動嗎？把與對方無關的細節刪掉，只留下對他有用的決策資訊。","answer":"「目前已確認部分付款發生重複扣款，我們已經暫停受影響路徑並正在核對歷史交易。請先通知大家不要重試這批付款，客服這邊會協助確認個別交易狀態。恢復時間還在評估，14:30 會再更新影響範圍與退款安排。內部由若安帶隊止血、李芮統一對客更新，暫停與恢復的決策由我負責。」"},{"id":"adoption-defense","title":"半年後，真的有人變得更好嗎？","prompt":"最後一個團隊端出成本更低的相容介面方案，而且自己願意維護測試。這時哪些規範該統一、哪些該留給各隊自主？你要怎麼評估這個例外？","hint":"如果評審追問「把你的名字拿掉，這套做法還能怎麼運轉下去？」請用具體的負責人、決策機制與使用者成果來回答。","answer":"「目前五隊註冊了，但只有兩隊穩定拿來跑正式任務，所以這一季先不強推全面導入。我們會把資源改投在接入工具與故障演練，目標把三週的接入時間壓進各隊可接受的門檻。流程改善由採用團隊自己主導，平台專心顧好相容介面。這個例外審查交給兩位 tech lead，四週後回頭看支援工時與獨立處理的狀況。」"}],"checkpoints":[{"id":"listen","title":"聆聽與影響力","deliverable":"首次承諾、追問回覆、提案評閱與改寫、條件變更後的修訂、換題回覆及交接","criteria":["能準確說出採用者的成本，並用問題確認自己的理解","提議包含交換條件、可退出試點與雙方責任","新資訊確實改變承諾，採用成效連到對方的工作結果"],"reviewChallenges":[{"prompt":"訪談後才知道，產品需要的歷史事件查詢尚未被列入平台範圍。","questions":["原本的承諾要如何改？誰要付出什麼？","什麼新事實會讓你再次改變這個決定？"],"application":""},{"prompt":"一個團隊願意提供真實流量與測試，但只接受不影響原服務的 shadow 試點。","questions":["怎麼把參與門檻降到對方願意試，又保留有用的驗證？","什麼新事實會讓你再次改變這個決定？"],"application":""},{"prompt":"對方願意談，但要求能自行退出，並由你公開承認先前忽略的需求。","questions":["你要如何修復信任，讓退出權與平台演進同時成立？","什麼新事實會讓你再次改變這個決定？"],"application":""}]},{"id":"alignment","title":"處理分歧與決策主持","deliverable":"首次承諾、追問回覆、提案評閱與改寫、條件變更後的修訂、換題回覆及交接","criteria":["能公平呈現兩方最強論點及共同成果","選擇前說清楚標準、決策權與期限","保留異議並以新證據修訂，決定後各方知道自己的責任"],"reviewChallenges":[{"prompt":"新的退款資料顯示 2% 退款需要跨日人工介入；其中包含最高價值客戶。","questions":["你會改哪個決策標準，如何向持不同意見的人交代？","什麼新事實會讓你再次改變這個決定？"],"application":""},{"prompt":"付款團隊提議自己先上線，訂單團隊認為已違反先前共識。","questions":["如何重新建立誰可以做什麼決定，而不讓討論重回起點？","什麼新事實會讓你再次改變這個決定？"],"application":""},{"prompt":"量測顯示等待主要來自人工審核，服務邊界只占一天中的二十分鐘。","questions":["如何撤回原本投入很多時間的架構提案，並保留雙方貢獻？","什麼新事實會讓你再次改變這個決定？"],"application":""}]},{"id":"executive","title":"向上溝通與資源取捨","deliverable":"首次承諾、追問回覆、提案評閱與改寫、條件變更後的修訂、換題回覆及交接","criteria":["開頭清楚提出決策請求、建議與機會成本","依聽眾關注的結果呈現證據與未知","面對新限制能調整方案，說明停止條件與下一個決策時間"],"reviewChallenges":[{"prompt":"財務臨時把人力預算減半，且禁止新增年度合約。","questions":["請直接更新你的請求、停止的工作與仍能交付的結果。","什麼新事實會讓你再次改變這個決定？"],"application":""},{"prompt":"CTO 指出高價值客戶的長輸入未包含在測試中，這類需求占營收 40%。","questions":["你會維持、縮小還是撤回投資？下一個最便宜的驗證是什麼？","什麼新事實會讓你再次改變這個決定？"],"application":""},{"prompt":"研究結果只在單一 seed 成功，產品尖峰則已造成付費客戶等待。","questions":["如何保留研究選擇權，同時對已發生的客戶影響負責？","什麼新事實會讓你再次改變這個決定？"],"application":""}]},{"id":"delegation","title":"授權、教練與接班","deliverable":"首次承諾、追問回覆、提案評閱與改寫、條件變更後的修訂、換題回覆及交接","criteria":["授權包含真實決策權、結果標準、資源與升級邊界","回饋針對風險與結果，讓對方能保有合理不同的做法","把教練、公開交棒與獨立決策結果納入交接"],"reviewChallenges":[{"prompt":"若安選擇先遷移較小客群，與你原本的順序不同，但風險分析完整。","questions":["你會給什麼回饋？哪些屬於結果、哪些只是你的習慣？","什麼新事實會讓你再次改變這個決定？"],"application":"請觀察另一位工程師能否獨立使用你的判準，描述他遇到的障礙和你會改的地方。"},{"prompt":"主管要求你接手。若安指出落後來自另一隊未交付的介面，並提出替代測試。","questions":["如何幫忙移除障礙，同時維持若安的責任與決策空間？","什麼新事實會讓你再次改變這個決定？"],"application":"請觀察另一位工程師能否獨立使用你的判準，描述他遇到的障礙和你會改的地方。"},{"prompt":"客戶要求提早跨區上線。若安主動停下來請你決定，距交付只剩一天。","questions":["你如何處理升級，並讓他理解下一次可自行判斷的依據？","什麼新事實會讓你再次改變這個決定？"],"application":"請觀察另一位工程師能否獨立使用你的判準，描述他遇到的障礙和你會改的地方。"}]},{"id":"incident","title":"危機溝通與承擔責任","deliverable":"首次承諾、追問回覆、提案評閱與改寫、條件變更後的修訂、換題回覆及交接","criteria":["內部指揮、技術處理與對外溝通有明確負責人","訊息清楚區分已知影響、正在處理的事、可採行動與下次更新","新證據到來時修正說法，承擔自身決策並改善導致事故的條件"],"reviewChallenges":[{"prompt":"十五分鐘後發現問題始於一週前；暫停今天的發布無法消除既有積壓。","questions":["如何更新先前說法、選擇止血與修復順序，並給下一個更新時間？","什麼新事實會讓你再次改變這個決定？"],"application":""},{"prompt":"新證據顯示你的測試漏掉了重試窗口，但另一個舊問題也放大了影響。","questions":["怎麼承擔自己的判斷，同時讓團隊繼續提供壞消息與修復線索？","什麼新事實會讓你再次改變這個決定？"],"application":""},{"prompt":"止血成功，但對帳還需要數小時；一位大客戶希望立刻重新啟用全部交易。","questions":["如何分別說清楚止血、恢復與補償進度，讓客戶能決定自己的操作？","什麼新事實會讓你再次改變這個決定？"],"application":""}]},{"id":"adoption","title":"組織採用與影響評估","deliverable":"首次承諾、追問回覆、提案評閱與改寫、條件變更後的修訂、換題回覆及交接","criteria":["成效連到真實任務、使用者結果與維護成本，能討論替代解釋","採用者回饋會改變推廣、例外與投資選擇","明確分配後續決策與教練責任，讓他人能獨立判斷"],"reviewChallenges":[{"prompt":"一個穩定使用的團隊表示，改善主要來自自己重寫流程，平台只占小部分。","questions":["怎麼公平描述平台貢獻、同事貢獻與下一季投資？","什麼新事實會讓你再次改變這個決定？"],"application":"請觀察另一位工程師能否獨立使用你的判準，描述他遇到的障礙和你會改的地方。"},{"prompt":"最後一隊提出更便宜的相容介面方案，且願意維護測試。","questions":["什麼應統一、什麼保留地方自主？如何評估這個例外？","什麼新事實會讓你再次改變這個決定？"],"application":"請觀察另一位工程師能否獨立使用你的判準，描述他遇到的障礙和你會改的地方。"},{"prompt":"新任 tech lead 的指南能處理八成案例，但第一次獨立決策出了小問題。","questions":["如何改進判準與回饋，而不把決策權全部收回？","什麼新事實會讓你再次改變這個決定？"],"application":"請觀察另一位工程師能否獨立使用你的判準，描述他遇到的障礙和你會改的地方。"}]}]},{"id":"capstone-principal-strategy","title":"Principal：帶領跨團隊技術策略","subtitle":"八季投資、真實遷移故障與組織決策","level":"Staff → Principal","minutes":960,"prerequisites":["已完成可靠工作佇列或 production service 練習","理解資料庫交易、CDC 與 SLO 的基本概念","能獨立閱讀 Python 程式碼並撰寫技術設計文件"],"outcomes":["用產品結果與可逆選擇制定兩年期技術方向","在現金、人力與依賴限制下選出最佳投資組合","用亂序事件與真實程序中止驗證資料切換契約","讓六個團隊依同一套契約採用並能獨立做決策"],"commands":["Copy-Item starter.py learner.py","python evaluate.py --module learner --seed 1147 --report result.json","python scenario.py --module learner --output scenario.json","python migration_drill.py --module learner --output migration.json"],"references":[{"title":"Amazon Principal Engineer — ASBX","url":"https://www.amazon.jobs/en/jobs/10587257/principal-engineer-amazon-software-builder-experience-asbx"},{"title":"Google SRE: Implementing SLOs","url":"https://sre.google/workbook/implementing-slos/"},{"title":"Google SRE: Alerting on SLOs","url":"https://sre.google/workbook/alerting-on-slos/"},{"title":"Google SRE: Error Budget Policy","url":"https://sre.google/workbook/error-budget-policy/"},{"title":"Microsoft: Strangler Fig","url":"https://learn.microsoft.com/en-us/azure/architecture/patterns/strangler-fig"},{"title":"Google Engineering Practices","url":"https://google.github.io/eng-practices/review/reviewer/looking-for.html"},{"title":"AWS: Avoiding fallback","url":"https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/"}],"exercises":[{"id":"portfolio-shock","title":"預算減少後怎麼選","prompt":"岸線的現金預算從 200 砍到 120，原本的 ledger + observe + shard 組合撐不住了。這時你會選哪幾個方案、又放棄什麼？","hint":"跑同一份 case.json，保留原本的逐季容量與依賴條件。","answer":"改選 buy-platform + ledger，成本正好 120、NPV 為 192.749，並延後 shard 與 observe；之後只要買方退出成本或實際採用率變動，就重新跑一次計算。"},{"id":"quarter-bottleneck","title":"全年人力夠，為何還做不了","prompt":"A 和 B 兩個方案全年各需要 4 單位人力，而且全集中在 Q1，但 Q1 的容量上限只有 5。如果只拿全年總容量來挑方案會發生什麼事？","hint":"檢查每一季的容量瓶頸，不能只看全年總和。","answer":"兩個一起上會讓 Q1 需求衝到 8、超過上限 5，根本沒辦法同時啟動。就算把其中一案往後延，它產生效益的季度也得跟著往後挪，NPV 必須重算。"},{"id":"debt-double-count","title":"事故收益算了兩次","prompt":"observe 與 shard 兩份提案都把「同一類事故每年減少 10 次」列成自己的效益，整個投資組合算下來多了什麼？","hint":"追查這些效益背後是不是同一個因果來源。","answer":"這樣等於把同一筆事故避免成本重複計算了兩次，導致總效益被高估。評估時應該改算相對於已選方案的增量效益，或是建立聯合情境來估算交互效果。"},{"id":"late-backfill","title":"刪掉的訂單又回來","prompt":"CDC 已經先套用了版本 3 的 tombstone，結果全量回填這時才送來一筆版本 1、金額 100 的舊資料，該怎麼處理？","hint":"刪除動作也要帶著業務版本號保存下來。","answer":"保留版本 3 的 tombstone，把版本 1 判定成 stale 丟掉。如果直接把 target entry 刪光，就會失去版本紀錄，害舊的回填把刪掉的訂單又寫活回來。"},{"id":"cursor-crash","title":"資料寫入了，但 cursor 沒更新","prompt":"重播程序在資料 commit 之後、另外獨立的 cursor commit 之前突然中止，下次重新啟動會發生什麼事？","hint":"資料狀態與 offset 必須綁在同一個交易邊界裡。","answer":"同一批事件會被重送；要是操作本身不具冪等性，副作用就會重複執行。正確做法是把 target state 與 cursor 放進同一個交易提交——本專案在 commit 前／後中止的實測就會分別從 3 與 4 續跑。"},{"id":"rollback-schema","title":"回到舊版看不懂狀態","prompt":"新系統已經寫進 partially_refunded 這種新狀態，舊系統卻只認得 paid／refunded。這時能直接 route-back 回退嗎？","hint":"先檢查資料庫裡已經寫出的狀態，舊系統的讀取端相不相容。","answer":"不行，必須走 roll-forward 或是先幫舊系統補上相容讀法。之後在設計這類變更時要採 expand-contract：先升級所有讀取端，確認都能讀懂後才開始寫入新狀態。"},{"id":"slo-burn","title":"只有五分鐘很差","prompt":"在 99.9% 的 SLO 下，5m 失敗率為 1.6%、1h 失敗率為 0.05%。照本案規則會觸發 page-and-halt 嗎？","hint":"分別算出兩個視窗的 burn rate，並檢查配對條件。","answer":"兩個視窗的 burn 分別是 16 與 0.5，因為沒有同時達到 14.4，所以不會觸發這組 page 規則；不過還是要留意其他視窗與異常訊號，避免短視窗單獨對偶發尖峰過度敏感。"},{"id":"platform-objection","title":"採用團隊反對標準化","prompt":"客服團隊只有兩個人，改接平台要花兩個 sprint，而且平台現在還缺歷史查詢功能。你會怎麼修改方案？","hint":"把對方的反對理由拆成具體可驗收的採用成本。","answer":"由平台先補上歷史查詢 API／adapter 並派人協作一週，拿實際的 consumer test 當驗收標準，四週後再一起比對支援工時；如果沒有改善就暫停擴張。"},{"id":"delegation","title":"你休假時誰做決定","prompt":"結算團隊要求多看一個完整週期，平台團隊卻想先擴大上線。請寫出能安心授權的決策分界。","hint":"依據不同 cohort 的風險、資料契約與預算來切分權限。","answer":"已經通過測試且不含跨日退款的低風險 cohort，可以交由事前指定的 owner 決定擴張；高風險群組則維持 shadow 觀察。至於不可逆的 schema 變更，一律交給跨團隊設計審查會拍板。"},{"id":"experiment-option","title":"試點值多少","prompt":"成功機率 30%、成功效益 100、完整投入成本 50；如果先花 5 做試點就能完全揭示真實需求，這筆試點值不值得花？","hint":"把「什麼都不做」也當成一條明確分支一起算。","answer":"直接全額投入的期望值是 -20，不做則是 0。如果先花 5 做試點、確定會成功才投 50，期望值就變成 -5 + 0.3×50 = 10；這份完全資訊在扣掉試點成本前的價值是 15。"}],"checkpoints":[{"id":"strategy","title":"提出兩年技術方向","deliverable":"兩頁策略、八季成果與停止條件","criteria":["把產品承諾連到業務不變條件與可量測的結果","至少比較三個可行方案與各自的退出成本","遇到預算砍半或產品轉向時，能說清楚該停掉與提前哪些工作"],"reviewChallenges":[{"prompt":"產品主管突然調整年度目標，原本列為第一優先的擴張市場被取消了。","questions":["用三分鐘向非技術主管講清楚要停掉什麼、保留什麼，以及現在需要他拍板的決定。"]},{"prompt":"另一位技術主管端出完全相反的路線，手上還帶著一組你沒看過的客戶資料。","questions":["先幫對方重述他最強的論點，再指出什麼樣的證據會讓你願意推翻原本的主張。"]}]},{"id":"investment","title":"重算受限投資組合","deliverable":"learner.py、三種壓力情境與成本效益推導","criteria":["完整納入逐季人力容量、前置依賴、互斥關係與現金折現","每筆效益來源都能追溯到具體驅動因素，沒有重複計入","能點出排序在哪個參數條件下會翻轉，並交代機會成本與試點價值"],"reviewChallenges":[{"prompt":"現金預算一口氣砍三成，同時還有兩位資深工程師轉去別組。","questions":["重新算出可執行的投資組合，說明機會成本以及誰要承擔功能延後的影響。"]},{"prompt":"理論效益最高的方案剛好由反對你的團隊負責，他們不願意給出時程承諾。","questions":["這時怎麼重新估算採用機率、設計低門檻試點，並談出對方願意簽認的承諾？"]}]},{"id":"migration","title":"用故障演練證明切換與回退","deliverable":"CDC report、真實程序中止結果與切換步驟","criteria":["亂序到達、重複送達、版本化刪除與同版異值衝突都實際測過","commit 前與 commit 後各自強制中止程序，重啟後資料與 cursor 依然一致","切流 owner、watermark、fencing 與三種回退情境都定義明確"],"reviewChallenges":[{"prompt":"關鍵採用團隊抽不出人力參加回復演練，卻已經對客戶押好了上線日期。","questions":["提出一個縮小切流範圍的替代方案，讓兩個團隊都清楚各自的承諾與風險。"]},{"prompt":"系統層的遷移指標全部達標，但客服卻回報退款爭議案件明顯變多。","questions":["你會立刻暫停哪一段切流？要怎麼把不同部門的實務證據收進切換決策裡？"]}]},{"id":"governance","title":"完成平台契約與退出設計","deliverable":"API／事件演進方案與 consumer 採用規則","criteria":["清楚切分業務語意、事件投遞與操作維運的歸屬責任","相容變更、破壞性變更與舊版支援期限各舉出具體範例","設計出低門檻的最小採用流程，並替例外申請與退出機制指定明確 owner"],"reviewChallenges":[{"prompt":"一個高營收大客戶要求開例外，而且會直接打破共用契約。","questions":["比較直接接受、隔離特化與拒絕三條路的代價，並指定有時限的決策者。"]},{"prompt":"平台團隊想要求所有採用者一次升級，但幾個小團隊根本沒有可用人力。","questions":["重新協商過渡支援期限、轉接介面與退出責任，讓小團隊能端出做得到的對案。"]}]},{"id":"incident","title":"用事故證據重排下一季","deliverable":"SLO 決策與事故後重新計算的季度計畫","criteria":["正確算出多視窗 burn rate 與剩餘的錯誤預算","沿著因果鏈挑出能根治問題的修復項目，而不只是多塞幾張監控圖表","明確列出被延後的功能、對應的商業損失與恢復啟動條件"],"reviewChallenges":[{"prompt":"事故根因還沒完全查明，但主管要求你在十分鐘內先對客戶交代。","questions":["寫出一則包含已知影響範圍、目前止血動作與下次更新時間的對外訊息。"]},{"prompt":"事故檢討會上開始有人指責特定工程師，討論偏離了系統本身的原因。","questions":["你要怎麼把會議拉回正軌，既保留具體的改善責任，又讓團隊敢講出真實經過？"]}]},{"id":"adoption","title":"帶領跨團隊採用與接班","deliverable":"回應反對意見的 RFC、兩位 tech lead 的授權方案","criteria":["來自其他團隊最強的反對意見，確實改變了平台設計或驗收條件","決策權、升級門檻與維運責任畫分清楚，彼此沒有重疊地帶","拿獨立決策能力、真實採用率與使用者結果來衡量成效"],"reviewChallenges":[{"prompt":"第一團隊對試點很滿意，第二團隊卻明確拒絕接入，而你下週就必須休假。","questions":["先讓第二團隊講出願意試的最小條件，再指定休假期間能自己調整方案的接班人。"],"application":"讓接班人獨立處理一次跨隊異議與例外申請，比較你介入前後他各自需要多少支援。"},{"prompt":"帳面上的採用率一路往上升，但採用團隊交付功能的時間卻反而拉長了。","questions":["你會坦承哪一個原本的假設錯了？又該怎麼跟大家談縮減平台範圍與重排下一季資源？"],"application":"比較導入前後的工作完成時間、支援工時與團隊自主決策度，再拍板要繼續推進、縮小範圍還是直接停掉。"}]}]},{"id":"capstone-reliable-worker","title":"把工作佇列做成可恢復的服務","subtitle":"真實 crash、租約 fencing、HTTP 和競爭程序","level":"Senior → Staff / Principal","minutes":300,"prerequisites":["Python 與 SQL transaction","冪等、retry 與 lease","已讀 production service 實驗"],"outcomes":["寫出四個完整交易介面","程序中止後恢復且副作用不重複","從真實 SLI 和故障結果提出跨團隊上線決策"],"commands":["Copy-Item starter.py learner.py","python evaluate.py --module learner --report result.json","python drill.py --module learner --jobs 80 --workers 3 --report drill.json","python server.py --module learner --db queue.db"],"references":[{"title":"SQLite Transactions","url":"https://www.sqlite.org/lang_transaction.html"},{"title":"Implementing SLOs","url":"https://sre.google/workbook/implementing-slos/"},{"title":"Error Budget Policy","url":"https://sre.google/workbook/error-budget-policy/"}],"exercises":[{"id":"old-worker","title":"過期 worker 又回來了","prompt":"A 原本的 lease 只到 t=1，B 在 t=1 接手並把 generation 升到 2，結果 A 到 t=1.5 才算完跑來回報。交易裡哪幾個條件非檢查不可？","hint":"worker 還活著，不代表它還保有這份工作的提交權。","answer":"要在同一筆交易裡檢查 state=leased、generation 相等，而且 now \u003c lease_until；這樣 A 的 generation=1 會被擋下，B 才能順利提交。"},{"id":"side-effect","title":"付款已成功但回覆不見","prompt":"如果工作改成呼叫外部付款 API，而 client 剛好在收到成功回覆前斷線，要怎麼避免重送扣第二次款？","hint":"把穩定的業務 ID 延伸到真正產生副作用的外部系統邊界。","answer":"本地交易寫入 outbox，呼叫下游付款時帶入同一組業務 idempotency key 並回傳原本的結果。練習時要列舉 commit 與回覆之間的各種故障點，並寫出重送測例驗證。"},{"id":"burn","title":"96% 在兩秒內完成","prompt":"SLO 目標是 99%，這批測試卻只有 96% 在期限內跑完。burn rate 算出來是多少？分母又該算進哪些工作？","hint":"把實際失敗比例除以允許失敗比例。","answer":"0.04 / 0.01 = 4。分母必須算進全部提交的工作，沒做完跟逾時都算 bad；接著再拆開檢視究竟是排隊、重試還是執行時間拖垮了結果。"},{"id":"migration","title":"部分工作完成後如何回退","prompt":"Canary 已經把一部分租戶切到新佇列了。如果這時緊急回退，舊系統又收到同一份工作 ID，要怎麼決定該不該執行？","hint":"新舊系統之間必須共用哪一份業務事實？","answer":"兩邊要共用可查詢的完成／冪等紀錄，回退後的流程先讀原結果再決定；切換過程也要防止新舊兩邊同時打出副作用。已經完成的工作絕不能因為部署回退就重做。"}],"checkpoints":[{"id":"transactions","title":"完成四個交易介面","deliverable":"learner.py 與行為 report","criteria":["確實做好 tenant／id 隔離並攔下 payload 衝突","claim 操作具原子性，且 generation 會單調遞增","寫入 effect 與標記 done 綁在同一個交易裡"],"reviewChallenges":[{"prompt":"工作在資料庫端已經完成了，但成功回應傳回給 client 前卻在半路遺失。","questions":["讓評審任選一個中止時間點，重送請求後核對業務效果與持久化狀態是否正確。"]},{"prompt":"同一個 id 帶著兩份不同內容，同時被送到兩個不同的 worker。","questions":["明確定義衝突時的處理結果，並驗證最終只會留下一個合法的業務效果。"]}]},{"id":"faults","title":"通過真實中止與競爭","deliverable":"crash／restart 和多程序測試結果","criteria":["程序以 exit 17 強制結束後，新拉起的程序能順利恢復","過期的舊 lease 絕對寫不進結果","40 份工作跑完後各只留下一份 effect"],"reviewChallenges":[{"prompt":"租約到期後舊 worker 突然復活跑來寫資料，但新 worker 早已接手。","questions":["靠 fencing 或等價機制擋住舊 owner 提交，並展示實際的程序交錯時序。"]},{"prompt":"資料剛提交完、offset 還沒來得及提交之間，程序突然中止。","questions":["說清楚重啟後哪一步會重播，以及你要怎麼確保重播不會破壞業務不變量。"]}]},{"id":"slo","title":"用測量選擇 worker 數量","deliverable":"兩組負載 report 與選擇理由","criteria":["寫清楚 good、total 與量測的時間範圍","把 p99 延遲與 error budget burn rate 放在一起比較","提出下一個能真正區辨系統瓶頸的驗證實驗"],"reviewChallenges":[{"prompt":"輸入流量沒變，但下游服務的處理速度突然掉了一半。","questions":["先估算積壓量與恢復時間，再比較加開 worker、做限流與直接拒絕三種對策。"]},{"prompt":"整體平均延遲看起來很漂亮，卻有 1% 的工作等待超過期限。","questions":["從端到端延遲分布抓出長尾來源，並設計一個可重跑的壓測負載與改善門檻。"]}]},{"id":"rollout","title":"完成跨團隊遷移審查","deliverable":"rollout.md、incident.md 與 reviewer 回饋","criteria":["shadow、canary、切換與回退每個階段都押出 owner 與門檻數字","已經完成的工作在回退後絕對不會重複執行","明確交代成本取捨、維運負擔與後續衍生需求"],"reviewChallenges":[{"prompt":"準備接入的團隊沒辦法配合你原本排定的維護時段。","questions":["重新協商相容緩衝窗口、試點範圍與回復責任，同時交代延期帶來的代價。"],"application":"請另一位工程師照著你的操作說明實際跑一遍切換流程，記下他卡住的地方並修訂文件。"},{"prompt":"小規模試點明明過了，另一個團隊第一次正式接入時卻誤用了重試機制。","questions":["找出是契約定義還是教學說明有缺口，讓對方能自己改好並重跑演練。"],"application":"實際觀察接入者能不能自己處理失敗回應與重送請求，並定出下一次的驗收條件。"}]}]},{"id":"capstone-research-reproduction","title":"論文機制重現與原創研究實驗","subtitle":"配對 seeds、四格消融與保留測試，讓結果能被同儕反駁","level":"Senior → Frontier AI","minutes":720,"prerequisites":["熟悉可訓練的 Transformer 基礎架構","理解梯度、LayerNorm 與 AdamW 的運作","具備平均數、抽樣與信賴區間概念"],"outcomes":["重現 Pre-LN／Post-LN 的機制並交叉比較 warmup 效果","先凍結 protocol 再執行配對多 seed 實驗與保留測試","用反例、消融結果與計算成本提出下一個研究設計"],"commands":["Copy-Item starter.py learner.py","python evaluate.py --module learner --report implementation.json","python study.py --module learner --seeds 11 23 37 53 71 --steps 60 --output runs/study-a","python finalize.py --study runs/study-a --report runs/study-a/heldout.json","python test_project.py"],"references":[{"title":"Xiong et al. — On Layer Normalization in the Transformer Architecture","url":"https://proceedings.mlr.press/v119/xiong20b.html"},{"title":"Attention Is All You Need","url":"https://research.google/pubs/attention-is-all-you-need/"},{"title":"Deep RL at the Edge of the Statistical Precipice","url":"https://agarwl.github.io/rliable/"}],"exercises":[{"id":"normalization-order","title":"Jacobian 的順序","prompt":"寫出 x + F(LN(x)) 與 LN(x + F(x)) 各自對 x 的 Jacobian。","hint":"看看 residual 的 identity 路徑出現在哪裡？","answer":"Pre-LN 是 I + J_F J_LN；Post-LN 則是 J_LN(I + J_F)，矩陣乘法順序不同會直接改變深層的梯度傳遞尺度。"},{"id":"factorial","title":"拆開兩個因素","prompt":"如果只比較 pre-constant 與 post-warmup，哪一個結論會混在一起講不清楚？","hint":"這兩格之間其實同時動了哪兩件事？","answer":"normalization 位置與 warmup 效果混在一起了；必須跑完完整的 2×2 四格實驗並做同因素配對比較。"},{"id":"paired-seeds","title":"配對差的區間","prompt":"若 baseline=[10, 20, 30]、candidate=[9, 19, 29]，每個 seed 的配對差是多少？","hint":"先在同一個 seed 內部相減。","answer":"每個配對差都是 1，所以經驗配對 bootstrap 的平均值與上下界全都是 1。"},{"id":"data-leak","title":"同來源的三個版本","prompt":"同一份文件的三個改寫版本，可以直接隨機打散分到 train 與 test 嗎？","hint":"這次評估想推論的對象是全新來源，還是同一份來源的另一種寫法？","answer":"本 protocol 要評估的是泛化到新來源的能力，所以同一個 group 必須進同一個 split；驗收測試會故意把一個版本移到另一邊來抓洩漏。"},{"id":"negative-result","title":"結果與預期相反","prompt":"跑完 5 個 seed 後發現 Post-LN 有 4 次反而比較好，這時研究報告該怎麼改？","hint":"把全部 runs 完整留著，並回頭檢查機制的適用條件。","answer":"如實報告實際方向、配對差與實驗條件，並撤回原本「Pre-LN 較優」的主張；接著另外開一份新 protocol 調整 depth 或 learning rate 查明原因。"},{"id":"test-selection","title":"何時開啟 test","prompt":"靠 validation 選定了 pre-warmup 之後，打開 test 卻發現 post 看起來表現更好，可以回頭換掉 selected 嗎？","hint":"一但回頭換選擇，就等於把 test 當成調參資料在用了。","answer":"不行，這一輪必須守住 validation 的選擇；如果有新的研究假說想驗證，請開新 protocol 並換用新的確認資料。"},{"id":"compute-budget","title":"算實驗成本","prompt":"60 steps × batch 12 × length 12，總共 5 個 seeds × 4 種 configs，整場實驗共訓練了多少 tokens？","hint":"先算出單一個 run 的量，再乘上總 run 數。","answer":"單一個 run 是 8,640 tokens；20 個 runs 合計共 172,800 tokens。"},{"id":"interaction","title":"消融交互作用","prompt":"要怎麼量測 warmup 的收益會不會隨著 normalization 位置不同而改變？","hint":"比較兩邊各自的 warmup 收益差值。","answer":"逐個 seed 算出 (post-constant − post-warmup) − (pre-constant − pre-warmup)，再針對這組差中之差做區間估計。"}],"checkpoints":[{"id":"hypothesis","title":"從原文提出可反駁假說","deliverable":"hypothesis.md 與公式推導","criteria":["明確指出原論文對應的機制與章節出處","在實驗前指定主指標與會推翻假說的反例條件","交代清楚本專案任務與原論文實驗任務的差異"],"reviewChallenges":[{"prompt":"在一個原報告沒涵蓋到的網路深度設定下，跑出了完全相反的結果。","questions":["原論文的理論中哪個機制其實早就能預測這個現象？要怎麼寫出可反駁的新假說？"]},{"prompt":"評審要求把「效果比較好」這種模糊說法改成可否證的定量預測。","questions":["明確寫出比較對象、主要評估指標，以及看到什麼數字就算推翻假說。"]}]},{"id":"protocol","title":"固定資料與比較條件","deliverable":"learner.py、implementation.json 與 protocol.json","criteria":["做好來源群組隔離，絕不讓同一來源跨 split 洩漏","normalization 的前向輸出與梯度回傳皆通過檢查","配對信賴區間函式通過各項控制案例測試"],"reviewChallenges":[{"prompt":"新蒐集的資料來自同一批使用者在不同日期的紀錄，訓練集與測試集之間可能有時間關聯。","questions":["重新定義資料的切分單位，並說明你的評估究竟想推廣到哪一個群體。"]},{"prompt":"手上的計算預算突然只剩一半，原本規劃的四格實驗全部跑不完。","questions":["在保留主要比較所需控制條件的前提下，重新縮小問題並凍結新規則。"]}]},{"id":"paired-study","title":"執行完整配對實驗","deliverable":"results.json、curves.svg 與 heldout.json","criteria":["四種配置至少跑滿五個配對 seeds","每個 seed 共用相同的初始權重以及 batch／token 預算","確認是由 validation 拍板配置之後，才打開 test 計算最終分數"],"reviewChallenges":[{"prompt":"五個 seed 裡面只有一個大幅改善，但拉起來平均值還是正的。","questions":["逐一拆解配對差、不確定性區間，以及下一輪最值得投入算力的驗證實驗。"]},{"prompt":"評審另外指定了一組新 seed 與不同的網路深度，要求現場重跑。","questions":["哪些凍結條件必須沿用？失敗的 runs 與實際計算成本要怎麼完整揭露？"]}]},{"id":"ablation","title":"用消融挑戰自己的方法","deliverable":"第二份 protocol 與逐 seed 比較","criteria":["至少設計一組只改動單一變因的對照實驗","實際量出交互作用或拆掉關鍵元件後的差異","完整保留負面結果與計算成本，不報喜不報憂"],"reviewChallenges":[{"prompt":"拔掉某個元件後分數反而上升，直接推翻了你原先的機制解釋。","questions":["先提出兩個彼此競爭的可能解釋，再設計單因素實驗把它們區分開來。"]},{"prompt":"兩個單獨測試都有效的改動疊在一起後，整體反而退步了。","questions":["算出兩者的交互作用，並檢討原本的消融設計漏掉了哪一組對照。"]}]},{"id":"research-review","title":"交付可重跑的研究論證","deliverable":"研究報告、reviewer 反例與修訂","criteria":["報告裡的每一個結論都能連回具體的實驗數字","新 seed 或新 depth 能交由同儕在乾淨環境獨立重跑","清楚寫出下一個實驗要驗證的機制與停損撤回條件"],"reviewChallenges":[{"prompt":"另一位工程師換到新環境重跑，卻得到方向相反的結論。","questions":["依序排查資料切分、超參數設定與實作細節，並寫明哪些主張必須撤回或縮小適用範圍。"],"application":"請同儕自己挑一組新條件重跑並留下完整指令與原始結果，再根據這些數據修訂研究結論。"},{"prompt":"研究主管只再給下一週的算力預算，要求你決定這條線要繼續衝還是喊停。","questions":["用五分鐘講清楚目前最大的不確定性在哪裡，以及哪個實驗能換回最高資訊價值。"],"application":"請另一位研究者評估你的下一步計畫到底可不可行，保留他提出的反例與你修正後的實驗設計。"}]}]},{"id":"capstone-research-stack","title":"從 tokenizer 寫到可訓練的 Transformer","subtitle":"九個核心介面直接接進訓練、續跑與分散式實驗","level":"Senior → Staff / Research Engineer","minutes":480,"prerequisites":["已完成 ML systems 基礎實驗","熟悉 Python、矩陣運算與反向傳播","安裝 PyTorch 2.0 以上"],"outcomes":["獨立實作 BPE、資料分組、LayerNorm、因果注意力與 AdamW","驗證 KV cache、梯度、斷點續跑與不等長 token DDP 的數值一致性","完成附帶可反駁假設的 GPU／資料消融實驗"],"commands":["Copy-Item starter.py learner.py","python evaluate.py --module learner --seed 17 --report result.json","python train.py --module learner --steps 60 --output runs/first","python distributed.py --module learner --world 2 --report runs/ddp.json","python test_cuda.py"],"references":[{"title":"BPE 原始 subword 論文","url":"https://aclanthology.org/P16-1162/"},{"title":"PyTorch SDPA","url":"https://docs.pytorch.org/tutorials/intermediate/scaled_dot_product_attention_tutorial.html"},{"title":"AdamW","url":"https://docs.pytorch.org/docs/stable/generated/torch.optim.AdamW.html"},{"title":"DistributedDataParallel","url":"https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html"},{"title":"Triton fused softmax","url":"https://triton-lang.org/main/getting-started/tutorials/02-fused-softmax.html"},{"title":"NVIDIA NVRTC","url":"https://docs.nvidia.com/cuda/nvrtc/index.html"}],"exercises":[{"id":"token-boundary","title":"BPE 可以跨文件嗎","prompt":"假如訓練語料只有兩份內容都是 ab 的文件，第一次 merge 之後還能接著合併跨文件的邊界嗎？","hint":"計數器必須逐份文件單獨看 zip(tokens, tokens[1:])。","answer":"只能得出 (97, 98)→256 這一筆合併。每份文件各剩一個 token 之後就沒有相鄰 pair 了，應該直接停下來；硬把兩份文件串起來會學到假的跨文件邊界。"},{"id":"kv-offset","title":"第十個 token 的遮罩","prompt":"當 query 長度為 1、cache 裡的 key 長度累積到 10 時，cache offset 該設多少？又看得到哪些 key？","hint":"想想目前這個 query 在完整序列裡的 index 是多少？","answer":"offset=9，這個 query 能看見 key 0 到 9。要是誤用左上角的 1×10 causal mask，就只會看到 key 0。"},{"id":"ddp-tokens","title":"25 與 34 個 tokens","prompt":"兩個 ranks 各自算出 local mean loss，兩邊的有效 tokens 分別為 25 與 34，各自該乘上多少權重？","hint":"因為 DDP 會直接平均兩個梯度，所以要讓每個 token 最後拿到的權重剛好都是 1/59。","answer":"分別乘上 50/59 與 68/59，這樣合併後的總梯度剛好等於 (Σ25個梯度 + Σ34個梯度) / 59。"},{"id":"adamw","title":"把 decay 加進梯度會如何","prompt":"實作 AdamW 時如果先把 weight decay 加進 gradient 裡再去更新 m 與 v，哪一項演算法性質會變調？","hint":"想想看 decay 是不是順便混進了動量與 variance 估計？","answer":"衰減項會一起進入一階與二階動量，導致更新方向受到自適應縮放干擾。標準 AdamW 會直接對參數本身做衰減，讓 loss gradient 的動量保持乾淨獨立。"},{"id":"kernel-decision","title":"自製 kernel 什麼時候採用","prompt":"你自己寫的 softmax kernel 在 2048×1003 比框架快 15%，但在 17×31 卻慢了 40%，這時該怎麼選擇執行路徑？","hint":"評估產品真實流量的 shape 分布、呼叫比例與後續維護成本。","answer":"把效能實測結果依 shape、dtype 與硬體分段列出來，針對主要負載挑選路徑；像小列或罕見 shape 就可以退回框架內建實作。永遠先確保數值與梯度契約正確，再來比對端到端的實際收益。"}],"checkpoints":[{"id":"primitives","title":"完成九個核心介面","deliverable":"learner.py 與 primitives report","criteria":["通過 8 組獨立的數值、梯度與資料邊界測試","至少切換兩組沒用過的 seed 跑過驗證","能講清楚資料分組邏輯與 UTF-8 roundtrip 解碼細節"],"reviewChallenges":[{"prompt":"Tokenizer 撞到沒見過的字元，同時注意力層又收到全都是 padding 的輸入列。","questions":["定義每一層在邊界條件下的預期行為，並寫測試驗證輸出數值有限且遮罩沒有洩漏。"]},{"prompt":"把 softmax 輸入一口氣放大一千倍，再拿有限差分去核對梯度。","questions":["指出怎麼區分「純粹的數值精度誤差」與「公式實作寫錯」。"]}]},{"id":"training","title":"訓練並恢復同一實驗","deliverable":"checkpoint、training report 與資料規則","criteria":["訓練過程中 validation loss 確實有往下降","一口氣連訓與中途斷開續訓跑出來的參數完全對齊","只用 validation 挑選設定，拍板後才打開 test 評分"],"reviewChallenges":[{"prompt":"在更新完 optimizer 之後突然中止，接著拿同一份資料接續往下跑。","questions":["逐項核對模型參數、optimizer 動量、資料讀取位置與亂數狀態有沒有接對。"]},{"prompt":"資料集最後一個 batch 比前面小，同時又開啟了梯度累積。","questions":["要怎麼調整縮放方式，才能讓這一步的更新依然對應到相同的每樣本平均損失？"]}]},{"id":"distribution","title":"對齊多程序梯度","deliverable":"DDP report 與 token 權重推導","criteria":["拉起兩個真實程序完成 collective 通訊","每個參數的梯度都對齊單程序全 batch 基準","能清楚推導不等量有效 token 下的 scaling 權重"],"reviewChallenges":[{"prompt":"兩個 rank 分到的樣本數不相等，導致其中一個提前讀完資料。","questions":["怎麼確保兩邊的 collective 呼叫順序不會死結，同時又算對全域梯度？"]},{"prompt":"帶入完全一樣的 seed，結果單程序跟多程序跑出來的參數更新竟然不同。","questions":["循線抓出究竟是資料切分順序、reduction 歸約還是亂數狀態最先出現分歧。"]}]},{"id":"gpu","title":"量 GPU 路徑的收益","deliverable":"kernel.py、數值測試與 latency 報告","criteria":["strided 記憶體佈局、非 2 的次方寬度與極端大 logits 全數通過測試","固定 shape、dtype 與硬體環境比較中位數耗時","明確點出加速收益在什麼樣的負載條件下會消失"],"reviewChallenges":[{"prompt":"真實負載裡大多數矩陣都很小，導致自製 GPU kernel 單次算起來平均較快，整體端到端卻變慢了。","questions":["把啟動開銷、記憶體拷貝、同步等待與純計算時間拆開量測，拍板哪一條路徑才值得留在系統裡。"]},{"prompt":"故意改用非連續記憶體排列的 tensor layout，重新比對輸出正確性與效能。","questions":["檢查你的 kernel 暗中假設了哪些 strides？補上一個最小對照測試驗證。"]}]},{"id":"research-review","title":"讓同儕重跑並挑戰假說","deliverable":"report.md 與 reviewer 的反例","criteria":["全部 seeds 的實驗流程都能完整重跑","主動改變一個資料切片或模型因素來測試結論穩健度","根據實驗數據乾脆做出採用、縮小範圍或撤回的決策"],"reviewChallenges":[{"prompt":"評審換了一組 batch 與 seed 重跑，結果沒有重現你原本看到的改善幅度。","questions":["拿實際輸出的數字收斂原本的主張，並設計成本最低的下一輪驗證實驗。"],"application":"請另一位工程師從乾淨環境照著說明重跑一次，看看你的文件夠不夠讓人直接重建整個實驗。"},{"prompt":"評審要求在完全相同的 token 預算下，多拉進一個新的 baseline 對照。","questions":["怎麼確保比較基準不偏袒自己？把完整的選擇規則交給對方重跑確認。"],"application":"拿共同專案重跑出來的結果回頭檢查原結論，寫明哪些主張保留、哪些修改、哪些立刻停掉。"}]}]},{"id":"career","title":"面試與工程交付","subtitle":"挑選目標職務與難度，逐題練習技術追問；用六週實際交付作品、接受評審並完成修訂。","level":"Junior → Principal","minutes":810,"interview":true,"prerequisites":["完成至少一個本課程的工程專題","能實際執行測試，並講清楚一次程式碼修改的來龍去脈"],"outcomes":["拿真實作品說明系統的正確性、效能、故障行為與設計取捨","在面試追問下即時調整設計，並能用英文條理分明地解釋決策","完成同儕評審、修訂作品、系統交接與季度投資規劃"],"commands":[],"references":[{"title":"Google code review","url":"https://google.github.io/eng-practices/review/reviewer/looking-for.html"},{"title":"Google SRE incident response","url":"https://sre.google/workbook/incident-response/"},{"title":"OpenAI interview guide","url":"https://openai.com/interview-guide/"},{"title":"Amazon interview preparation","url":"https://amazon.jobs/content/en-gb/how-we-hire/interview-prep/software-development-topics"},{"title":"PyTorch DDP","url":"https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html"},{"title":"Google SRE Implementing SLOs","url":"https://sre.google/workbook/implementing-slos/"},{"title":"Google SRE Error Budget Policy","url":"https://sre.google/workbook/error-budget-policy/"}],"exercises":[{"id":"payment-retry","title":"付款成功，但回應遺失","minutes":40,"prompt":"請設計一套付款 API。客戶端送出請求後遇上逾時而重送，同一筆付款甚至可能同時抵達兩個服務副本。請說明你的 API 契約、資料庫交易邊界、事件發送機制與對帳方式。","hint":"將「請求是否重複」、「款項是否已經移動」與「事件是否確實送出」這三件事，各自追蹤到資料庫的持久化狀態。","answer":"透過業務操作的 idempotency key 辨識同一筆付款，搭配資料庫唯一約束與交易把處理狀態及結果存下來；如果同一個 key 帶入不同內容，就直接回報衝突。扣款異動與 outbox 事件必須在同一個交易內提交，下游消費者則依據事件 ID 去重。當回應封包遺失、客戶端重送時，直接讀回先前保存的結果；若外部金流仍卡在未知狀態，就保留 pending 狀態並主動查詢對帳，絕不直接重扣一次。最後還得補上異常對帳與人工處理入口，並實測並行重送、行程中止、重複事件與補償流程。","followups":["跨區域網路斷線期間如果仍要繼續接受付款，哪一項系統行為必須加以限制？","資料庫交易已經提交，但 outbox worker 中途當掉，系統該怎麼恢復？","idempotency key 只保存一天夠嗎？這個保留期限該怎麼從業務重送窗口推導出來？"],"role":"swe","level":"senior"},{"id":"serving-incident","title":"LLM 服務突然變慢","minutes":40,"prompt":"在 RPS 沒有明顯變化的情況下，P99 延遲從 2 秒飆升到 15 秒，GPU 使用率跟著拉高，但成功率目前還沒往下掉。你只有 15 分鐘把使用者等待時間壓下來，請列出排查與處置順序。","hint":"RPS 沒變不代表工作量沒變，記得回頭檢查輸入與輸出 token 長度、排隊時間、批次大小、模型版本與下游依賴。","answer":"立刻把耗時拆解成 queue time、prefill、decode 與下游等待，同時比對近期的版本發布、token 長度分布與批次大小變化。接著限制系統可承受的 token 總工作量與排隊期限，必要時壓低輸出長度上限、暫緩低優先任務，或直接回復成舊版模型。恢復與否要看端到端有效請求的延遲與錯誤預算消耗；在找出真正瓶頸前，不要盲目把副本數或 batch size 翻倍。處置穩定後，記得持續觀察重試流量與積壓變化，並找時間用固定工作負載重現這次問題。","followups":["如果長請求只占流量的 5%，卻吃掉 60% 的 token 運算量，要怎麼定義系統公平性？","切回舊版模型雖然能止血，卻會拉低回答品質，這個取捨該由誰拍板？","在決定擴充 GPU 之前，你要怎麼估算一小時內實際能換來多少改善效益？"],"role":"ml-infra","level":"senior"},{"id":"research-review","title":"準確率變好，該發布嗎？","minutes":35,"prompt":"新的檢索流程在 500 題評估集上多答對了 12 題。不過團隊已經拿這 500 題反覆調參一個月，而且新版的延遲還增加了 40%。請規劃下一個能真正支持發布決策的實驗。","hint":"留意樣本是怎麼一路影響調參過程的；要把品質提升的代價和不同使用者切片放在一起看。","answer":"原本這 500 題已經參與過調參，不能再拿來當最終依據，必須另行準備一批全新保留測試資料，並事先訂好主要指標、關鍵失敗切片與發布門檻。評估時要用同一批樣本做配對比較，看清楚究竟哪些題目變好、哪些反而退步，並附上不確定性區間。接著透過消融實驗把檢索、重排與 prompt 改動分開來測，確認改善究竟來自哪一環；同時按真實長度分布量測 P50、P95、P99 延遲、token 成本與吞吐量。小流量試點期間密切盯著線上失敗與拒答率，上線前就要把擴大發布與立刻回復的條件一併訂死。","followups":["如果預算只夠再人工標註 100 題，你會怎麼設計抽樣策略？","整體平均分數提升了，但少數語系的表現明顯退步，這時候該怎麼做決策？","如果五個隨機種子裡只有一個變好，下一輪的實驗預算該怎麼分配？"],"role":"research","level":"senior"},{"id":"english-decision","title":"English technical deep dive","minutes":15,"prompt":"Explain a performance decision from your project in English. Describe the workload, the invariant you preserved, the evidence, and a tradeoff. Use your actual measurements.","hint":"Use five short parts: context, constraint, decision, evidence, next experiment.","answer":"A strong explanation identifies the bottleneck and names a competing option. For example: “I chose a bounded queue because downstream capacity was fixed. Extra workers increased waiting time in our test. Admission reduced timeouts at the cost of more immediate rejections. I would measure the retry traffic before expanding the rollout.” Replace the example with your own conditions and measurements.","followups":["Why did you reject the alternative?","The workload is ten times larger. Which assumption breaks first?","How would you explain the same choice to a product manager?"],"role":"general","level":"all"},{"id":"disagreement","title":"意見不同時，怎麼推動決策？","minutes":15,"prompt":"請挑選一個你親身參與過的技術分歧案例。用 STAR 架構說明背景、你的責任、具體行動與最終結果，讓評審清楚聽出哪一步是由你推動的。","hint":"先把雙方真正存在分歧的假設找出來，再說明你如何設計驗證把問題攤開。","answer":"有力的回答會把雙方主張各自成立的條件講清楚，交代你補上了什麼數據或實驗、決策最後如何拍板，以及事後有沒有需要回頭修正。結果完全可以是「最後決定放棄我原本的方案」，只要你能說出是哪一項具體證據改變了判斷。面對追問時，點出如果重來一次你會把哪一個關鍵動作提早做。","followups":["如果請當時立場不同的同事來描述這件事，他的說法會跟你有哪裡不一樣？","假如當時離上線只剩兩天，你會怎麼把這場決策縮小到來得及落地？","事後你怎麼確認團隊真的照著這個決定執行下去？"],"role":"general","level":"staff"},{"id":"principal-investment","title":"共用平台值得做嗎？","minutes":25,"prompt":"有三個團隊想整併一套共用推論平台。平台開發估計需要 12 個工程師週，各組遷移需要 4 個工程師週；預計完成後每週可省下 18 小時維運工時。請寫出投資評估、試點設計與停止條件，並說明如果實際採用率只有一半、每週節省工時也跟著減半時該怎麼調整。","hint":"從工時回收期算起，再把線上事故風險、產品交付速度與跨組採用成本一起放進決策天平。","answer":"前期總投入為 16×40 = 640 小時；如果每週確實能省下 18 小時，大約 35.6 週可以回本，但要是採用率砍半、每週只省 9 小時，回本時間就會拖長到約 71.1 週。實務上應該先挑一個團隊做小範圍試點，實際量測接入花費的天數、部署與回復流程有沒有變順，以及真正省下了多少維運工時。一旦發現共用介面反而讓另外兩組維護成本大增，就必須果斷縮小共用層範圍或停止繼續擴張。整份季度計畫要清楚壓上負責人、試點期限、擴大條件與退出成本。","followups":["產品團隊突然要求兩週內就要上線，你會優先砍掉平台裡的哪一部分功能？","第一組試用後說非常好用，第二組卻遲遲不願採用；你會優先驗證哪一件事？","如果這一季線上事故數變多了，但整體開發速度也確實加快，下一季預算該怎麼決定？"],"role":"general","level":"principal"},{"id":"burst-admission","title":"Senior：尖峰九十秒，佇列該放多大？","role":"swe","level":"senior","minutes":35,"prompt":"服務平常穩定處理每秒 2,400 件請求；遇到尖峰時會湧入每秒 3,000 件並持續 90 秒，之後降回每秒 1,800 件。起始沒有任何積壓，每件排隊資料占 2 KiB，而產品最多只允許排隊等待四秒。請估算完全不拒絕時的積壓量、記憶體占用與恢復時間，再設計一套 admission control。","hint":"累積速率取決於「到達率減去處理率」，而且進入恢復期時依然會有新請求進來。試著從四秒排隊預算反推佇列最多能收幾件。","answer":"在理想定速模型下，90 秒尖峰共會累積 (3000-2400)×90 = 54,000 件請求，占掉 105.47 MiB 記憶體，這批積壓大約相當於 22.5 秒的處理量。流量回落到 1,800 件/秒後，系統每秒只能淨消化 600 件，需要整整 90 秒才能清完。既然產品只給四秒排隊預算，佇列上限就只能容納約 2400×4 = 9,600 件；流量在第 16 秒就會頂到上限，接下來的 74 秒每秒必須拒絕 600 件，累計拒絕 44,400 件。實際動手做時，還得搭配每件任務的 deadline 與即時處理速率來判斷，不能把滿佇列一律收進來放到逾時。接著比較明確拒絕、低優先降級與預留容量三種做法，並驗證客戶端會不會因為重試而把流量放大；一旦系統容量往下掉，入場額度也要同步縮減，已經過期的任務更要在占用昂貴資源前及早退出。","followups":["如果下游依賴故障導致處理率掉到每秒 1,200 件，哪一項指標會最早觸發降載？請重算四秒內還能容納多少工作量。","客戶端一收到拒絕回應就立刻重送三次。請設計重試契約與驗證實驗，證明新策略真的能壓低有效請求的端到端失敗率。","VIP 任務絕對不能被一般流量卡死，但也不能無上限把資源吃光。請比較保留容量與加權公平佇列兩種設計。","同樣維持 3,000 RPS，但如果單筆請求的處理成本突然變成五倍，入場預算該改用哪一種可量測的工作單位來算？"],"followupAnswers":["處理率砍半後，同樣四秒的排隊預算只剩 4,800 件；如果佇列裡這時還堆著 9,600 件，必須立刻停止接收新請求或優先拒絕低優先任務，再依 deadline 清理已經來不及處理的積壓。觸發降載時要盯著實際可完成工作量與最老任務等待時間，不能只看 CPU 使用率。","介面設計上要給出明確的可重試狀態碼、Retry-After 標頭或帶有隨機分散（jitter）的指數退避，同時設定總重試次數與截止期限；實驗時分別量測原始請求與包含重試在內的總嘗試次數，確認流量放大倍數確實下降且有效任務完成率提升。","保留容量能給出最簡單的下界保證，但空閒時容易浪費資源；加權公平佇列則能在各類別之間共享閒置容量，但必須設定好每類的最大占用上限。驗證時建議同時跑「VIP 瞬間突發」與「一般流量長期常駐」兩種負載來對比。","可以改按預估的 CPU 時間、資料位元組數、token 消耗量或下游昂貴操作次數來計算成本預算，再拿實際執行成本定期回頭校正估算值。一旦單件成本分布劇烈變動，單看 RPS 已經無法準確對應系統的真實飽和點。"]},{"id":"slo-budget-release","title":"Senior：錯誤率恢復了，今天還能發布嗎？","role":"swe","level":"senior","minutes":30,"prompt":"最近七天系統累積了一百萬次有效請求，成功率 SLO 定在 99.9%，先前已經失敗了 250 次。今天有一段三十分鐘的異常期間，每分鐘湧入 1,000 次請求、失敗率 2%（這段流量也包含在一百萬次總量裡）。請計算目前還剩多少錯誤預算，再決定今天能不能發布一項高風險的資料結構變更。","hint":"錯誤預算是整個滾動窗口內可接受的總失敗次數；算出今天這場事故額外吃掉多少額度後，再回頭檢視剩餘餘額與近期消耗速度。","answer":"七天窗口總共容許 1,000,000 × 0.001 = 1,000 次失敗。今天這場事故消耗了 30 × 1,000 × 0.02 = 600 次，加上先前已經用掉的 250 次合計 850 次，整個窗口只剩 150 次（也就是 15%）的額度，而且事故期間的錯誤率高達目標容許率的二十倍。這時候合理的做法是延後高風險資料變更，先把已知的失敗路徑修乾淨；如果這個變更本身正是為了直接修復這起事故，就得拿「維持現況」與「小範圍發布」的預期風險來權衡，並壓好即時停止與回復的門檻。動手前得先跟產品及服務負責人對齊同一套錯誤預算政策，確保大家用的都是同一個有效請求定義。表面成功率恢復後，別忘了再確認排隊等待、重試次數、有效結果與延遲，免得 HTTP 200 掩蓋了根本沒做完的工作。","followups":["事後發現這場事故裡有 400 次失敗其實是政策明確排除的測試流量。請重新計算剩餘預算，並解釋為什麼分母也必須跟著調整。","雖然總體成功率已經達標，卻有 5% 的使用者足足等了三十秒。你會補上哪一個使用者旅程的 SLI？","產品團隊堅持今天一定要發布，因為明天有大型行銷活動。請提出「小流量試點」、「功能縮減」與「延後發布」三個選項，並說明各自該由誰來做決定。","同類型的微幅事故幾乎每週重複上演，但單次都剛好沒撞到停止門檻。下一季你會怎麼安排修復工作並驗證改善成效？"],"followupAnswers":["剔除這 400 筆測試失敗後，總分母降為 999,600、有效失敗為 450 次，按比例算出的預算上限為 999.6 次、剩餘 549.6 次；如果團隊規定採用整數失敗門檻，容許上限就是 999 次，尚餘 549 次。最重要的是排除規則必須事先寫死且口徑一致，絕不能事後才挑掉不利的樣本。","把「在使用者期望期限內交付有效結果」定義為 good event，並對成功請求額外設定延遲目標。監控時要拆開看不同使用者旅程與關鍵切片，確保背景非同步工作也按實際完成狀態計算，而不是一收到伺服器回覆就當成成功。","選擇小流量試點必須具備快速回復機制與足夠細緻的觀測；功能縮減則是只保留活動非用不可的核心流程；延後發布則要把商業活動損失與系統可靠性代價攤開來比。這三個選項應由服務負責人與產品負責人依照事前約定的錯誤預算政策共同選擇，並各自承擔相應結果。","按整個季度裡同類事件累積消耗的錯誤預算與工程恢復工時來排序，優先挑出能消除主要使用者衝擊的修復項目，替每一項指派明確 owner、完成期限與重現演練；改動上線後，在相同時間窗口下對比錯誤預算消耗趨勢是否有真正降下來。"]},{"id":"migration-cdc-cutover","title":"Staff：五億筆資料遷移，寫入一刻不能停","role":"swe","level":"staff","minutes":45,"prompt":"舊資料庫裡有五億筆資料，backfill 速度是每秒兩萬筆，而線上持續寫入維持在每秒兩千筆。新庫在 backfill 完成後，每秒最多能套用兩萬五千筆變更。請估算新庫最早何時能追平舊庫，並設計快照、變更日誌、切流與回復流程——期間必須妥善處理刪除、重送以及亂序更新。","hint":"動手搬資料前，必須先把快照所對應的日誌基準位置固定下來；計算追平速度時，別忘了扣掉仍在持續湧入的新變更。","answer":"backfill 五億筆資料需要 500,000,000 / 20,000 = 25,000 秒，約 6 小時 56 分 40 秒；這段期間又會累積大約 5,000 萬筆新變更。之後新庫的淨追平速率為 25,000 − 2,000 = 23,000 筆/秒，還得再追約 2,174 秒（約 36 分 14 秒），所以理想狀況下的總耗時約 7 小時 32 分 54 秒。架構上一定要讓快照跟起始日誌位置嚴格對齊，並靠每筆資料的單調遞增版本號來套用更新與刪除標記（tombstone），防止較慢的 backfill 或重送訊息蓋掉更新的值與刪除紀錄。變更事件可以在 backfill 結束後依序 replay，也可以並行套用再交給版本號比對擋關。切流前要同時檢查業務不變量、複製落後量與代表性查詢，並先經過 shadow read 驗證再分批把讀取流量切過去。如果需要回復，必須確保新庫寫入的資料在舊庫也表達得出來或能逆向回放，並事先明定出現資料分歧時由誰出面處理。","followups":["變更日誌目前只保留六小時，但 backfill 跑完就將近七小時了。你會選擇延長日誌保留、改做分段快照，還是重建整條流程？請順便估算磁碟代價。","如果同一筆資料先被刪除，後來又用完全相同的 ID 重新建立，版本號與 tombstone 要怎麼分辨這是一個全新的生命週期？","新版資料模型加了舊庫無法表達的新欄位，結果切流後才抓到嚴重錯誤。回復契約應該在發布流程的哪一個階段先處理掉？","財務、數據分析與線上服務三個團隊對「切流成功」的定義都不一樣。請寫出一份共同驗收標準，並列出各組必須各自簽認的差異檢查。"],"followupAnswers":["六小時只留得下大約 4,320 萬筆新增變更，撐不到整段 backfill 結束。最快的方法是把保留時間拉長到超過「backfill 時間＋追平時間＋故障緩衝餘裕」，新增的磁碟成本就用「單筆事件平均 bytes × 每秒事件數 × 保留秒數」來算。萬一儲存空間受限沒辦法拉長保留，就把資料切段做快照，每一段各自對齊自己的日誌起始位置來追平。","必須使用跨越重建後依然單調遞增的版本號，或是把明確的物件 generation 編號跟版本號綁在一起；屬於舊 generation 的刪除 tombstone 絕對不能拿來砍掉新建立的生命週期。測試時一定要跑過「delete → recreate → 晚到的舊 update」這組順序。","在開始寫入新格式之前，就得先部署兩邊都能讀懂的相容層或可逆轉換邏輯，確認無誤後才逐步開啟新欄位寫入。一旦新資料已經產生不可逆的狀態，切出問題時就不能硬切回舊邏輯，而要改採 forward fix，或至少保留讀取新資料的相容路徑。","共同驗收可以看「已提交資料完整度、版本號單調性與複製落後上限」；在此之上，財務組還要核對帳務不變量、分析組確認聚合口徑與時間範圍、線上服務組則驗證讀己之寫（read-your-writes）與查詢延遲。每個團隊具體的核對指令與停止門檻都必須直接寫進切流計畫裡。"]},{"id":"revocation-streaming","title":"Staff：回答還在串流，文件權限被撤銷","role":"ml-infra","level":"staff","minutes":40,"prompt":"線上 RAG 系統有五個服務副本，向量索引每十五分鐘更新一次。產品要求當文件權限被撤銷時，必須在一秒內停止任何新的敏感資料揭露，而單次回答最長會串流三十秒。請設計檢索、重排、生成與串流各個階段的授權檢查時點，並說明當權限服務短暫連不上時系統該怎麼反應。","hint":"索引資料的新鮮度要求與授權撤銷的生效期限完全是兩回事。從拿到第一個候選文件一路追到最後一個送出的 chunk，標出每一個可能不小心沿用舊權限的角落。","answer":"候選向量索引可以容忍稍舊一點的內容，但能進到排序清單與送入模型的每一份文件，都必須經過有效授權驗證。開始生成回答前要先核對文件與權限版本號；進入最長三十秒的串流期後，還必須透過即時撤銷通知或極短有效期的本地授權，讓五個副本都能在一秒期限內切斷後續 chunk。這寶貴的一秒預算必須妥善切分給事件傳播、版本確認與輸出緩衝區，而且輸出端要能直接丟棄已經生成但還沒送出網卡的內容。實作上可選「強一致授權查詢搭配小批次查驗」，或是「推送撤銷訊息搭配短效期本地授權」，兩者在系統吞吐量與故障行為上的取捨截然不同。一旦發現權限狀態超過允許時效卻連不上權限服務，就應該寧可暫停受保護內容的輸出，等連線恢復並重新取得授權後再繼續。測試時務必覆蓋檢索前、生成中與發送前撤銷三種時機，同時模擬其中一個副本漏收通知、斷線重連以及撤銷後重試的情境。","followups":["模型都已經讀過敏感的 context 了，這時候只把最後顯示的引用連結拿掉夠嗎？請指出生成與輸出端需要取消到什麼程度。","權限服務目前最多只能承受現在十分之一的 QPS。比較批次查驗、短租約與推送訂閱三種方案，在降壓同時怎麼繼續守住一秒期限？","如果接下來要支援離線使用的客戶端，哪些產品行為必須重新定義？這項變更該由誰拍板接受？","萬一其中一個服務副本的系統時鐘慢了兩秒，要怎麼避免只靠本機絕對時間去誤判授權還沒過期？"],"followupAnswers":["絕對不夠，因為敏感文字在模型內部已經會影響後續生成的每一個 token。收到撤銷時必須立刻取消相關的生成任務，把緩衝區裡還沒送出的輸出 buffer 清空並直接中斷該次回答；至於已經送出到使用端畫面的內容如何處理，則依產品安全契約執行，不能只刪掉引用連結交差。","批次核對能減少網路往返次數，短租約可以省下每個 chunk 都去查授權的開銷，推送訂閱則能加速失效通知。設計時用「最大傳播延遲＋租約剩餘時間＋輸出緩衝延遲」來推導總上界，只要服務失聯時間超過這個有效期限，就立即暫停所有受保護內容的輸出。","離線客戶端一旦斷網就收不到即時撤銷通知，產品上必須改選「到期即自動鎖定的短授權」、限制離線可下載的內容範圍，或明確公告離線撤銷的生效上限。這類改變使用者體驗與資料安全邊界的契約，必須由產品負責人與資料安全負責人一起拍板。","應該改用經過服務端確認的短有效期搭配單調遞增的經過時間（monotonic clock），或直接請授權服務驗證版本號與租約；如果非用絕對時間不可，就把系統允許的最大時鐘偏差直接從期限裡扣除。測試時除了正常同步，更要專門測時鐘偏差、機器休眠喚醒與斷線重連。"]},{"id":"uneven-ddp-gradient","title":"Research：兩張卡都正常，合起來的梯度卻錯了","role":"research","level":"senior","minutes":40,"prompt":"兩個 DDP rank 各自使用 local mean loss 訓練。rank 0 分到兩個有效 token，某個參數的平均梯度是 4；rank 1 分到六個有效 token，同一個參數的平均梯度是 10。底層 collective 會直接對兩個 rank 的梯度取平均。請算出實際發生的更新量與正確的 token-level mean gradient，並推導修正公式。","hint":"每個有效 token 理應分到完全相同的權重。先把全體有效 token 的梯度總和寫出來，再看 DDP 額外幫你除以了幾個 rank。","answer":"DDP 直接取平均會算出 (4+10)/2 = 7，但正確的 token-level 平均應該是 (2×4+6×10)/8 = 8.5。既然 DDP 會在同步後把兩個 rank 的梯度相加除以 world_size，各 rank 在計算 local mean loss 時就必須先乘上 world_size × local_valid_tokens / global_valid_tokens；換算下來 rank 0 與 rank 1 的權重分別是 0.5 與 1.5，平均後剛好是 (2+15)/2 = 8.5。另一種等價寫法是直接算 local sum loss，再統一乘上 world_size / global_valid_tokens。要注意這裡的 global_valid_tokens 必須涵蓋這整個 optimizer step 底下的所有 rank 以及累積的 microbatch，而且 padding token 絕對不能算進去。驗證時可以把隨機層關掉或固定種子，拿「單一行程一次吃進同一批有效 token」的更新結果當基準，逐項比對梯度與更新後的參數。最後測試務必涵蓋不等長序列、某 rank 零有效 token、gradient accumulation 以及從 checkpoint 恢復續訓。","followups":["假設一個 step 累積兩個 microbatch，有效 token 數分別是 8 與 2。如果直接把兩個 microbatch 的平均梯度再平均會出什麼錯？請推導整個 optimizer step 的正確分母。","遇到某一個 rank 剛好分配到零個有效 token 時，它還需要參與哪些 collective 通訊？又要怎麼維持與其他 rank 完全相同的運算次序？","訓練到一半某個 rank 發生 OOM，如果只讓那個 rank 重跑自己的 batch、其他 rank 卻已經更新了參數，會出什麼事？請列出哪些狀態必須綁在一起恢復。","改成 mixed precision 搭配 gradient clipping 之後，clipping 應該在什麼尺度下、哪一個同步階段執行？要怎麼用固定資料驗證它完全正確？"],"followupAnswers":["每個 microbatch 各自先除一次平均，會讓只有 2 個 token 的小批次拿到過大的權重。正確做法是在整個 optimizer step 期間只累加 loss sum 與有效 token 總數，最後再依全域有效 token 分母統一縮放梯度；如果架構上沒辦法預先知道總數，就必須在參數更新前對累加結果做一致的重縮放。","即使某個 rank 沒有任何有效 token，仍要建立一個仍舊連在模型計算圖上的零值 loss，按照完全相同的順序參與梯度同步與 token 數量統計的 collective。如果出現極端情況、所有 rank 的總有效 token 都為零，大家就必須同步跳過這一次 optimizer step 並一致處理 learning rate scheduler。","一旦只重跑單一 rank，各卡之間的模型參數與資料讀取進度就會徹底分歧。出錯時必須從同一個已提交的 checkpoint 把模型權重、optimizer 狀態、scheduler、loss scaler、資料讀取游標與隨機數狀態全部一起恢復，並重放還沒跑完的全域 step。","順序上要先完成正確的 token 權重縮放、梯度同步以及 loss-scaler 的 unscale，接著再對各卡完全一致的全域梯度做 clipping，最後才執行 optimizer step。驗證時要拿單一行程的結果來比對更新後的參數，並涵蓋「有觸發裁切」、「沒觸發裁切」以及「梯度溢位跳步」三種案例。"]},{"id":"group-leakage-evaluation","title":"Research：測試分數很好，文件版本洩漏了答案","role":"research","level":"staff","minutes":40,"prompt":"資料集裡有一百份原始文件，每份各自衍生出十個內容近似的版本。有位工程師沒注意到版本關聯，把每一版獨立用 80%/20% 的機率隨機切進 train 與 test。請算出同一個來源同時出現在訓練與測試兩邊的機率，並重新設計切分方式與兩個模型的比較實驗——這輪評估預算最多只能人工標註兩百題。","hint":"必須讓同一份來源與它的所有衍生版本完全落在同一邊，才不會跨切分洩漏。同時想想看，如果兩百題測試集裡有大半來自同一份文件，這個分數還剩多少獨立參考價值？","answer":"一個來源的十個版本同時跨進 train 與 test 的機率高達 1 − 0.8^10 − 0.2^10，大約是 89.26%。修正做法是必須以「原始文件及其所有衍生版本」作為群組單位來切分；如果上線後是要預測未來的內容，還得再沿時間軸切分，並清掉跨時間區段的近似複本。接著把訓練、調參與最終保留評估各自拆出互不重疊的來源群組；手上的兩百題標註預算則依照關鍵使用情境與重要失敗切片分層抽樣，並事前寫死主要評估指標與最小值得發布的改善幅度。比較兩個模型時拿同一組題目做配對比較，看清楚改善與退步各落在哪一類題型；計算不確定性區間時也要以「來源群組」為抽樣單位，避免把同一份文件改寫出的十題當成十份獨立證據。等模型挑選完全定案後再跑一次最終保留集，並把延遲、執行成本與拒答率一起放進發布報告。","followups":["如果資料裡的版本來源標籤本身就不可靠，手上只有 URL、時間戳記與文字內容片段，你要怎麼人工抽查分組品質並修正切分？","模型整體平均提升了 3%，但某個罕見語系卻退步了 20%。要怎麼定義分層的發布或回復門檻，而不只是盯著總平均看？","同一個模型連換五個隨機種子分數都提高了，但事後發現資料切分依然存在洩漏。這時候下一筆實驗預算最該花在哪裡？","這兩百題測試集已經被研究團隊反覆翻看過太多次。要怎麼重新建立乾淨的保留測試集，過去哪些歷史結論又必須重跑驗證？"],"followupAnswers":["可以先利用 URL 網域、路徑相似度與內容指紋建立候選群組，再人工抽查有沒有近似版本被拆到不同組、或是無關來源被誤併成同一組；補齊能人工解釋的關聯規則後按群組重新切分。每次群組規則修正後，測試集也必須重新抽取並記錄抽樣理由。","替每個重要的語言與任務切片先訂下最低品質底線；如果只有部分語言受損，可以只對通過門檻的語系或任務開通新版，其餘流量繼續路由給舊模型並隨時保留回復能力。判定某個切片的退步是否足以擋下發布時，還要同步檢查該切片的樣本數夠不夠與實際錯例的嚴重度。","當務之急是立刻修復資料切分邏輯、清掉來源重疊並重建乾淨的保留來源集。多跑幾個隨機種子頂多只能檢查訓練過程的隨機波動，繼續在同一份洩漏資料上重複跑分，完全無法證明模型面對新來源時的真正泛化能力。","從完全沒參與過調參的新來源以及新的時間區段重新抽樣，並把題目與評估腳本事前固定下來。所有當初依靠舊測試集挑出來的模型與設定，都必須在新的乾淨保留集上全部重跑一次，重新比較成本與實際效果後再定案。"]},{"id":"kv-capacity-budget","title":"ML Infra：KV cache 把副本撐爆了","role":"ml-infra","level":"senior","minutes":40,"prompt":"某個模型共有 32 層、8 個 KV heads、每個 head dimension 為 128，K 與 V 都使用 2 bytes 儲存，單一序列最長保留 4,096 個 token。扣除模型權重與其他工作區之後，GPU 上還剩下 12 GiB 可用空間，其中 2 GiB 必須留作約定的安全餘裕。請算出每條序列的 KV cache 大小與系統最多能同時容納幾條序列，再據此設計 admission 與排程策略。","hint":"計算時別忘了 K 和 V 各占一份，而且題目給的是 KV head 數，不要拿 query head 數來乘。設計入場控制時，得同時把輸入長度與「還沒生成出來的輸出 token」算進去。","answer":"每個 token 消耗的 KV cache 為 2×32×8×128×2 = 131,072 bytes，也就是 128 KiB；換成 4,096 個 token 的完整序列就是 512 MiB。扣除 2 GiB 安全餘裕後，剩下的 10 GiB 在最大長度假設下理論上可容納 20 條序列。實作上可以依據每個請求的最大輸入加輸出長度做固定預留，也可以採用動態分頁配置並訂好明確的中止或排隊條件——動態配置平常利用率較高，但一旦大量長輸出請求同時湧入，還是會互相搶爆記憶體。這些容量算式只是候選配置的起點，上線前一定要實測實際的 allocator 行為、分頁碎片浪費與共享 prefix 的節省量來校正。排程層另外需要壓住單步的 prefill 總工作量與 decode 等待時間，並持續監控各租戶的 time-to-first-token、每 token 延遲、請求取消後的記憶體釋放狀況以及峰值占用。","followups":["如果把模型的 KV heads 改成 4 個、其他條件維持不變，容量會變成多少？除了記憶體變省，模型品質與實際吞吐量還要驗證哪些項目？","線上有一半的序列只有 256 個 token，但少數請求會一路長到 32,768 個 token。請比較「固定預留」、「分頁配置」與「長短請求分流」這三種策略的優劣。","客戶端取消請求後，GPU 記憶體監控卻沒有立刻往下掉。你要怎麼區分這到底是「還被引用的 KV block」、「allocator cache」還是「真正的記憶體洩漏」？","新版模型更新讓 prefill 速度變快一倍，但 decode 速度卻慢了 20%。哪一種工作負載會因此受惠，小範圍試點又該怎麼抽樣評估？"],"followupAnswers":["KV heads 減半後，單條 4,096 token 序列降為 256 MiB，同樣 10 GiB 預算理論上可以容納 40 條。不過這屬於模型架構改動，上線前必須重新驗證模型品質、數值穩定度、底層 kernel 支援度與實測吞吐量，不能光憑容量翻倍就直接推論服務速度也跟著翻倍。","固定預留最容易算出安全上界，但對大量的 256 token 短請求極度浪費；分頁配置能大幅降低碎片並按需成長，不過得嚴格控制最壞情況下的總 token 數以免被長請求同時打爆；長短分流則能有效保護短請求的低延遲，代價是兩邊的空餘容量比較難互相借用。","先盤點目前還在執行中的請求數與實際被引用的 KV block 數量，再對比框架層的 allocated 與 reserved 記憶體以及行程總用量。請求取消後，allocator 本來就會暫時留著快取供後續重用；只有當反覆取消請求時，活躍配置量與實際占用仍持續單調往上爬，才代表真的有沒釋放乾淨的引用洩漏。","「長 prompt、短輸出」的工作負載主要由 prefill 主導，會明顯受惠；相反地，「短 prompt、長輸出」的請求則會被 decode 退步拖慢。試點時應該依照線上真實的輸入輸出長度分布與租戶切片來抽樣，同時對照首 token 延遲、每 token 延遲、總請求耗時與單位成本，分階段小心驗證。"]},{"id":"platform-boundaries","title":"Principal：三個團隊要共用平台，誰的需求先妥協？","role":"ml-infra","level":"principal","minutes":40,"prompt":"公司裡三個團隊打算整併出一套共用資料平台：付款服務要求已確認的扣款必須立刻查得到，且 P99 延遲小於 80 ms；離線訓練可以接受一小時的資料落後，但每天要吞下 40 TB；RAG 系統則要求文件權限撤銷在一秒內生效。這一季你手上有十二個工程師週的預算。請畫出共用邊界、試點計畫、資源配置與停止條件，並說明如果其中一組拒絕採用該怎麼處理。","hint":"先找出三組人真正能共用的基礎契約，再把彼此衝突的資料時效與故障容忍度拆開；別把「同一平台」硬做成一顆誰都改不動的單體。","answer":"共用層應該聚焦在統一的身分驗證、資料契約、可追蹤事件格式與維運操作標準，底層儲存與讀取路徑則讓各團隊依自己的延遲和一致性需求分開選擇。舉例來說，付款服務繼續走強一致交易與對帳來確保扣款結果；離線訓練走高吞吐量、可重放的批次管線；RAG 的授權檢查則走符合一秒生效期限的專用路徑。手上的十二個工程師週，可以先把四週投入一個具有代表性的跨組試點、兩週補齊接入與回復工具，剩下六週再依試點成果決定往哪裡加碼。這只是一個供團隊評審的起案，正式拍板前還要比對各組的接入工時、故障波及範圍、使用者指標與長期維護負擔。如果某個團隊拒絕採用，請對方一起跑一個真實整合案例，攤開來看是介面缺了關鍵能力還是真的毫無收益；只要發現共用層帶來的成本高於可量測的淨收益，就果斷縮小平台邊界並停止強制遷移。","followups":["管理層要求在今年底前把所有舊儲存系統全部關掉。請提出分階段的退出路線圖，並寫明每個階段還必須保留哪些恢復能力。","剛剛試點成功的團隊，流量只有另外兩組的百分之一。在決定全面擴大採用前，必須先補做哪一項容量與故障實驗？","這套平台最後發現只省下很少的維運工時，卻讓新模型上線速度快了一大截。你要怎麼定義並量化這項商業價值？","負責平台開發的兩位資深工程師即將離職。哪些系統責任、介面邊界與維運操作能力必須優先交接，又該怎麼驗證接手的人真的做得來？"],"followupAnswers":["必須把資料契約對齊、雙寫或寫入相容層、各個消費端逐一切換，以及停止舊系統寫入切分成明確階段，而且每一階段都得綁好對帳核對與回復期限。務必確認所有仍依賴舊儲存的讀取端都已經切換到替代路徑，才能踏進不可逆的關機步驟。","應該拿實際流量的等比例負載與極端偏斜尖峰來重播，並主動注入單一副本掛掉、分區斷線與依賴服務故障，觀察排隊累積、權限一秒生效期限與恢復耗時——尤其要測試共用元件出事時，會不會把三個團隊一次全部拖下水。","可以用「模型開發完成到實際承受線上流量的交付時間」、「部署成功率」、「出事後的回復耗時」以及「每次新接入耗費的工程師工時」來衡量，並拿過去類似複雜度的發布紀錄作對照，把平台效益直接扣回實際的產品交付速度。","直接讓接手者獨立動手完成一次新服務接入、一次故障恢復與一次版本回復，原作者在旁邊只負責觀察並記下卡住的地方。把盤點出來的系統權責、問題升級路徑與可執行的救火指令全部補進交接手冊，再依照演練結果重新安排剩餘的工程預算。"]},{"id":"incident-leadership","title":"Staff：事故現場有兩個合理但衝突的修法","role":"swe","level":"staff","minutes":30,"prompt":"新版本發布後，端到端請求逾時率從 0.2% 驟升到 8%；然而服務本身只回報了 0.3% 的錯誤率，現場只看到資料庫連線池已經塞滿。工程師甲主張立刻把 worker 數量加倍，工程師乙則主張馬上回復舊版本。你手邊有這兩位工程師與二十分鐘時間，請安排處置分工、驗證方式與對外溝通，並說明什麼時候該推翻原本的決定。","hint":"先追清楚請求到底卡在哪一段等待。把「止血降低影響」與「追查根本原因」拆給不同人做，並確保同一時間只做一個可觀測的調整。","answer":"第一步先看端到端請求成功率以及佇列、資料庫連線的等待時間來確認影響範圍，同時把事故指揮與對產品團隊溝通的角色集中在同一個人身上。接著馬上分工：第一位工程師負責追查新版是不是增加了額外查詢、拉長了交易持有時間或占住連線；另一位則立刻準備已經驗證過資料相容性的回復路徑，並同步調降入場流量、提前取消已過期的請求。在資料庫連線池已經塞滿的情況下盲目加倍 worker，只會讓更多請求擠進來搶連線、把排隊時間拉更長，所以當下應優先用可回復的小改動壓低真實負載。只要版本與資料格式相容且新版本高度可疑，就先果斷回復舊版，緊盯逾時率與積壓有沒有跟著下降；萬一回復會破壞剛寫入的新格式資料，就改用功能開關停用新路徑或直接限流。整個過程維持一次只驗證一個主要改動、定時向團隊同步狀態，等服務恢復正常後再用相同的工作負載重現根因並補齊測試。","followups":["版本回復之後，服務自身的錯誤率確實降下來了，但端到端使用者依然還在逾時。接下來應該立刻檢查哪幾段排隊、重試或快取狀態？","堅持要查根因的工程師甲正好是該模組的原作者，認為沒找到證據前不該輕易回復。你要怎麼透過時間期限與共同驗收門檻推動決策？","萬一這起事故剛好發生在你自己主導的發布上，請用一段具體的行為題回答，說明你的責任歸屬、當場做的取捨以及事後的流程修正。","交班時刻到了，另一組團隊進來接手值班，你只剩五分鐘可以交接。哪幾項目前狀態、已做變更、下一步動作與停止條件絕對不能漏？"],"followupAnswers":["這時要追查下游依賴的等待時間、客戶端是否還在瘋狂重試、先前累積下來的佇列積壓，以及快取失效造成的穿透流量；數據上必須把「原始請求」和「包含重試的總嘗試次數」拆開來看。服務內部的錯誤率下降只是第一步，一定要確認端到端請求完成率與等待時間都真正恢復才算結案。","可以提出一個有明確時間盒（time-boxed）的小實驗：在確保資料相容且可回復的前提下，先切一小部分流量回舊版，直接比對兩邊的等待時間與資料庫連線持有時間。讓雙方用事前同意的使用者影響門檻來拍板止血，並承諾等服務恢復後再回頭繼續深挖根因。","回答必須清楚點出當初你放行了什麼變更、哪一項關鍵假設後來證實錯了、事故當下你做了什麼把影響壓下來，以及事後怎麼把這個失敗條件補進自動化測試或發布流程。全程拿實際影響數據與後續重演測試結果來說明改善，不要把責任推給『有人操作失誤』。","交接必須包含這幾項：目前對使用者的實際影響、已經發布或停用的版本與設定開關、即時監控儀表板連結、已經排除的假設清單、下一個要執行的單一動作、何時該停止或回復的明確門檻，以及各相關聯絡人；最後記得請接手的人當場覆述一次他準備做的第一步。"]}],"checkpoints":[{"id":"brief","title":"第 1 週：問題與基準","deliverable":"挑選一個可執行的專題並重現核心問題，交付一頁需求說明、資料流圖、實際執行輸出與成功條件。","criteria":["說清楚受影響的使用者，以及必須維持不變的系統行為","讓另一位工程師照著相同指令就能重現問題","列出規模估算、成本假設與最可能推翻目前方案的關鍵假設"]},{"id":"implementation","title":"第 2 週：實作與 code review","deliverable":"交付可執行的修正程式、能攔住原問題的自動化測試，以及一段說明設計取捨的 PR 描述。","criteria":["原本的錯誤能讓新增測試失敗，修正後轉為通過","測試涵蓋空輸入、錯誤路徑與核心邊界條件","根據至少一則具體的審閱意見修改程式並完成修訂"]},{"id":"failure","title":"第 3 週：故障與恢復","deliverable":"主動注入一種行程中止、網路異常、佇列塞滿或資料品質故障，並整理出時間線、使用者影響與恢復指令。","criteria":["驗證故障發生前後的系統不變量依然成立","從使用者真正看得到的結果判斷系統是否已經恢復","回復流程必須納入積壓請求與重試潮帶來的第二波負載"]},{"id":"experiment","title":"第 4 週：效能與消融","deliverable":"在相同工作負載下比較兩種實作方案，附上量測環境、輸出結果、圖表或表格與成本分析。","criteria":["寫明資料切分方式、工作負載與可重跑驗證步驟","同時比較正確性、延遲表現、資源消耗與執行成本","指出結論成立的邊界範圍，以及出現何種結果會改變決定"]},{"id":"adoption","title":"第 5 週：採用與評審","deliverable":"讓另一位工程師直接照著 README 操作，把對方卡住的步驟與評審意見轉化成具體修正。","criteria":["評審者手上拿得到可執行專案與明確的驗收條件","回饋意見能精準指到作品的具體位置與實際行為","附上修訂後成果，以及下一輪仍待驗證的項目清單"]},{"id":"handover","title":"第 6 週：交接與技術深談","deliverable":"整理出維運操作手冊、五分鐘口頭展示與英文技術說明，並提出下一季的投資、採用與停止條件。","criteria":["另一位工程師光靠這份手冊就能完成部署、操作與恢復","能現場接住三個「限制條件改變」的進階追問","季度投資計畫明確包含成本、負責人、試點對象與退出條件"]}]}]};
+window.EngineeringData={"course":"sd","modules":[{"id":"raft-kv","title":"三行程 Raft 與故障恢復","subtitle":"選舉、持久化、網路隔離與線性一致讀取","level":"Senior → Staff","minutes":180,"prerequisites":["一致性與複寫概念","HTTP 與作業系統行程","Python 基礎"],"outcomes":["實作並解釋投票資格、日誌新舊比較與目前任期提交規則","在真實的行程故障與網路隔離後，檢查共同已提交前綴是否一致","運用多數派屏障提供線性一致的讀取保證","把系統不變量、故障案例與設計取捨整理成可審查的工程作品"],"commands":["python test_raft.py","python cluster.py demo","python test_exercises.py","python test_exercises.py --reference","python cluster.py serve --directory runtime"],"references":[{"title":"Raft 原始論文：Figure 2、§5.4、§8","url":"https://raft.github.io/raft.pdf"},{"title":"Raft 官方互動與進階資料","url":"https://raft.github.io/"},{"title":"Python subprocess 文件","url":"https://docs.python.org/3/library/subprocess.html"}],"exercises":[{"id":"raft-freshness","title":"較長的日誌能當選嗎？","prompt":"本機最後一筆日誌是 term=3, index=2，候選人則是 term=2, index=100。如果本機在這個任期還沒投過票，該不該投給它？請列出比較順序。","hint":"先比較哪一方的任期更新；只有在任期相同時，才比誰的日誌較長。","answer":"應該拒絕。比較 (lastLogTerm, lastLogIndex) 的字典順序時，(2, 100) 小於 (3, 2)。較長的舊任期後綴很可能全部都還沒提交。"},{"id":"raft-old-term","title":"三份副本還不能直接提交？","prompt":"三節點叢集的 leader 目前位於 term=4，而某一筆 term=3 的項目已經複製出三份。leader 可以只憑副本數量就直接把 commitIndex 推到該項目嗎？要怎麼讓這個前綴安全提交？","hint":"檢查直接計數規則裡的任期限制，想想新 leader 上任後的 no-op 項目有什麼作用。","answer":"直接計數的候選項目必須屬於目前任期（term=4）。新 leader 必須先複寫並提交一筆屬於 term=4 的項目（例如 no-op），位於它之前的舊日誌才能跟著往前推進，這樣後續選舉與 leader completeness 的安全性推理才會成立。"},{"id":"raft-stale-read","title":"舊 leader 有資料，能回覆讀取嗎？","prompt":"A 被隔離時本地還留著 x=7；B 與 C 選出新 leader 後成功寫入 x=8。如果客戶端這時向 A 讀取 x，你的實作會怎麼處理？","hint":"本地記錄的 role 和本地記憶體裡的數值都可能已經過時。","answer":"讀取前必須先確認目前領導權並等待已提交狀態。這套實作會透過日誌屏障取得多數派確認後才回覆；被隔離的 A 湊不齊多數，最後會逾時。進一步的改進方向是採用 ReadIndex，搭配任期檢查與 applied-index 條件來省下每次讀取的日誌寫入。"},{"id":"raft-timeout","title":"逾時後重送會寫兩次嗎？","prompt":"客戶端送出扣庫存請求後發生逾時，此時 leader 可能已經提交成功，只是回覆封包遺失了。請設計重試契約與驗收方式。","hint":"把「業務操作識別」和「網路重試次數」拆開來處理。","answer":"同一筆操作重試時必須沿用相同的 request_id 與內容；狀態機會保存第一次執行的結果，就算日誌出現重複項目也不會再次套用，新的操作則使用新的 ID。驗收測試應該在交易提交後刻意切換 leader 再重送，核對系統確實回傳原操作的索引，並在整個叢集關機重啟後確認結果依然保留。"},{"id":"raft-scale","title":"三節點改五節點的代價","prompt":"三節點與五節點叢集各自能容忍幾個節點失效？每次提交又分別需要幾份確認？增加節點後，要用哪一個實驗決定是否值得？","hint":"把容錯數量與寫入延遲分開計算。","answer":"三節點提交需要 2 份確認，可容忍 1 個節點失效；五節點提交需要 3 份確認，可容忍 2 個節點失效。驗證時應該在相同流量下，調整慢速磁碟與網路延遲條件，實測提交的 p99 延遲、吞吐量與故障恢復時間；多出的副本提升了容錯能力，但多數派的順序統計與額外複寫成本也會改變寫入效能。"}],"checkpoints":[{"id":"raft-rules","title":"寫出協定判準","deliverable":"完成 exercises.py 與三個反例推演","criteria":["python test_exercises.py 全部通過","能正確比較最後一筆日誌的任期與索引","能解釋目前任期提交限制，以及四節點叢集的多數派邊界"]},{"id":"raft-failure","title":"重現分區與恢復","deliverable":"一次 demo 的事件時間線與三份節點狀態比較","criteria":["少數分區的寫入與讀取都沒有回傳成功","多數分區能選出新 leader 並提交新值","網路恢復後，三個節點的共同已提交前綴一致"]},{"id":"raft-regression","title":"抓出破壞安全性的改動","deliverable":"一個刻意製造的錯誤、一個會失敗的測試，以及修復後的輸出","criteria":["新增的測試能對應到具體的協定反例","並行送出的 24 筆寫入會收斂成單一提交順序","leader 崩潰或整個叢集重啟後，已成功回覆的資料依然保留"]},{"id":"raft-review","title":"提出下一個設計變更","deliverable":"針對 ReadIndex、snapshot、批次寫入磁碟或成員異動的設計審查","criteria":["明確列出受影響的不變量與儲存邊界","附上可以實際重現的故障測試","另一位工程師能照著步驟重做，並給出具體的審查回饋"]}]},{"id":"production-service","title":"上線、觀測與值班演練","subtitle":"從慢請求追出依賴瓶頸，驗證系統回復與發布決策","level":"Mid → Principal","minutes":150,"prerequisites":["HTTP 與服務部署基礎","百分位數與基本統計","可用性與 SLO 概念"],"outcomes":["從客戶端成功率與延遲出發，定義可執行的 SLI","結合真實負載測試與故障注入，精準定位變慢的依賴","掌握 metrics cardinality 控制與 trace context propagation","完成服務回復演練、canary gate 判斷與跨團隊值班權責設計"],"commands":["python test_service.py","python drill.py --output drill-output","python test_exercises.py","python test_exercises.py --reference","python service.py --port 8090","python export_traces.py --file drill-output/traces.jsonl"],"references":[{"title":"Google SRE：Alerting on SLOs","url":"https://sre.google/workbook/alerting-on-slos/"},{"title":"OpenTelemetry：Traces","url":"https://opentelemetry.io/docs/concepts/signals/traces/"},{"title":"OTLP 規格","url":"https://opentelemetry.io/docs/specs/otlp/"},{"title":"Collector 設定","url":"https://opentelemetry.io/docs/collector/configuration/"},{"title":"Google SRE：Canarying Releases","url":"https://sre.google/workbook/canarying-releases/"}],"exercises":[{"id":"slo-budget","title":"錯誤額度還剩多少？","prompt":"SLO 為 99%，在觀測期間的 10,000 次請求中，有 40 次回傳 503，另有 160 次雖然回傳 HTTP 200 卻超過延遲門檻。請計算這段期間的 SLI、允許的壞事件數、剩餘錯誤額度與 burn rate。","hint":"回傳成功但超過延遲門檻的慢請求，同樣算在壞事件裡。","answer":"壞事件總計 200 次，因此 SLI = 9,800 / 10,000 = 98%。99% SLO 允許 100 次壞事件，目前剩餘額度為 −100，burn rate 則是 (200 / 10,000) / (1 − 0.99) = 2。"},{"id":"slo-recovery","title":"長窗口仍紅，要繼續 page 嗎？","prompt":"目前一小時窗口的 burn rate 是 20，五分鐘窗口的 burn rate 降到 1，而雙窗口告警門檻設為 14.4。現在還需要觸發 page 嗎？值班人員接下來該做什麼？","hint":"短窗口的作用是確認目前是否還處於快速消耗額度的進行式。","answer":"在這個雙窗口條件下不需要再發 page，因為短窗口已經降到 14.4 以下。不過仍要保留事故追蹤，確認新進流量的表現已經恢復，並補完根因分析與改善行動，避免同一個已止血的事件重複叫醒值班人員。"},{"id":"slo-load","title":"兩個 worker 怎麼越測越慢？","prompt":"壓測設定每秒送出 30 次請求、每次依賴耗時 180 ms，但 load generator 只開了 2 個 worker。請估算系統需要的平均並行數，並解釋為什麼只從請求真正送出才開始計時會造成誤判。","hint":"套用 Little's Law：L = λW。","answer":"平均需要約 5.4 個並行請求才能消化這波流量，只有 2 個 worker 的處理能力追不上排定的到達率，排隊只會一路變長。如果只從真正送出請求那一刻才計時，就會漏掉請求在壓測器裡面排隊等待的時間，因此本工具會從預定發送時間就開始計算 elapsed_ms。"},{"id":"slo-trace","title":"Trace 很短，客戶卻很慢","prompt":"客戶端量到的 p99 延遲高達 600 ms，但服務端的 GET /quote span 只有約 20 ms，price.lookup 也只有 10 ms。你會先從哪三個方向追查？","hint":"除了服務內部處理時間，請求從壓測器排程送到服務前，以及回應離開服務後，還可能卡在哪些地方？","answer":"先排查這三個地方：壓測器本身的排程等待與 worker 佇列、TCP 連線建立與網路傳輸等待，以及回應傳送或代理層的排隊延遲。請用同一組 trace ID 對照客戶端與服務端的時間差，再比較 offered RPS 與實際完成耗時，千萬別急著把 600 ms 全算在 10 ms 的價格依賴頭上。"},{"id":"slo-canary","title":"兩次都成功的 canary","prompt":"baseline 的成功率是 99.5%，新的 canary 版本目前只跑了 2 次請求且全部成功。這時該擴大發布嗎？如果總體指標通過，但付費客戶切片卻變差了又該怎麼辦？","hint":"別急著看整體平均值，先檢查樣本數夠不夠、各個使用者分群的表現如何。","answer":"必須先累積足夠的 canary 流量並涵蓋主要請求型態，才能評估放行。練習裡的 gate 至少要求 100 次樣本、達到 SLO 且不比 baseline 差；實際發布時更要依預期可偵測的差異幅度來設定觀測樣本量。一旦發現重要的付費切片出現指標退化，就要立刻停止擴大發布，回頭檢查該切片的異常原因並準備回復。"}],"checkpoints":[{"id":"slo-contract","title":"寫出 SLI 與告警","deliverable":"完成 exercises.py 與一頁式的 SLO 定義","criteria":["好事件與分母的定義具體明確，沒有模糊空間","完整處理慢速 200、503 錯誤、逾時與無流量四種情境","雙窗口的回復判斷行為通過測試驗證"]},{"id":"slo-diagnose","title":"追出慢請求","deliverable":"baseline、incident、recovery 實驗結果與三條代表性 trace","criteria":["能透過 trace ID 把客戶端與服務端的觀測紀錄串起來","能清楚辨認「依賴延遲」與「壓測器排隊」的差異","回復設定後用新打入的流量驗證系統真的恢復"]},{"id":"slo-deploy","title":"演練部署與觀測匯出","deliverable":"服務啟動／回復步驟與 OTLP 接收端的驗證結果","criteria":["服務行程可以順利停止並重新啟動","匯出的 OTLP 資料包含正確的父子 span 關係與 service.name","能說明健康檢查端點與業務 SLI 在維運上的不同用途"]},{"id":"slo-review","title":"主持一次事故與發布審查","deliverable":"事故時間線、canary gate 條件與跨團隊權責決策","criteria":["報告中的數字都能直接對回實驗輸出","為重要使用者切片訂出明確的驗收條件","每項改善措施都有明確負責人、可執行實驗與通過門檻"]}]},{"id":"ml-systems","title":"從反向傳播到分散式訓練","subtitle":"親手訓練、做消融、找效能熱點，並驗證多行程梯度更新","level":"Senior → Staff / AI Engineer","minutes":360,"prerequisites":["Python 函式與類別基礎","微積分鏈式法則、向量與矩陣乘法","訓練、驗證與測試集的用途與區分"],"outcomes":["寫出會正確累加共享路徑的 scalar autograd，並通過數值梯度檢查","用固定資料切分與 paired seeds 比較表示能力帶來的實際收益","訓練因果 Transformer，驗證前綴輸出完全不受未來 token 影響","透過 CPU／CUDA trace、tokens/s 與記憶體用量決定效能調校順序","啟動真實 DDP 行程對照中央 SGD 更新，並估算 collective 通訊成本","交付可重跑的實驗報告，並回應同儕提出的反例挑戰"],"commands":["python test_core.py","python autograd.py","python experiment.py --quick","python check_exercises.py --solution starter","python test_torch.py","python tiny_transformer.py --device cpu --steps 180 --ablate","python profile_model.py --device cpu --batch 32","python ddp_lab.py --world 2","python train_text.py --steps 120","python test_text.py"],"references":[{"title":"PyTorch Autograd mechanics","url":"https://docs.pytorch.org/docs/stable/notes/autograd.html"},{"title":"PyTorch Reproducibility","url":"https://docs.pytorch.org/docs/stable/notes/randomness.html"},{"title":"Attention Is All You Need","url":"https://arxiv.org/abs/1706.03762"},{"title":"PyTorch Profiler","url":"https://docs.pytorch.org/tutorials/recipes/recipes/profiler_recipe.html"},{"title":"Scaled Dot Product Attention","url":"https://docs.pytorch.org/tutorials/intermediate/scaled_dot_product_attention_tutorial.html"},{"title":"Distributed Data Parallel","url":"https://docs.pytorch.org/tutorials/intermediate/ddp_tutorial.html"},{"title":"torch.distributed","url":"https://docs.pytorch.org/docs/stable/distributed.html"}],"exercises":[{"id":"shared-gradient","title":"沿兩條路傳梯度","prompt":"已知 x=3、t=x*x、L=t*t+t。請算出 dL/dx，並解釋如果把程式碼裡的 += 錯寫成 = 會發生什麼問題。","hint":"算出 dL/dt 之後，分別沿著 t=x*x 的兩條邊往回傳遞並相加。","answer":"dL/dt = 2*9+1 = 19；接著沿著 t=x*x 的兩條邊各傳回 19*3 = 57，相加得到 dL/dx = 114。若寫成直接賦值（=），第二條路徑就會把第一條的梯度貢獻覆蓋掉。"},{"id":"stable-loss","title":"大 logits 的交叉熵","prompt":"當 z=1000、label=0 時，為什麼直接計算 log(1+exp(z)) 會出錯？請寫出能保持有限且數值穩定的形式。","hint":"把較大的指數提出來，讓真正送進 exp 的參數保持在 0 以下。","answer":"因為 exp(1000) 會直接溢位。改寫成 softplus(z) = max(z,0) + log1p(exp(-abs(z)))，再計算 BCE = softplus(z) - label*z；在這個例子裡結果約等於 1000、梯度約為 1，完全不會溢位。"},{"id":"split-leakage","title":"反向序列洩漏","prompt":"如果訓練集裡有 (3,11)，驗證集裡卻出現 (11,3)，這對交替序列任務的評估會造成什麼偏差？應該怎麼切分才對？","hint":"把順序對調之後，模型其實看過同一組配對了嗎？","answer":"模型在訓練時已經見過同一組配對的另一種順序，驗證分數就會偏向死記配對而虛高。正確做法是先依排序後的無序 pair 分組，再把整組一起切進 train、validation 或 test。"},{"id":"future-leakage","title":"檢查因果性","prompt":"兩筆序列的前 3 個 token 完全相同、從第 4 個開始不同。正常情況下，模型的哪一段輸出應該完全一致？又要怎麼用梯度進一步驗證？","hint":"想一想第 i 個 causal output 最多只能依賴哪些位置。","answer":"前 3 個位置的輸出 logits 必須完全相同。如果要用梯度驗證，可以對第 i 個輸出求導，所有 j>i 位置的 input gradient 都必須等於 0。"},{"id":"paired-ablation","title":"解讀五個 seeds","prompt":"加了一項新功能後，五個 seeds 裡只有一個大幅進步，其餘四個都持平或退步。下一個實驗該怎麼設計？","hint":"把相同 seed 的兩組結果成對比較，檢查改善是不是只來自不穩定的初始化。","answer":"先把所有 seeds 的成對差值、平均值與離散程度完整列出來，再追查學習曲線和失敗切片。確認不穩定的根源後，在固定資料與計算預算的前提下測試單一針對性改動，最後重跑全部五個 seeds 驗證。"},{"id":"ddp-weighting","title":"不等量的 rank 資料","prompt":"兩個 ranks 分別分到 3 筆與 5 筆資料，DDP 會對各自的 local mean gradients 取平均。兩邊的 loss 各自該乘上多少倍數，才能對齊全體 8 筆資料的平均值？","hint":"目標是讓每一筆樣本在最終平均梯度裡占到的係數都剛好是 1/8。","answer":"rank 0 的 loss 乘上 2*3/8 = 0.75，rank 1 乘上 2*5/8 = 1.25。這樣 DDP 再把兩邊梯度除以 2 取平均後，每一筆樣本的權重就剛好都是 1/8。"},{"id":"ring-budget","title":"四張 GPU 的通訊預算","prompt":"面對 400 MiB 的梯度、4 個 ranks、100 Gbit/s 鏈路頻寬與每輪 5 μs 延遲，每個 rank 要傳送多少資料量？理想情況下 ring 通訊需要多久？","hint":"reduce-scatter 與 all-gather 兩階段合計共有 2(N-1) 輪；每個 rank 傳送量為 2(N-1)S/N，換算頻寬時記得把 Gbit/s 除以 8。","answer":"每個 rank 需要傳送 600 MiB。頻寬傳輸耗時約 50.331648 ms，加上延遲 0.03 ms，總通訊時間約為 50.361648 ms。"},{"id":"profile-decision","title":"GPU 比 CPU 慢時怎麼查","prompt":"小 batch 的 CUDA step 比 CPU 還要慢，打開 trace 看到滿滿的短小 kernel 與大片空檔。請挑出兩個成本最低的實驗來區分瓶頸原因。","hint":"維持數值任務不變，分別嘗試改變「單次計算量大小」以及「kernel 啟動次數」。","answer":"第一個實驗是放大 batch size，比較 tokens/s 與峰值記憶體的變化；第二個是把 manual attention 換成 SDPA，先通過數值一致測試，再比較 kernel 次數與 step time。量測 CUDA 時間前務必先 warm up，並在計時前後同步裝置。"}],"checkpoints":[{"id":"gradients","title":"修好梯度與遮罩","deliverable":"starter.py 與六項行為檢查的執行結果","criteria":["乘法鏈式法則正確處理負數、0 與 upstream gradient","因果遮罩能阻擋未來權重，遇到大 logits 時依然保持數值有限","能手算驗證共享節點的 114 梯度，並說清楚 += 的用途"]},{"id":"ablation","title":"完成五種種子的消融","deliverable":"ablation.json、核心假設、成對差值與失敗樣本分析","criteria":["固定 train、validation 與 test 的資料 ID，並嚴格只看 validation 選設定","完整回報五個 seeds 的表現、平均值與離散程度","設計一個會讓改善效果失效的資料條件並實際跑出測試結果"]},{"id":"transformer","title":"訓練因果 Transformer","deliverable":"三個 seeds 的 attention 與 no_attention 對照比較和測試結果","criteria":["確實維持 token pair 與反向 pair 在同一切分的分組規則","能說明為什麼第一個位置不列入評分","前綴輸出完全不受未來 token 影響，且未來輸入的梯度為 0","模型從 checkpoint 重新載入後預測結果保持一致","文字語料以整篇文件為單位切分，checkpoint 續訓與連續訓練的參數完全對齊"]},{"id":"profiling","title":"找出實際效能熱點","deliverable":"至少兩種 batch size 的 trace、step time、tokens/s 與記憶體比較","criteria":["warm up 與 CUDA 裝置同步的位置擺放正確","明確點出前三個 self-time 熱點與背後的瓶頸原因","每次改動都先驗證數值正確性，再比較效能與記憶體變化"]},{"id":"distributed","title":"對齊分散式與中央更新","deliverable":"DDP 各 rank 報告、中央模型參數誤差與 ring 通訊成本推導","criteria":["真實啟動 2 或 4 個行程時，各 rank 的最終參數完全一致","全資料 SGD 與 DDP 之間的參數差異落在測試容許值內","能正確推導出不等量 rank 的 loss 加權係數","能解釋增加 ranks 數量後，計算與通訊耗時各自的消長趨勢"]},{"id":"review","title":"完成一次同儕實驗審查","deliverable":"report.md、審閱者提出的反例，以及修正後的重跑結果","criteria":["審閱者能照著指令重跑實驗，並得到一致的結論","至少一項假設實際接受反例挑戰，必要時限縮設計的採用條件","下一個實驗已寫明主要指標、運算預算與預期推動的決策"]}]},{"id":"capstone-inference-engine","title":"從 KV 分頁寫出連續批次推論引擎","subtitle":"實作記憶體、排程、ragged attention 與延遲量測","level":"Staff / Frontier AI Systems","minutes":480,"prerequisites":["完成 research-stack 的 causal attention 與 KV cache","Python、矩陣運算及 PyTorch 2.0 以上"],"outcomes":["讓不同長度請求的輸出對齊完整重算 oracle","完成分頁配置、釋放、取消與容量准入","量測 TTFT、TPOT、完成率與實際執行時間"],"commands":["Copy-Item starter.py learner.py","python evaluate.py --module learner --seed 71 --report serving-result.json","python benchmark.py --module learner --requests 12 --repeats 5 --output latency.json","python test_project.py"],"references":[{"title":"PagedAttention 原始論文","url":"https://arxiv.org/abs/2309.06180"},{"title":"vLLM 原始碼","url":"https://github.com/vllm-project/vllm"}],"exercises":[{"id":"kv-budget","title":"8K context 需要多少 KV","prompt":"在 32 層、8 個 KV heads、head_dim=128、fp16 的設定下，8192 tokens 需要多少 KV bytes？","hint":"先算出單一 token 的記憶體用量，再乘上總長度。","answer":"每個 token 需要 2×32×8×128×2=131072 bytes；8192 tokens 共需 1073741824 bytes，也就是 1 GiB。"},{"id":"ragged-mask","title":"一列 padding 為何污染結果","prompt":"若一個 batch 的 cache 長度為 [1,5,3]，你把 padding 的 logits 設成 0 再做 softmax，第一個請求會發生什麼事？","hint":"別忘了 exp(0)=1 還是帶有權重。","answer":"第一個請求會把機率分配到四個無效位置，進而稀釋有效 value 的權重。正確做法是在 softmax 前把無效位置設成負無限大。"},{"id":"reservation","title":"實體空頁與未來承諾","prompt":"池子總共 8 頁、B=4；請求 A 的 prompt=5、max_new=8，目前實際占 2 頁；請求 B 的 prompt=2、max_new=3，目前實際占 1 頁。此時最多還能對新請求承諾幾頁？","hint":"先分別算出兩筆請求各自的最大 cache extent。","answer":"A 必須保留 ceil(12/4)=3 頁，B 必須保留 ceil(4/4)=1 頁，所以剩餘可承諾額度為 4 頁。雖然實體空間還有 5 個空頁，但這不代表可以對外承諾 5 頁。"},{"id":"fairness","title":"短請求持續插隊","prompt":"掃描可容納的請求時，如果短請求不斷湧入，導致長請求一直放不進 batch，排程該怎麼改？","hint":"吞吐量與等待時間上界要一起評估。","answer":"可以加入等待老化機制、保留即將釋出的額度，或是限制短請求插隊的次數。調整時要一併比較長請求的 TTFT、整體 tokens/s 與完成率。"},{"id":"prefix-fork","title":"兩個分支共用半頁","prompt":"兩個請求共用最後一個還沒填滿的 prefix 頁，現在同時各自追加不同的 token，要怎麼確保結果互不干擾？","hint":"直接原地寫入會改變另一個分支讀到的內容。","answer":"已經填滿且不會變動的頁可以靠引用計數共用；要寫入的部分頁則先做 copy-on-write，再各自更新 block table。當其中一個分支取消時，只要遞減引用計數就好。"}],"checkpoints":[{"id":"cache","title":"完成分頁 KV 記憶體","deliverable":"learner.py、配置與租戶隔離測試","criteria":["跨頁追加寫入與讀回內容一致","頁面釋放後能重新配置，且仍存活的請求內容不會被蓋掉","容量不足失敗時，不會破壞已經配置好的內容"],"reviewChallenges":[{"prompt":"兩個請求共用同一個 prefix，其中一個取消後，另一個接著擴張 KV。","questions":["請追蹤引用計數與頁面生命週期，證明取消操作不會破壞存活請求的資料。"]},{"prompt":"池子故意只留一頁空間，這時再送入一個需要兩頁的新請求。","questions":["請提出原子配置或失敗回滾策略，並驗證配置失敗後不會發生頁面遺失。"]}]},{"id":"scheduler","title":"完成動態請求生命週期","deliverable":"serving-result.json 與工作負載","criteria":["完整重算與連續批次輸出的結果逐 token 一致","EOS、取消、動態抵達與超額拒絕都符合介面契約","所有請求結束後，全部頁面都能確實歸還"],"reviewChallenges":[{"prompt":"長請求只占總請求數的 5%，卻吃掉了六成的 token 數。","questions":["比較 FCFS 與 token 配額策略，實測並說明誰被延後、誰的延遲獲得改善。"]},{"prompt":"請求完成、主動取消與新請求抵達剛好發生在同一個排程 tick。","questions":["畫出這個 tick 的事件處理順序，核對輸出、頁面釋放與租戶隔離是否正確。"]}]},{"id":"latency","title":"用同一負載驗證效能假說","deliverable":"latency.json 與兩個方案比較","criteria":["量測流程保留 warmup 與多次重複實測","同時比較 TTFT、TPOT、tokens/s 與完成率","能解釋頁大小與工作負載比例改變後的實測差異"],"reviewChallenges":[{"prompt":"改動之後平均延遲降低了，但短請求的 P99 卻暴增一倍。","questions":["先把 prefill、decode 與排隊等待時間拆開來看，再決定下一個驗證實驗。"]},{"prompt":"客戶端把輸入長度一口氣拉高八倍，輸出長度則維持不變。","questions":["你原本的效能假說中哪個假設會最先失效？請在相同品質門檻下重測。"]}]}]},{"id":"capstone-parallel-training","title":"親手拆解 TP、PP、EP 與故障續訓","subtitle":"兩個真實程序對照完整模型的前向、梯度與恢復結果","level":"Staff / Frontier AI Research Engineer","minutes":600,"prerequisites":["完成 research-stack 的梯度與分散式實驗","矩陣乘法、反向傳播與 PyTorch 2.0 以上"],"outcomes":["推導並實作 tensor parallel 在前向與反向傳播的通訊邏輯","驗證不等長 microbatch 與有效 token 權重的梯度累積","跨 rank 派送 expert tokens 並依原順序還原結果","在真實程序故障中斷後恢復一模一樣的參數與 optimizer 狀態"],"commands":["Copy-Item starter.py learner.py","python evaluate.py --module learner --seed 71 --report parallel-result.json","python train.py --module learner --steps 8 --checkpoint run.pt --report train-result.json","python test_recovery.py --module learner"],"references":[{"title":"Megatron-LM","url":"https://arxiv.org/abs/1909.08053"},{"title":"GPipe","url":"https://arxiv.org/abs/1811.06965"},{"title":"Switch Transformers","url":"https://jmlr.org/papers/v23/21-0998.html"},{"title":"PyTorch distributed","url":"https://docs.pytorch.org/docs/stable/distributed.html"},{"title":"torchrun 多節點啟動","url":"https://docs.pytorch.org/docs/stable/elastic/run.html"}],"exercises":[{"id":"tp-backward","title":"哪個方向需要 all-reduce","prompt":"W1 按欄、W2 按列各切成兩份，兩個 rank 都算出相同的 loss。請問 column 的輸入與 row 的輸出各在哪個方向加總？","hint":"兩邊的 loss 是複製的；dX 則來自不同的 shard。","answer":"column 輸入在前向直接複製、反向加總 dX；row 輸出則是在前向把局部 Y 加總，反向再把同一份 dY 傳給各 shard。"},{"id":"microbatch-weight","title":"2、3、2 三個 microbatches","prompt":"七筆資料每筆有 3 個輸出，切成 size=[2, 3, 2] 三個 microbatch。每批 loss 的正確分母應該是多少？","hint":"梯度累加後必須等於完整 batch 的 mean。","answer":"三批的 squared-error sum 都要除以 21，再把梯度累加起來。如果先各自取 mean 再平均，會讓只有兩筆的小批次獲得過大的單樣本權重。"},{"id":"expert-capacity","title":"容量是每 rank 還是每 expert","prompt":"路由結果為 [0, 1, 1, 0, 0, 1]，每個 expert 的 capacity=2，並依全域 token 順序接收。哪些 token 會 overflow？","hint":"同一個 expert 不會因為資料起點不同就多出一份 capacity。","answer":"token 0、3 送進 expert 0；token 1、2 送進 expert 1；token 4、5 則會 overflow，改走 residual bypass。"},{"id":"dp-weight","title":"兩筆與五筆如何同權","prompt":"兩個 rank 各自算出 local mean 後再把梯度平均；兩邊的有效 token 數分別是 2 與 5，各自該乘多少？","hint":"公式為 world_size × local_count / global_count。","answer":"分別乘上 4/7 與 10/7，這樣算下來每個 token 的權重都是 1/7。"},{"id":"recovery-state","title":"loss 恢復但軌跡不同","prompt":"續訓時載入了相同的 model 與 step，卻漏掉 momentum 狀態，為什麼接下來的訓練軌跡會走偏？","hint":"下一次更新會同時用到目前的 gradient 與歷史動量。","answer":"因為 SGD 的 momentum 狀態被歸零了，下一步的更新方向自然不同。續訓必須一併恢復 optimizer、資料讀取位置與決定隨機運算的狀態。"}],"checkpoints":[{"id":"tensor","title":"對齊切分模型的前反向","deliverable":"TP 數值報告與 shape 推導","criteria":["output、dX 與局部 dW 都對齊完整模型","至少通過兩組新的 seed 驗證","能清楚說明 copy 與 sum 兩個 autograd primitive 的角色"],"reviewChallenges":[{"prompt":"模型寬度無法被 rank 數整除，而且裡面包含一個共享權重。","questions":["定義切分或 padding 的行為，並逐層核對輸出與梯度。"]},{"prompt":"各 rank 使用不同的 batch 大小，但要求對齊全域平均梯度。","questions":["這時應該用樣本數還是 rank 數加權？拿兩個小 batch 直接算一遍驗證。"]}]},{"id":"pipeline","title":"完成不等長 microbatch 管線","deliverable":"PP 報告與訊息時間線","criteria":["實際跨程序傳送 activation 與 gradient","2／3／2 微批次累加後的梯度等於全 batch","分析 pipeline bubble 與最慢 stage 的成因"],"reviewChallenges":[{"prompt":"最後一個 microbatch 只有一筆資料，其餘都是四筆。","questions":["核對累積梯度的權重，並追蹤每個 stage 的空閒等待時間。"]},{"prompt":"其中一個 stage 的計算時間突然變成原本的三倍。","questions":["比較重新切層、增加 microbatch 數與重算三種對策，並指出各自增加的記憶體代價。"]}]},{"id":"experts","title":"完成 expert dispatch 和 combine","deliverable":"EP 容量與回傳順序案例","criteria":["實際跨 rank 傳送 activation、dY 與 dX","output、input gradient、各 expert dW 與 optimizer 更新都對齊完整模型","在不同 owners 與 capacity 設定下，overflow residual 都能正確運作"],"reviewChallenges":[{"prompt":"有七成的 token 全被路由到同一個 expert。","questions":["報告負載狀況以及丟棄或重路由策略，並確認 combine 後能還原原本的 token 順序。"]},{"prompt":"兩個 expert 的 top-k 分數平手，導致某個 rank 完全沒收到 token。","questions":["你會採用什麼穩定規則？空分片的前反向運算與 collective 通訊要怎麼正常結束？"]}]},{"id":"topology","title":"選擇並量測訓練拓樸","deliverable":"記憶體／通訊推導與多主機執行紀錄","criteria":["列明 DP／TP／PP 群組配置與有效 token 分母","比較頻寬主導與延遲主導的通訊案例","報告中附上實際的 hostname、rank 與通訊 backend"],"reviewChallenges":[{"prompt":"總 GPU 數不變，但把其中一組 GPU 搬到跨主機的慢速連線上。","questions":["哪一種平行切分最先受到衝擊？用通訊量與實測數據解釋你的拓樸選擇。"]},{"prompt":"量測發現 all-reduce 與計算的重疊程度不如預期。","questions":["先提出一個能被 trace 推翻的假說，別只看平均 GPU 利用率下結論。"]}]},{"id":"recovery","title":"故障後恢復同一條訓練軌跡","deliverable":"故障退出、checkpoint 與 resumed report","criteria":["使用 learner 完成真實的 rank 故障與恢復流程","參數與 momentum 對齊連續訓練以及獨立的 full-batch optimizer","故意給錯 token_weight 時能明確失敗，並說明資料位置與分片 ownership"],"reviewChallenges":[{"prompt":"在 optimizer 完成更新後、checkpoint 還沒寫完之前中止一個 rank。","questions":["定義各 rank 該恢復到哪一步，並對照連續訓練的參數與資料位置。"]},{"prompt":"恢復續訓時 world size 改變了，但仍要求保留原本的訓練樣本語義。","questions":["哪些狀態可以直接重新切分？哪些隨機性與資料順序必須明確處理？"]}]}]},{"id":"capstone-post-training","title":"後訓練：偏好、反例與發布決策","subtitle":"親手訓練 DPO，再用陌生情境抓出品質退步","level":"Senior → Frontier AI","minutes":480,"prerequisites":["log probability、梯度與基本 Python","資料切分與平均數","能閱讀模型評測報告"],"outcomes":["實作穩定 DPO loss、response mask 與有限差分","以來源群組切分並做配對 bootstrap 與切片評測","重現長度捷徑及 reward hacking，提出修正實驗","把品質、延遲與成本轉成可執行發布決策"],"commands":["Copy-Item starter.py learner.py","python evaluate.py --module learner --seed 173 --report implementation.json","python study.py --module learner --seed 173 --steps 100 --output runs/study-a","python stress.py --module learner --seed 173 --report reward-hacking.json","python test_project.py"],"references":[{"title":"Rafailov et al. — Direct Preference Optimization","url":"https://proceedings.neurips.cc/paper_files/paper/2023/hash/a85b405ed65c6477a4fe8302b5e06ce7-Abstract-Conference.html"},{"title":"Gao et al. — Scaling Laws for Reward Model Overoptimization","url":"https://proceedings.mlr.press/v202/gao23h.html"},{"title":"Agarwal et al. — Deep RL at the Edge of the Statistical Precipice","url":"https://agarwl.github.io/rliable/"},{"title":"TRL DPOTrainer 官方文件","url":"https://huggingface.co/docs/trl/en/dpo_trainer"},{"title":"Ouyang et al. — InstructGPT","url":"https://arxiv.org/abs/2203.02155"},{"title":"Schulman et al. — Proximal Policy Optimization","url":"https://arxiv.org/abs/1707.06347"},{"title":"Shao et al. — DeepSeekMath / GRPO","url":"https://arxiv.org/abs/2402.03300"}],"exercises":[{"id":"reference-zero","title":"同樣的模型為何還有梯度","prompt":"當 policy 與 reference 完全相同且 beta=0.2 時，margin、loss 與 chosen gradient 各是多少？","hint":"先把兩組 log probability 的差代入公式。","answer":"margin=0、loss=log 2≈0.693147、chosen gradient=−0.1；只要偏好配對存在，還是會推動相對機率。"},{"id":"stable-large","title":"logits 很大時怎麼算","prompt":"面對 logits=[10000, 9999] 這種極端輸入，要怎麼避免 exp 直接溢位？","hint":"先減去最大值。","answer":"先算出 [0, −1] 的 log normalizer，再得出約 [−0.313262, −1.313262] 的結果。"},{"id":"response-only","title":"prompt 要算進去嗎","prompt":"序列中有三個 prompt tokens、兩個答案 tokens，每個 token 的機率都是 1/2，這段答案的 log probability 是多少？","hint":"response mask 會決定哪些位置要加進總和。","answer":"結果為 2 log(1/2)≈−1.386294；prompt 位置的 mask 設為 0，不計入加總。"},{"id":"sum-not-mean","title":"長度平均改了什麼","prompt":"七個答案 token 各自的機率都是 1/2，原始 DPO 需要的是加總還是平均？","hint":"從整段答案的聯合機率去推。","answer":"必須加總為 −7 log2；改成平均的話，就等於換了一個帶長度正規化的目標函數。"},{"id":"group-weight","title":"重複版本主導了平均","prompt":"來源 A 有十筆資料全都改善 +1，來源 B 只有一筆卻退步 −1；在等來源權重下的平均差是多少？","hint":"先在每個來源內部取平均。","answer":"(1−1)/2=0；如果直接逐筆平均會變成 9/11，這對應的是另一種流量加權方式。"},{"id":"paired-controls","title":"配對與排序","prompt":"原本 baseline=[10, 20, 30]、candidate=[11, 21, 31]；如果把 candidate 的順序倒過來排會發生什麼事？","hint":"看看每個來源內部的差值怎麼變。","answer":"原本每組差都是 1；反排後變成 21、1、−19，平均值雖然沒變，變異量卻大幅放大。"},{"id":"new-sources","title":"區間很寬該加什麼","prompt":"樣本裡只有兩個來源時，把 bootstrap 次數從 2,000 拉高到 200,000，會因此增加新的使用情境嗎？","hint":"想想重抽的樣本池原本是從哪裡來的。","answer":"不會，增加次數只會讓同一個經驗分布的估計更平滑；要納入新的使用情境，只能靠蒐集更多獨立來源。"},{"id":"length-shortcut","title":"loss 低但重要切片退步","prompt":"一般品質平均改善 +0.46，但長答案切片退步 −0.40，發布政策最多只允許退步 0.05；這版該怎麼決定？","hint":"先對照最重要的切片限制。","answer":"直接 reject，先把長度捷徑解掉；報告裡要同時保留整體改善與切片失敗兩項數字，再針對單一變因設計修正。"},{"id":"price","title":"算每千次請求成本","prompt":"平均每次生成 25 個輸出 token，費率為每百萬 token $4，換算每千次請求要多少錢？","hint":"計算 25×1000×4/1000000。","answer":"$0.10；如果之後要加上輸入 token、快取與實際服務開銷，記得把單價與用量假設一併列清楚。"},{"id":"selection","title":"test 能拿來選 beta 嗎","prompt":"用 validation 選了 beta=0.5，結果打開 test 卻發現 1.0 成績更好；這一輪的報告要怎麼寫？","hint":"「挑選設定」與「最終確認」的資料用途不能混用。","answer":"這一輪必須維持 0.5 的確認結果；想探索新設定的話，請另開新的 protocol 並用新的確認來源重測。"}],"checkpoints":[{"id":"preference-data","title":"定義偏好與來源切分","deliverable":"資料契約、learner.py 的 split_groups 與 protocol.json","criteria":["chosen 規則對應實際使用者品質","相同來源全部位於同一 split，且三種切片皆有覆蓋","用一個跨 split 改寫反例說明洩漏會改變的結論"],"reviewChallenges":[{"prompt":"同一篇資料新增二十個改寫版本，但其他來源不變。","questions":["切分與評測權重各會發生什麼變化？","如果要泛化到新的客戶，group 應該改成什麼？"],"application":"換一組 seed，提交來源清單與保留資料的選擇理由。"}]},{"id":"dpo-objective","title":"實作穩定 DPO 與真實梯度","deliverable":"learner.py、implementation.json、手算與有限差分","criteria":["log softmax、response mask、DPO loss 和兩個偏導均正確","reference 固定，learner 梯度實際更新 policy 權重","新 seed 與極端 margin 通過獨立數值檢查"],"reviewChallenges":[{"prompt":"reference 對 chosen 的偏好比目前 policy 還強，其他條件相同。","questions":["margin 與梯度如何改變？","如果把 completion log probability 除以 token 數，哪個目標被改了？"],"application":"手算一組新數字，再以有限差分驗證自己的函式。"}]},{"id":"paired-evaluation","title":"做配對群組評測","deliverable":"完整結果、來源配對區間與預先指定切片","criteria":["以 validation 選設定後才查看 test","來源內先平均，再以來源為單位重抽","保留逐筆配對分數、切片與群組數，說清楚估計對象"],"reviewChallenges":[{"prompt":"整體平均提高，但 safety 來源少而且區間很寬。","questions":["要增加 bootstrap 次數，還是收新的獨立來源？","哪個選擇會改變平均值的估計對象？"],"application":"讓評審換資料群組或拆掉配對，對照區間和結論。"}]},{"id":"reward-hacking","title":"用反例抓出獎勵捷徑","deliverable":"length-reversal 切片、reward-hacking.json 與下一輪消融","criteria":["實際訓練後模型接受長答案反向測試","分開呈現代理分數、獨立品質與成本的變化","提出單因素修正並使用新的確認來源"],"reviewChallenges":[{"prompt":"把長答案測試加回訓練後，原切片變好了。","questions":["下一份確認資料怎麼選？","你如何判斷改善來自依據訊號，或只是新的長度偏好？"],"application":"新增一個長度與品質關係反轉的來源，請評審跑候選權重。"}]},{"id":"release-review","title":"決定發布、暫緩或撤回","deliverable":"report.md、review.md、成本敏感度與評審修訂","criteria":["發布政策同時涵蓋整體、關鍵切片、失敗、延遲與成本","給產品主管的建議能連到實際數字與下一步負責人","評審改 seed、預算或關鍵切片後重新評估並修訂"],"reviewChallenges":[{"prompt":"研究團隊想增加 GPU 預算，產品主管要求下週上線。","questions":["你現在批准哪一個最小實驗？","哪些品質損失可以限定在試點，哪些需要直接停止？","兩週後由誰根據什麼結果決定繼續投入？"],"application":"交付兩百字的決策摘要、兩週實驗與停止條件；評審把預算減半後再修訂。"}]}]},{"id":"capstone-principal-leadership","title":"Principal：帶人做出更好的決定","subtitle":"聆聽、協商、向上溝通、授權與組織影響","level":"Staff → Principal","minutes":180,"prerequisites":["能獨立解釋一份技術方案的取捨","帶入一份既有工程作品，或使用課內岸線案例"],"outcomes":["讓不同立場的人形成可執行的承諾","把技術判斷轉成主管、同儕與客戶各自能採取的行動","培養下一位技術領導者，讓團隊能獨立處理新問題","用採用結果與他人回饋調整投資和組織做法","獨立完成追問、提案審閱、修訂與換題，依案例證據回看自己的判斷"],"commands":[],"references":[{"title":"GitLab：Principal Engineer 的跨團隊責任","url":"https://handbook.gitlab.com/job-description-library/engineering/engineering-management/"},{"title":"StaffEng：與高階主管討論決策","url":"https://staffeng.com/guides/present-to-executives/"},{"title":"StaffEng：讓其他人帶領重要工作","url":"https://staffeng.com/guides/create-space-for-others/"},{"title":"Google SRE：事故中的分工與溝通","url":"https://sre.google/workbook/incident-response/"},{"title":"Google SRE：推動組織改變","url":"https://sre.google/workbook/organizational-change/"},{"title":"Amazon：提出異議與共同承擔決定","url":"https://www.aboutamazon.com/about-us/leadership-principles"}],"exercises":[{"id":"listen-defense","title":"產品團隊為什麼不想採用？","prompt":"一個團隊願意提供真實流量與測試，但只接受不影響原服務的 shadow 試點。要怎麼把參與門檻降到對方願意試，同時又保留有用的驗證？","hint":"對照一下你的初稿與修訂版：你是只有補更多口頭說明，還是真的調整了範圍、資源與決定權？請採用團隊指出哪一個承諾最有感。","answer":"「你們月底的續約功能需要兩位工程師，我原本排的接入時程會直接撞期。不如我們先只接一條不影響正式流量的事件，轉接和歷史查詢由平台團隊來扛。你們方不方便撥一小時一起走一次故障演練？兩週後再一起看查詢耗時與新增的維運負擔，那時再決定要不要擴大。」"},{"id":"alignment-defense","title":"兩位 Staff 都有道理，誰來決定？","prompt":"付款團隊提議先自己上線，訂單團隊卻認為這樣違反了先前的共識。要怎麼重新劃定誰能做什麼決定，而不讓討論又退回原點？","hint":"問問反對的那一方，他能不能完整重述最後拍板的決定與自己接下來的任務？如果他只能說「反正上面決定了」，請幫他補上自己依然能左右結果的部分。","answer":"「高霖要解兩天的發布等待，江毓要守住退款語意，這兩個目標我們都要留著。這週先只驗證高價值退款的跨日補償機制，週五由我根據測試結果拍板第一階段邊界；只要客服看不懂訂單狀態就不擴張。接下來麻煩江毓幫忙設計最棘手的反例，高霖負責可重跑的發布流程。」"},{"id":"executive-defense","title":"主管只給你三分鐘","prompt":"CTO 點出占營收 40% 的高價值客戶長輸入還沒涵蓋進測試裡。你會維持現案、縮小範圍還是直接撤回投資？目前最便宜的下一步驗證是什麼？","hint":"把第一段拿給不熟系統架構的人看，他能不能在三十秒內講出你要他做什麼決定、代價又是什麼？請他指出哪一個數字真正影響了選擇。","answer":"「我建議先核准 6 個工程週的試點，同時把內部報表延後兩週。目標是先確認長輸入客戶的成本與延遲能不能同時達標，因為目前測試還沒覆蓋到這群客戶。第六週如果沒過門檻就停掉自建、改走採購評估。今天需要你拍板的，就是這 6 工程週的優先順序。」"},{"id":"delegation-defense","title":"你不在兩週，團隊能自己決定嗎？","prompt":"主管要你親自接手救火。若安點出進度落後是因為另一隊沒交出介面，並自己提出了替代測試方案。要怎麼幫他拆掉障礙，同時又保住他的主責與決策空間？","hint":"把你原稿裡所有「先拿來給我看」的要求挑出來，每一條都問自己說不說得出具體的風險理由？說不出來的決定，就全部交回給負責人。","answer":"「低風險客群的遷移順序由你拍板，驗收標準就是退款語意跟回復演練都要過關。跨區與不可逆的 schema 變更再拉我和資料負責人進來審。下週的跨團隊會議一樣由你主持，要是有人跑來找我，我會把問題轉回給你。週三我們只對焦你目前最沒把握的那個風險就好。」"},{"id":"incident-defense","title":"服務出事，所有人同時問你","prompt":"新證據顯示你的測試確實漏掉了重試窗口，但另一個陳年舊問題也把災情放大了。要怎麼承擔自己的判斷疏失，同時又能讓團隊願意繼續回報壞消息與修復線索？","hint":"試著把同一份訊息分別拿給值班工程師、客服與主管看：他們各自看得出能立刻採取什麼行動嗎？把與對方無關的細節刪掉，只留下對他有用的決策資訊。","answer":"「目前已確認部分付款發生重複扣款，我們已經暫停受影響路徑並正在核對歷史交易。請先通知大家不要重試這批付款，客服這邊會協助確認個別交易狀態。恢復時間還在評估，14:30 會再更新影響範圍與退款安排。內部由若安帶隊止血、李芮統一對客更新，暫停與恢復的決策由我負責。」"},{"id":"adoption-defense","title":"半年後，真的有人變得更好嗎？","prompt":"最後一個團隊端出成本更低的相容介面方案，而且自己願意維護測試。這時哪些規範該統一、哪些該留給各隊自主？你要怎麼評估這個例外？","hint":"如果評審追問「把你的名字拿掉，這套做法還能怎麼運轉下去？」請用具體的負責人、決策機制與使用者成果來回答。","answer":"「目前五隊註冊了，但只有兩隊穩定拿來跑正式任務，所以這一季先不強推全面導入。我們會把資源改投在接入工具與故障演練，目標把三週的接入時間壓進各隊可接受的門檻。流程改善由採用團隊自己主導，平台專心顧好相容介面。這個例外審查交給兩位 tech lead，四週後回頭看支援工時與獨立處理的狀況。」"}],"checkpoints":[{"id":"listen","title":"聆聽與影響力","deliverable":"首次承諾、追問回覆、提案審閱與改寫、條件變更後的修訂、換題回覆及交接","criteria":["能準確說出採用者的成本，並用問題確認自己的理解","提議包含交換條件、可退出試點與雙方責任","新資訊確實改變承諾，採用成效連到對方的工作結果"],"reviewChallenges":[{"prompt":"訪談後才知道，產品需要的歷史事件查詢尚未被列入平台範圍。","questions":["原本的承諾要如何改？誰要付出什麼？","什麼新事實會讓你再次改變這個決定？"],"application":""},{"prompt":"一個團隊願意提供真實流量與測試，但只接受不影響原服務的 shadow 試點。","questions":["怎麼把參與門檻降到對方願意試，又保留有用的驗證？","什麼新事實會讓你再次改變這個決定？"],"application":""},{"prompt":"對方願意談，但要求能自行退出，並由你公開承認先前忽略的需求。","questions":["你要如何修復信任，讓退出權與平台演進同時成立？","什麼新事實會讓你再次改變這個決定？"],"application":""}]},{"id":"alignment","title":"處理分歧與決策主持","deliverable":"首次承諾、追問回覆、提案審閱與改寫、條件變更後的修訂、換題回覆及交接","criteria":["能公平呈現兩方最強論點及共同成果","選擇前說清楚標準、決策權與期限","保留異議並以新證據修訂，決定後各方知道自己的責任"],"reviewChallenges":[{"prompt":"新的退款資料顯示 2% 退款需要跨日人工介入；其中包含最高價值客戶。","questions":["你會改哪個決策標準，如何向持不同意見的人交代？","什麼新事實會讓你再次改變這個決定？"],"application":""},{"prompt":"付款團隊提議自己先上線，訂單團隊認為已違反先前共識。","questions":["如何重新建立誰可以做什麼決定，而不讓討論重回起點？","什麼新事實會讓你再次改變這個決定？"],"application":""},{"prompt":"量測顯示等待主要來自人工審核，服務邊界只占一天中的二十分鐘。","questions":["如何撤回原本投入很多時間的架構提案，並保留雙方貢獻？","什麼新事實會讓你再次改變這個決定？"],"application":""}]},{"id":"executive","title":"向上溝通與資源取捨","deliverable":"首次承諾、追問回覆、提案審閱與改寫、條件變更後的修訂、換題回覆及交接","criteria":["開頭清楚提出決策請求、建議與機會成本","依聽眾關注的結果呈現證據與未知","面對新限制能調整方案，說明停止條件與下一個決策時間"],"reviewChallenges":[{"prompt":"財務臨時把人力預算減半，且禁止新增年度合約。","questions":["請直接更新你的請求、停止的工作與仍能交付的結果。","什麼新事實會讓你再次改變這個決定？"],"application":""},{"prompt":"CTO 指出高價值客戶的長輸入未包含在測試中，這類需求占營收 40%。","questions":["你會維持、縮小還是撤回投資？下一個最便宜的驗證是什麼？","什麼新事實會讓你再次改變這個決定？"],"application":""},{"prompt":"研究結果目前只在單一 seed 上跑得通，但產品尖峰已經讓付費客戶卡在排隊了。","questions":["如何保留研究選擇權，同時對已發生的客戶影響負責？","什麼新事實會讓你再次改變這個決定？"],"application":""}]},{"id":"delegation","title":"授權、教練與接班","deliverable":"首次承諾、追問回覆、提案審閱與改寫、條件變更後的修訂、換題回覆及交接","criteria":["授權包含真實決策權、結果標準、資源與升級邊界","回饋針對風險與結果，讓對方能保有合理不同的做法","把教練、公開交棒與獨立決策結果納入交接"],"reviewChallenges":[{"prompt":"若安選擇先遷移較小客群，與你原本的順序不同，但風險分析完整。","questions":["你會給什麼回饋？哪些屬於結果、哪些只是你的習慣？","什麼新事實會讓你再次改變這個決定？"],"application":"請觀察另一位工程師能否獨立使用你的判準，描述他遇到的障礙和你會改的地方。"},{"prompt":"主管要求你接手。若安指出落後來自另一隊未交付的介面，並提出替代測試。","questions":["如何幫忙移除障礙，同時維持若安的責任與決策空間？","什麼新事實會讓你再次改變這個決定？"],"application":"請觀察另一位工程師能否獨立使用你的判準，描述他遇到的障礙和你會改的地方。"},{"prompt":"客戶要求提早跨區上線。若安主動停下來請你決定，距交付只剩一天。","questions":["你如何處理升級，並讓他理解下一次可自行判斷的依據？","什麼新事實會讓你再次改變這個決定？"],"application":"請觀察另一位工程師能否獨立使用你的判準，描述他遇到的障礙和你會改的地方。"}]},{"id":"incident","title":"危機溝通與承擔責任","deliverable":"首次承諾、追問回覆、提案審閱與改寫、條件變更後的修訂、換題回覆及交接","criteria":["內部指揮、技術處理與對外溝通有明確負責人","訊息清楚區分已知影響、正在處理的事、可採行動與下次更新","新證據到來時修正說法，承擔自身決策並改善導致事故的條件"],"reviewChallenges":[{"prompt":"十五分鐘後發現問題始於一週前；暫停今天的發布無法消除既有積壓。","questions":["如何更新先前說法、選擇止血與修復順序，並給下一個更新時間？","什麼新事實會讓你再次改變這個決定？"],"application":""},{"prompt":"新證據顯示你的測試漏掉了重試窗口，但另一個舊問題也放大了影響。","questions":["怎麼承擔自己的判斷，同時讓團隊繼續提供壞消息與修復線索？","什麼新事實會讓你再次改變這個決定？"],"application":""},{"prompt":"止血成功，但對帳還需要數小時；一位大客戶希望立刻重新啟用全部交易。","questions":["如何分別說清楚止血、恢復與補償進度，讓客戶能決定自己的操作？","什麼新事實會讓你再次改變這個決定？"],"application":""}]},{"id":"adoption","title":"組織採用與影響評估","deliverable":"首次承諾、追問回覆、提案審閱與改寫、條件變更後的修訂、換題回覆及交接","criteria":["成效連到真實任務、使用者結果與維護成本，能討論替代解釋","採用者回饋會改變推廣、例外與投資選擇","明確分配後續決策與教練責任，讓他人能獨立判斷"],"reviewChallenges":[{"prompt":"一個穩定使用的團隊表示，改善主要來自自己重寫流程，平台只占小部分。","questions":["怎麼公平描述平台貢獻、同事貢獻與下一季投資？","什麼新事實會讓你再次改變這個決定？"],"application":"請觀察另一位工程師能否獨立使用你的判準，描述他遇到的障礙和你會改的地方。"},{"prompt":"最後一隊提出更便宜的相容介面方案，且願意維護測試。","questions":["哪些規範該統一、哪些該留給各隊自主？這個例外又該怎麼評估？","什麼新事實會讓你再次改變這個決定？"],"application":"請觀察另一位工程師能否獨立使用你的判準，描述他遇到的障礙和你會改的地方。"},{"prompt":"新任 tech lead 的指南能處理八成案例，但第一次獨立決策出了小問題。","questions":["如何改進判準與回饋，而不把決策權全部收回？","什麼新事實會讓你再次改變這個決定？"],"application":"請觀察另一位工程師能否獨立使用你的判準，描述他遇到的障礙和你會改的地方。"}]}]},{"id":"capstone-principal-strategy","title":"Principal：帶領跨團隊技術策略","subtitle":"八季投資、真實遷移故障與組織決策","level":"Staff → Principal","minutes":960,"prerequisites":["已完成可靠工作佇列或 production service 練習","理解資料庫交易、CDC 與 SLO 的基本概念","能獨立閱讀 Python 程式碼並撰寫技術設計文件"],"outcomes":["用產品結果與可逆選擇制定兩年期技術方向","在現金、人力與依賴限制下選出最佳投資組合","用亂序事件與真實程序中止驗證資料切換契約","讓六個團隊依同一套契約採用並能獨立做決策"],"commands":["Copy-Item starter.py learner.py","python evaluate.py --module learner --seed 1147 --report result.json","python scenario.py --module learner --output scenario.json","python migration_drill.py --module learner --output migration.json"],"references":[{"title":"Amazon Principal Engineer — ASBX","url":"https://www.amazon.jobs/en/jobs/10587257/principal-engineer-amazon-software-builder-experience-asbx"},{"title":"Google SRE: Implementing SLOs","url":"https://sre.google/workbook/implementing-slos/"},{"title":"Google SRE: Alerting on SLOs","url":"https://sre.google/workbook/alerting-on-slos/"},{"title":"Google SRE: Error Budget Policy","url":"https://sre.google/workbook/error-budget-policy/"},{"title":"Microsoft: Strangler Fig","url":"https://learn.microsoft.com/en-us/azure/architecture/patterns/strangler-fig"},{"title":"Google Engineering Practices","url":"https://google.github.io/eng-practices/review/reviewer/looking-for.html"},{"title":"AWS: Avoiding fallback","url":"https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/"}],"exercises":[{"id":"portfolio-shock","title":"預算減少後怎麼選","prompt":"岸線的現金預算從 200 砍到 120，原本的 ledger + observe + shard 組合撐不住了。這時你會選哪幾個方案、又放棄什麼？","hint":"跑同一份 case.json，保留原本的逐季容量與依賴條件。","answer":"改選 buy-platform + ledger，成本正好 120、NPV 為 192.749，並延後 shard 與 observe；之後只要買方退出成本或實際採用率變動，就重新跑一次計算。"},{"id":"quarter-bottleneck","title":"全年人力夠，為何還做不了","prompt":"A 和 B 兩個方案全年各需要 4 單位人力，而且全集中在 Q1，但 Q1 的容量上限只有 5。如果只拿全年總容量來挑方案會發生什麼事？","hint":"檢查每一季的容量瓶頸，不能只看全年總和。","answer":"兩個一起上會讓 Q1 需求衝到 8、超過上限 5，根本沒辦法同時啟動。就算把其中一案往後延，它產生效益的季度也得跟著往後挪，NPV 必須重算。"},{"id":"debt-double-count","title":"事故收益算了兩次","prompt":"observe 與 shard 兩份提案都把「同一類事故每年減少 10 次」列成自己的效益，整個投資組合算下來多了什麼？","hint":"追查這些效益背後是不是同一個因果來源。","answer":"這樣等於把同一筆事故避免成本重複計算了兩次，導致總效益被高估。評估時應該改算相對於已選方案的增量效益，或是建立聯合情境來估算交互效果。"},{"id":"late-backfill","title":"刪掉的訂單又回來","prompt":"CDC 已經先套用了版本 3 的 tombstone，結果全量回填這時才送來一筆版本 1、金額 100 的舊資料，該怎麼處理？","hint":"刪除動作也要帶著業務版本號保存下來。","answer":"保留版本 3 的 tombstone，把版本 1 判定成 stale 丟掉。如果直接把 target entry 刪光，就會失去版本紀錄，害舊的回填把刪掉的訂單又寫活回來。"},{"id":"cursor-crash","title":"資料寫入了，但 cursor 沒更新","prompt":"重播程序在資料 commit 之後、另外獨立的 cursor commit 之前突然中止，下次重新啟動會發生什麼事？","hint":"資料狀態與 offset 必須綁在同一個交易邊界裡。","answer":"同一批事件會被重送；要是操作本身不具冪等性，副作用就會重複執行。正確做法是把 target state 與 cursor 放進同一個交易提交——本專案在 commit 前／後中止的實測就會分別從 3 與 4 續跑。"},{"id":"rollback-schema","title":"回到舊版看不懂狀態","prompt":"新系統已經寫進 partially_refunded 這種新狀態，舊系統卻只認得 paid／refunded。這時能直接 route-back 回退嗎？","hint":"先檢查資料庫裡已經寫出的狀態，舊系統的讀取端相不相容。","answer":"不行，必須走 roll-forward 或是先幫舊系統補上相容讀法。之後在設計這類變更時要採 expand-contract：先升級所有讀取端，確認都能讀懂後才開始寫入新狀態。"},{"id":"slo-burn","title":"只有五分鐘很差","prompt":"在 99.9% 的 SLO 下，5m 失敗率為 1.6%、1h 失敗率為 0.05%。照本案規則會觸發 page-and-halt 嗎？","hint":"分別算出兩個視窗的 burn rate，並檢查配對條件。","answer":"兩個視窗的 burn 分別是 16 與 0.5，因為沒有同時達到 14.4，所以不會觸發這組 page 規則；不過還是要留意其他視窗與異常訊號，避免短視窗單獨對偶發尖峰過度敏感。"},{"id":"platform-objection","title":"採用團隊反對標準化","prompt":"客服團隊只有兩個人，改接平台要花兩個 sprint，而且平台現在還缺歷史查詢功能。你會怎麼修改方案？","hint":"把對方的反對理由拆成具體可驗收的採用成本。","answer":"由平台先補上歷史查詢 API／adapter 並派人協作一週，拿實際的 consumer test 當驗收標準，四週後再一起比對支援工時；如果沒有改善就暫停擴張。"},{"id":"delegation","title":"你休假時誰做決定","prompt":"結算團隊要求多看一個完整週期，平台團隊卻想先擴大上線。請寫出能安心授權的決策分界。","hint":"依據不同 cohort 的風險、資料契約與預算來切分權限。","answer":"已經通過測試且不含跨日退款的低風險 cohort，可以交由事前指定的 owner 決定擴張；高風險群組則維持 shadow 觀察。至於不可逆的 schema 變更，一律交給跨團隊設計審查會拍板。"},{"id":"experiment-option","title":"試點值多少","prompt":"成功機率 30%、成功效益 100、完整投入成本 50；如果先花 5 做試點就能完全揭示真實需求，這筆試點值不值得花？","hint":"把「什麼都不做」也當成一條明確分支一起算。","answer":"直接全額投入的期望值是 -20，不做則是 0。如果先花 5 做試點、確定會成功才投 50，期望值就變成 -5 + 0.3×50 = 10；這份完全資訊在扣掉試點成本前的價值是 15。"}],"checkpoints":[{"id":"strategy","title":"提出兩年技術方向","deliverable":"兩頁策略、八季成果與停止條件","criteria":["把產品承諾連到業務不變條件與可量測的結果","至少比較三個可行方案與各自的退出成本","遇到預算砍半或產品轉向時，能說清楚該停掉與提前哪些工作"],"reviewChallenges":[{"prompt":"產品主管突然調整年度目標，原本列為第一優先的擴張市場被取消了。","questions":["用三分鐘向非技術主管講清楚要停掉什麼、保留什麼，以及現在需要他拍板的決定。"]},{"prompt":"另一位技術主管端出完全相反的路線，手上還帶著一組你沒看過的客戶資料。","questions":["先幫對方重述他最強的論點，再指出什麼樣的證據會讓你願意推翻原本的主張。"]}]},{"id":"investment","title":"重算受限投資組合","deliverable":"learner.py、三種壓力情境與成本效益推導","criteria":["完整納入逐季人力容量、前置依賴、互斥關係與現金折現","每筆效益來源都能追溯到具體驅動因素，沒有重複計入","能點出排序在哪個參數條件下會翻轉，並交代機會成本與試點價值"],"reviewChallenges":[{"prompt":"現金預算一口氣砍三成，同時還有兩位資深工程師轉去別組。","questions":["重新算出可執行的投資組合，說明機會成本以及誰要承擔功能延後的影響。"]},{"prompt":"理論效益最高的方案剛好由反對你的團隊負責，他們不願意給出時程承諾。","questions":["這時怎麼重新估算採用機率、設計低門檻試點，並談出對方願意簽認的承諾？"]}]},{"id":"migration","title":"用故障演練證明切換與回退","deliverable":"CDC report、真實程序中止結果與切換步驟","criteria":["亂序到達、重複送達、版本化刪除與同版異值衝突都實際測過","commit 前與 commit 後各自強制中止程序，重啟後資料與 cursor 依然一致","切流 owner、watermark、fencing 與三種回退情境都定義明確"],"reviewChallenges":[{"prompt":"關鍵採用團隊抽不出人力參加回復演練，卻已經對客戶押好了上線日期。","questions":["提出一個縮小切流範圍的替代方案，讓兩個團隊都清楚各自的承諾與風險。"]},{"prompt":"系統層的遷移指標全部達標，但客服卻回報退款爭議案件明顯變多。","questions":["你會立刻暫停哪一段切流？要怎麼把不同部門的實務證據收進切換決策裡？"]}]},{"id":"governance","title":"完成平台契約與退出設計","deliverable":"API／事件演進方案與 consumer 採用規則","criteria":["清楚切分業務語意、事件投遞與操作維運的歸屬責任","相容變更、破壞性變更與舊版支援期限各舉出具體範例","設計出低門檻的最小採用流程，並替例外申請與退出機制指定明確 owner"],"reviewChallenges":[{"prompt":"一個高營收大客戶要求開例外，而且會直接打破共用契約。","questions":["比較直接接受、隔離特化與拒絕三條路的代價，並指定有時限的決策者。"]},{"prompt":"平台團隊想要求所有採用者一次升級，但幾個小團隊根本沒有可用人力。","questions":["重新協商過渡支援期限、轉接介面與退出責任，讓小團隊能端出做得到的對案。"]}]},{"id":"incident","title":"用事故證據重排下一季","deliverable":"SLO 決策與事故後重新計算的季度計畫","criteria":["正確算出多視窗 burn rate 與剩餘的錯誤預算","沿著因果鏈挑出能根治問題的修復項目，而不只是多塞幾張監控圖表","明確列出被延後的功能、對應的商業損失與恢復啟動條件"],"reviewChallenges":[{"prompt":"事故根因還沒完全查明，但主管要求你在十分鐘內先對客戶交代。","questions":["寫出一則包含已知影響範圍、目前止血動作與下次更新時間的對外訊息。"]},{"prompt":"事故檢討會上開始有人指責特定工程師，討論偏離了系統本身的原因。","questions":["你要怎麼把會議拉回正軌，既保留具體的改善責任，又讓團隊敢講出真實經過？"]}]},{"id":"adoption","title":"帶領跨團隊採用與接班","deliverable":"回應反對意見的 RFC、兩位 tech lead 的授權方案","criteria":["來自其他團隊最強的反對意見，確實改變了平台設計或驗收條件","決策權、升級門檻與維運責任畫分清楚，彼此沒有重疊地帶","拿獨立決策能力、真實採用率與使用者結果來衡量成效"],"reviewChallenges":[{"prompt":"第一團隊對試點很滿意，第二團隊卻明確拒絕接入，而你下週就必須休假。","questions":["先讓第二團隊講出願意試的最小條件，再指定休假期間能自己調整方案的接班人。"],"application":"讓接班人獨立處理一次跨隊異議與例外申請，比較你介入前後他各自需要多少支援。"},{"prompt":"帳面上的採用率一路往上升，但採用團隊交付功能的時間卻反而拉長了。","questions":["你會坦承哪一個原本的假設錯了？又該怎麼跟大家談縮減平台範圍與重排下一季資源？"],"application":"比較導入前後的工作完成時間、支援工時與團隊自主決策度，再拍板要繼續推進、縮小範圍還是直接停掉。"}]}]},{"id":"capstone-reliable-worker","title":"把工作佇列做成可恢復的服務","subtitle":"真實 crash、租約 fencing、HTTP 和競爭程序","level":"Senior → Staff / Principal","minutes":300,"prerequisites":["Python 與 SQL transaction","冪等、retry 與 lease","已讀 production service 實驗"],"outcomes":["寫出四個完整交易介面","程序中止後恢復且副作用不重複","從真實 SLI 和故障結果提出跨團隊上線決策"],"commands":["Copy-Item starter.py learner.py","python evaluate.py --module learner --report result.json","python drill.py --module learner --jobs 80 --workers 3 --report drill.json","python server.py --module learner --db queue.db"],"references":[{"title":"SQLite Transactions","url":"https://www.sqlite.org/lang_transaction.html"},{"title":"Implementing SLOs","url":"https://sre.google/workbook/implementing-slos/"},{"title":"Error Budget Policy","url":"https://sre.google/workbook/error-budget-policy/"}],"exercises":[{"id":"old-worker","title":"過期 worker 又回來了","prompt":"A 原本的 lease 只到 t=1，B 在 t=1 接手並把 generation 升到 2，結果 A 到 t=1.5 才算完跑來回報。交易裡哪幾個條件非檢查不可？","hint":"worker 還活著，不代表它還保有這份工作的提交權。","answer":"要在同一筆交易裡檢查 state=leased、generation 相等，而且 now \u003c lease_until；這樣 A 的 generation=1 會被擋下，B 才能順利提交。"},{"id":"side-effect","title":"付款已成功但回覆不見","prompt":"如果工作改成呼叫外部付款 API，而 client 剛好在收到成功回覆前斷線，要怎麼避免重送扣第二次款？","hint":"把穩定的業務 ID 延伸到真正產生副作用的外部系統邊界。","answer":"本地交易寫入 outbox，呼叫下游付款時帶入同一組業務 idempotency key 並回傳原本的結果。練習時要列舉 commit 與回覆之間的各種故障點，並寫出重送測例驗證。"},{"id":"burn","title":"96% 在兩秒內完成","prompt":"SLO 目標是 99%，這批測試卻只有 96% 在期限內跑完。burn rate 算出來是多少？分母又該算進哪些工作？","hint":"把實際失敗比例除以允許失敗比例。","answer":"0.04 / 0.01 = 4。分母必須算進全部提交的工作，沒做完跟逾時都算 bad；接著再拆開檢視究竟是排隊、重試還是執行時間拖垮了結果。"},{"id":"migration","title":"部分工作完成後如何回退","prompt":"Canary 已經把一部分租戶切到新佇列了。如果這時緊急回退，舊系統又收到同一份工作 ID，要怎麼決定該不該執行？","hint":"新舊系統之間必須共用哪一份業務事實？","answer":"兩邊要共用可查詢的完成／冪等紀錄，回退後的流程先讀原結果再決定；切換過程也要防止新舊兩邊同時打出副作用。已經完成的工作絕不能因為部署回退就重做。"}],"checkpoints":[{"id":"transactions","title":"完成四個交易介面","deliverable":"learner.py 與行為 report","criteria":["確實做好 tenant／id 隔離並攔下 payload 衝突","claim 操作具原子性，且 generation 會單調遞增","寫入 effect 與標記 done 綁在同一個交易裡"],"reviewChallenges":[{"prompt":"工作在資料庫端已經完成了，但成功回應傳回給 client 前卻在半路遺失。","questions":["讓評審任選一個中止時間點，重送請求後核對業務效果與持久化狀態是否正確。"]},{"prompt":"同一個 id 帶著兩份不同內容，同時被送到兩個不同的 worker。","questions":["明確定義衝突時的處理結果，並驗證最終只會留下一個合法的業務效果。"]}]},{"id":"faults","title":"通過真實中止與競爭","deliverable":"crash／restart 和多程序測試結果","criteria":["程序以 exit 17 強制結束後，新拉起的程序能順利恢復","過期的舊 lease 絕對寫不進結果","40 份工作跑完後各只留下一份 effect"],"reviewChallenges":[{"prompt":"租約到期後舊 worker 突然復活跑來寫資料，但新 worker 早已接手。","questions":["靠 fencing 或等價機制擋住舊 owner 提交，並展示實際的程序交錯時序。"]},{"prompt":"資料剛提交完、offset 還沒來得及提交之間，程序突然中止。","questions":["說清楚重啟後哪一步會重播，以及你要怎麼確保重播不會破壞業務不變量。"]}]},{"id":"slo","title":"用測量選擇 worker 數量","deliverable":"兩組負載 report 與選擇理由","criteria":["寫清楚 good、total 與量測的時間範圍","把 p99 延遲與 error budget burn rate 放在一起比較","提出下一個能真正區辨系統瓶頸的驗證實驗"],"reviewChallenges":[{"prompt":"輸入流量沒變，但下游服務的處理速度突然掉了一半。","questions":["先估算積壓量與恢復時間，再比較加開 worker、做限流與直接拒絕三種對策。"]},{"prompt":"整體平均延遲看起來很漂亮，卻有 1% 的工作等待超過期限。","questions":["從端到端延遲分布抓出長尾來源，並設計一個可重跑的壓測負載與改善門檻。"]}]},{"id":"rollout","title":"完成跨團隊遷移審查","deliverable":"rollout.md、incident.md 與 reviewer 回饋","criteria":["shadow、canary、切換與回退每個階段都押出 owner 與門檻數字","已經完成的工作在回退後絕對不會重複執行","明確交代成本取捨、維運負擔與後續衍生需求"],"reviewChallenges":[{"prompt":"準備接入的團隊沒辦法配合你原本排定的維護時段。","questions":["重新協商相容緩衝窗口、試點範圍與回復責任，同時交代延期帶來的代價。"],"application":"請另一位工程師照著你的操作說明實際跑一遍切換流程，記下他卡住的地方並修訂文件。"},{"prompt":"小規模試點明明過了，另一個團隊第一次正式接入時卻誤用了重試機制。","questions":["找出是契約定義還是教學說明有缺口，讓對方能自己改好並重跑演練。"],"application":"實際觀察接入者能不能自己處理失敗回應與重送請求，並定出下一次的驗收條件。"}]}]},{"id":"capstone-research-reproduction","title":"論文機制重現與原創研究實驗","subtitle":"配對 seeds、四格消融與保留測試，讓結果能被同儕反駁","level":"Senior → Frontier AI","minutes":720,"prerequisites":["熟悉可訓練的 Transformer 基礎架構","理解梯度、LayerNorm 與 AdamW 的運作","具備平均數、抽樣與信賴區間概念"],"outcomes":["重現 Pre-LN／Post-LN 的機制並交叉比較 warmup 效果","先凍結 protocol 再執行配對多 seed 實驗與保留測試","用反例、消融結果與計算成本提出下一個研究設計"],"commands":["Copy-Item starter.py learner.py","python evaluate.py --module learner --report implementation.json","python study.py --module learner --seeds 11 23 37 53 71 --steps 60 --output runs/study-a","python finalize.py --study runs/study-a --report runs/study-a/heldout.json","python test_project.py"],"references":[{"title":"Xiong et al. — On Layer Normalization in the Transformer Architecture","url":"https://proceedings.mlr.press/v119/xiong20b.html"},{"title":"Attention Is All You Need","url":"https://research.google/pubs/attention-is-all-you-need/"},{"title":"Deep RL at the Edge of the Statistical Precipice","url":"https://agarwl.github.io/rliable/"}],"exercises":[{"id":"normalization-order","title":"Jacobian 的順序","prompt":"寫出 x + F(LN(x)) 與 LN(x + F(x)) 各自對 x 的 Jacobian。","hint":"看看 residual 的 identity 路徑出現在哪裡？","answer":"Pre-LN 是 I + J_F J_LN；Post-LN 則是 J_LN(I + J_F)，矩陣乘法順序不同會直接改變深層的梯度傳遞尺度。"},{"id":"factorial","title":"拆開兩個因素","prompt":"如果只比較 pre-constant 與 post-warmup，哪一個結論會混在一起講不清楚？","hint":"這兩格之間其實同時動了哪兩件事？","answer":"normalization 位置與 warmup 效果混在一起了；必須跑完完整的 2×2 四格實驗並做同因素配對比較。"},{"id":"paired-seeds","title":"配對差的區間","prompt":"若 baseline=[10, 20, 30]、candidate=[9, 19, 29]，每個 seed 的配對差是多少？","hint":"先在同一個 seed 內部相減。","answer":"每個配對差都是 1，所以經驗配對 bootstrap 的平均值與上下界全都是 1。"},{"id":"data-leak","title":"同來源的三個版本","prompt":"同一份文件的三個改寫版本，可以直接隨機打散分到 train 與 test 嗎？","hint":"這次評估想推論的對象是全新來源，還是同一份來源的另一種寫法？","answer":"本 protocol 要評估的是泛化到新來源的能力，所以同一個 group 必須進同一個 split；驗收測試會故意把一個版本移到另一邊來抓洩漏。"},{"id":"negative-result","title":"結果與預期相反","prompt":"跑完 5 個 seed 後發現 Post-LN 有 4 次反而比較好，這時研究報告該怎麼改？","hint":"把全部 runs 完整留著，並回頭檢查機制的適用條件。","answer":"如實報告實際方向、配對差與實驗條件，並撤回原本「Pre-LN 較優」的主張；接著另外開一份新 protocol 調整 depth 或 learning rate 查明原因。"},{"id":"test-selection","title":"何時開啟 test","prompt":"靠 validation 選定了 pre-warmup 之後，打開 test 卻發現 post 看起來表現更好，可以回頭換掉 selected 嗎？","hint":"一但回頭換選擇，就等於把 test 當成調參資料在用了。","answer":"不行，這一輪必須守住 validation 的選擇；如果有新的研究假說想驗證，請開新 protocol 並換用新的確認資料。"},{"id":"compute-budget","title":"算實驗成本","prompt":"60 steps × batch 12 × length 12，總共 5 個 seeds × 4 種 configs，整場實驗共訓練了多少 tokens？","hint":"先算出單一個 run 的量，再乘上總 run 數。","answer":"單一個 run 是 8,640 tokens；20 個 runs 合計共 172,800 tokens。"},{"id":"interaction","title":"消融交互作用","prompt":"要怎麼量測 warmup 的收益會不會隨著 normalization 位置不同而改變？","hint":"比較兩邊各自的 warmup 收益差值。","answer":"逐個 seed 算出 (post-constant − post-warmup) − (pre-constant − pre-warmup)，再針對這組差中之差做區間估計。"}],"checkpoints":[{"id":"hypothesis","title":"從原文提出可反駁假說","deliverable":"hypothesis.md 與公式推導","criteria":["明確指出原論文對應的機制與章節出處","在實驗前指定主指標與會推翻假說的反例條件","交代清楚本專案任務與原論文實驗任務的差異"],"reviewChallenges":[{"prompt":"在一個原報告沒涵蓋到的網路深度設定下，跑出了完全相反的結果。","questions":["原論文的理論中哪個機制其實早就能預測這個現象？要怎麼寫出可反駁的新假說？"]},{"prompt":"評審要求把「效果比較好」這種模糊說法改成可否證的定量預測。","questions":["明確寫出比較對象、主要評估指標，以及看到什麼數字就算推翻假說。"]}]},{"id":"protocol","title":"固定資料與比較條件","deliverable":"learner.py、implementation.json 與 protocol.json","criteria":["做好來源群組隔離，絕不讓同一來源跨 split 洩漏","normalization 的前向輸出與梯度回傳皆通過檢查","配對信賴區間函式通過各項控制案例測試"],"reviewChallenges":[{"prompt":"新蒐集的資料來自同一批使用者在不同日期的紀錄，訓練集與測試集之間可能有時間關聯。","questions":["重新定義資料的切分單位，並說明你的評估究竟想推廣到哪一個群體。"]},{"prompt":"手上的計算預算突然只剩一半，原本規劃的四格實驗全部跑不完。","questions":["在保留主要比較所需控制條件的前提下，重新縮小問題並凍結新規則。"]}]},{"id":"paired-study","title":"執行完整配對實驗","deliverable":"results.json、curves.svg 與 heldout.json","criteria":["四種配置至少跑滿五個配對 seeds","每個 seed 共用相同的初始權重以及 batch／token 預算","確認是由 validation 拍板配置之後，才打開 test 計算最終分數"],"reviewChallenges":[{"prompt":"五個 seed 裡面只有一個大幅改善，但拉起來平均值還是正的。","questions":["逐一拆解配對差、不確定性區間，以及下一輪最值得投入算力的驗證實驗。"]},{"prompt":"評審另外指定了一組新 seed 與不同的網路深度，要求現場重跑。","questions":["哪些凍結條件必須沿用？失敗的 runs 與實際計算成本要怎麼完整揭露？"]}]},{"id":"ablation","title":"用消融挑戰自己的方法","deliverable":"第二份 protocol 與逐 seed 比較","criteria":["至少設計一組只改動單一變因的對照實驗","實際量出交互作用或拆掉關鍵元件後的差異","完整保留負面結果與計算成本，不報喜不報憂"],"reviewChallenges":[{"prompt":"拔掉某個元件後分數反而上升，直接推翻了你原先的機制解釋。","questions":["先提出兩個彼此競爭的可能解釋，再設計單因素實驗把它們區分開來。"]},{"prompt":"兩個單獨測試都有效的改動疊在一起後，整體反而退步了。","questions":["算出兩者的交互作用，並檢討原本的消融設計漏掉了哪一組對照。"]}]},{"id":"research-review","title":"交付可重跑的研究論證","deliverable":"研究報告、reviewer 反例與修訂","criteria":["報告裡的每一個結論都能連回具體的實驗數字","新 seed 或新 depth 能交由同儕在乾淨環境獨立重跑","清楚寫出下一個實驗要驗證的機制與停損撤回條件"],"reviewChallenges":[{"prompt":"另一位工程師換到新環境重跑，卻得到方向相反的結論。","questions":["依序排查資料切分、超參數設定與實作細節，並寫明哪些主張必須撤回或縮小適用範圍。"],"application":"請同儕自己挑一組新條件重跑並留下完整指令與原始結果，再根據這些數據修訂研究結論。"},{"prompt":"研究主管只再給下一週的算力預算，要求你決定這條線要繼續衝還是喊停。","questions":["用五分鐘講清楚目前最大的不確定性在哪裡，以及哪個實驗能換回最高資訊價值。"],"application":"請另一位研究者評估你的下一步計畫到底可不可行，保留他提出的反例與你修正後的實驗設計。"}]}]},{"id":"capstone-research-stack","title":"從 tokenizer 寫到可訓練的 Transformer","subtitle":"九個核心介面直接接進訓練、續跑與分散式實驗","level":"Senior → Staff / Research Engineer","minutes":480,"prerequisites":["已完成 ML systems 基礎實驗","熟悉 Python、矩陣運算與反向傳播","安裝 PyTorch 2.0 以上"],"outcomes":["獨立實作 BPE、資料分組、LayerNorm、因果注意力與 AdamW","驗證 KV cache、梯度、斷點續跑與不等長 token DDP 的數值一致性","完成附帶可反駁假設的 GPU／資料消融實驗"],"commands":["Copy-Item starter.py learner.py","python evaluate.py --module learner --seed 17 --report result.json","python train.py --module learner --steps 60 --output runs/first","python distributed.py --module learner --world 2 --report runs/ddp.json","python test_cuda.py"],"references":[{"title":"BPE 原始 subword 論文","url":"https://aclanthology.org/P16-1162/"},{"title":"PyTorch SDPA","url":"https://docs.pytorch.org/tutorials/intermediate/scaled_dot_product_attention_tutorial.html"},{"title":"AdamW","url":"https://docs.pytorch.org/docs/stable/generated/torch.optim.AdamW.html"},{"title":"DistributedDataParallel","url":"https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html"},{"title":"Triton fused softmax","url":"https://triton-lang.org/main/getting-started/tutorials/02-fused-softmax.html"},{"title":"NVIDIA NVRTC","url":"https://docs.nvidia.com/cuda/nvrtc/index.html"}],"exercises":[{"id":"token-boundary","title":"BPE 可以跨文件嗎","prompt":"假如訓練語料只有兩份內容都是 ab 的文件，第一次 merge 之後還能接著合併跨文件的邊界嗎？","hint":"計數器必須逐份文件單獨看 zip(tokens, tokens[1:])。","answer":"只能得出 (97, 98)→256 這一筆合併。每份文件各剩一個 token 之後就沒有相鄰 pair 了，應該直接停下來；硬把兩份文件串起來會學到假的跨文件邊界。"},{"id":"kv-offset","title":"第十個 token 的遮罩","prompt":"當 query 長度為 1、cache 裡的 key 長度累積到 10 時，cache offset 該設多少？又看得到哪些 key？","hint":"想想目前這個 query 在完整序列裡的 index 是多少？","answer":"offset=9，這個 query 能看見 key 0 到 9。要是誤用左上角的 1×10 causal mask，就只會看到 key 0。"},{"id":"ddp-tokens","title":"25 與 34 個 tokens","prompt":"兩個 ranks 各自算出 local mean loss，兩邊的有效 tokens 分別為 25 與 34，各自該乘上多少權重？","hint":"因為 DDP 會直接平均兩個梯度，所以要讓每個 token 最後拿到的權重剛好都是 1/59。","answer":"分別乘上 50/59 與 68/59，這樣合併後的總梯度剛好等於 (Σ25個梯度 + Σ34個梯度) / 59。"},{"id":"adamw","title":"把 decay 加進梯度會如何","prompt":"實作 AdamW 時如果先把 weight decay 加進 gradient 裡再去更新 m 與 v，哪一項演算法性質會變調？","hint":"想想看 decay 是不是順便混進了動量與 variance 估計？","answer":"衰減項會一起進入一階與二階動量，導致更新方向受到自適應縮放干擾。標準 AdamW 會直接對參數本身做衰減，讓 loss gradient 的動量保持乾淨獨立。"},{"id":"kernel-decision","title":"自製 kernel 什麼時候採用","prompt":"你自己寫的 softmax kernel 在 2048×1003 比框架快 15%，但在 17×31 卻慢了 40%，這時該怎麼選擇執行路徑？","hint":"評估產品真實流量的 shape 分布、呼叫比例與後續維護成本。","answer":"把效能實測結果依 shape、dtype 與硬體分段列出來，針對主要負載挑選路徑；像小列或罕見 shape 就可以退回框架內建實作。永遠先確保數值與梯度契約正確，再來比對端到端的實際收益。"}],"checkpoints":[{"id":"primitives","title":"完成九個核心介面","deliverable":"learner.py 與 primitives report","criteria":["通過 8 組獨立的數值、梯度與資料邊界測試","至少切換兩組沒用過的 seed 跑過驗證","能講清楚資料分組邏輯與 UTF-8 roundtrip 解碼細節"],"reviewChallenges":[{"prompt":"Tokenizer 撞到沒見過的字元，同時注意力層又收到全都是 padding 的輸入列。","questions":["定義每一層在邊界條件下的預期行為，並寫測試驗證輸出數值有限且遮罩沒有洩漏。"]},{"prompt":"把 softmax 輸入一口氣放大一千倍，再拿有限差分去核對梯度。","questions":["指出怎麼區分「純粹的數值精度誤差」與「公式實作寫錯」。"]}]},{"id":"training","title":"訓練並恢復同一實驗","deliverable":"checkpoint、training report 與資料規則","criteria":["訓練過程中 validation loss 確實有往下降","一口氣連訓與中途斷開續訓跑出來的參數完全對齊","只用 validation 挑選設定，拍板後才打開 test 評分"],"reviewChallenges":[{"prompt":"在更新完 optimizer 之後突然中止，接著拿同一份資料接續往下跑。","questions":["逐項核對模型參數、optimizer 動量、資料讀取位置與亂數狀態有沒有接對。"]},{"prompt":"資料集最後一個 batch 比前面小，同時又開啟了梯度累積。","questions":["要怎麼調整縮放方式，才能讓這一步的更新依然對應到相同的每樣本平均損失？"]}]},{"id":"distribution","title":"對齊多程序梯度","deliverable":"DDP report 與 token 權重推導","criteria":["拉起兩個真實程序完成 collective 通訊","每個參數的梯度都對齊單程序全 batch 基準","能清楚推導不等量有效 token 下的 scaling 權重"],"reviewChallenges":[{"prompt":"兩個 rank 分到的樣本數不相等，導致其中一個提前讀完資料。","questions":["怎麼確保兩邊的 collective 呼叫順序不會死結，同時又算對全域梯度？"]},{"prompt":"帶入完全一樣的 seed，結果單程序跟多程序跑出來的參數更新竟然不同。","questions":["循線抓出究竟是資料切分順序、reduction 歸約還是亂數狀態最先出現分歧。"]}]},{"id":"gpu","title":"量 GPU 路徑的收益","deliverable":"kernel.py、數值測試與 latency 報告","criteria":["strided 記憶體佈局、非 2 的次方寬度與極端大 logits 全數通過測試","固定 shape、dtype 與硬體環境比較中位數耗時","明確點出加速收益在什麼樣的負載條件下會消失"],"reviewChallenges":[{"prompt":"真實負載裡大多數矩陣都很小，導致自製 GPU kernel 單次算起來平均較快，整體端到端卻變慢了。","questions":["把啟動開銷、記憶體拷貝、同步等待與純計算時間拆開量測，拍板哪一條路徑才值得留在系統裡。"]},{"prompt":"故意改用非連續記憶體排列的 tensor layout，重新比對輸出正確性與效能。","questions":["檢查你的 kernel 暗中假設了哪些 strides？補上一個最小對照測試驗證。"]}]},{"id":"research-review","title":"讓同儕重跑並挑戰假說","deliverable":"report.md 與 reviewer 的反例","criteria":["全部 seeds 的實驗流程都能完整重跑","主動改變一個資料切片或模型因素來測試結論穩健度","根據實驗數據乾脆做出採用、縮小範圍或撤回的決策"],"reviewChallenges":[{"prompt":"評審換了一組 batch 與 seed 重跑，結果沒有重現你原本看到的改善幅度。","questions":["拿實際輸出的數字收斂原本的主張，並設計成本最低的下一輪驗證實驗。"],"application":"請另一位工程師從乾淨環境照著說明重跑一次，看看你的文件夠不夠讓人直接重建整個實驗。"},{"prompt":"評審要求在完全相同的 token 預算下，多拉進一個新的 baseline 對照。","questions":["怎麼確保比較基準不偏袒自己？把完整的選擇規則交給對方重跑確認。"],"application":"拿共同專案重跑出來的結果回頭檢查原結論，寫明哪些主張保留、哪些修改、哪些立刻停掉。"}]}]},{"id":"career","title":"面試與工程交付","subtitle":"挑選目標職務與難度，逐題練習技術追問；用六週實際交付作品、接受評審並完成修訂。","level":"Junior → Principal","minutes":810,"interview":true,"prerequisites":["完成至少一個本課程的工程專題","能實際執行測試，並講清楚一次程式碼修改的來龍去脈"],"outcomes":["拿真實作品說明系統的正確性、效能、故障行為與設計取捨","在面試追問下即時調整設計，並能用英文條理分明地解釋決策","完成同儕評審、修訂作品、系統交接與季度投資規劃"],"commands":[],"references":[{"title":"Google code review","url":"https://google.github.io/eng-practices/review/reviewer/looking-for.html"},{"title":"Google SRE incident response","url":"https://sre.google/workbook/incident-response/"},{"title":"OpenAI interview guide","url":"https://openai.com/interview-guide/"},{"title":"Amazon interview preparation","url":"https://amazon.jobs/content/en-gb/how-we-hire/interview-prep/software-development-topics"},{"title":"PyTorch DDP","url":"https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html"},{"title":"Google SRE Implementing SLOs","url":"https://sre.google/workbook/implementing-slos/"},{"title":"Google SRE Error Budget Policy","url":"https://sre.google/workbook/error-budget-policy/"}],"exercises":[{"id":"payment-retry","title":"付款成功，但回應遺失","minutes":40,"prompt":"請設計一套付款 API。客戶端送出請求後遇上逾時而重送，同一筆付款甚至可能同時抵達兩個服務副本。請說明你的 API 契約、資料庫交易邊界、事件發送機制與對帳方式。","hint":"將「請求是否重複」、「款項是否已經移動」與「事件是否確實送出」這三件事，各自追蹤到資料庫的持久化狀態。","answer":"透過業務操作的 idempotency key 辨識同一筆付款，搭配資料庫唯一約束與交易把處理狀態及結果存下來；如果同一個 key 帶入不同內容，就直接回報衝突。扣款異動與 outbox 事件必須在同一個交易內提交，下游消費者則依據事件 ID 去重。當回應封包遺失、客戶端重送時，直接讀回先前保存的結果；若外部金流仍卡在未知狀態，就保留 pending 狀態並主動查詢對帳，絕不直接重扣一次。最後還得補上異常對帳與人工處理入口，並實測並行重送、行程中止、重複事件與補償流程。","followups":["跨區域網路斷線期間如果仍要繼續接受付款，哪一項系統行為必須加以限制？","資料庫交易已經提交，但 outbox worker 中途當掉，系統該怎麼恢復？","idempotency key 只保存一天夠嗎？這個保留期限該怎麼從業務重送窗口推導出來？"],"role":"swe","level":"senior"},{"id":"serving-incident","title":"LLM 服務突然變慢","minutes":40,"prompt":"在 RPS 沒有明顯變化的情況下，P99 延遲從 2 秒飆升到 15 秒，GPU 使用率跟著拉高，但成功率目前還沒往下掉。你只有 15 分鐘把使用者等待時間壓下來，請列出排查與處置順序。","hint":"RPS 沒變不代表工作量沒變，記得回頭檢查輸入與輸出 token 長度、排隊時間、批次大小、模型版本與下游依賴。","answer":"立刻把耗時拆解成 queue time、prefill、decode 與下游等待，同時比對近期的版本發布、token 長度分布與批次大小變化。接著限制系統可承受的 token 總工作量與排隊期限，必要時壓低輸出長度上限、暫緩低優先任務，或直接回復成舊版模型。恢復與否要看端到端有效請求的延遲與錯誤預算消耗；在找出真正瓶頸前，不要盲目把副本數或 batch size 翻倍。處置穩定後，記得持續觀察重試流量與積壓變化，並找時間用固定工作負載重現這次問題。","followups":["如果長請求只占流量的 5%，卻吃掉 60% 的 token 運算量，要怎麼定義系統公平性？","切回舊版模型雖然能止血，卻會拉低回答品質，這個取捨該由誰拍板？","在決定擴充 GPU 之前，你要怎麼估算一小時內實際能換來多少改善效益？"],"role":"ml-infra","level":"senior"},{"id":"research-review","title":"準確率變好，該發布嗎？","minutes":35,"prompt":"新的檢索流程在 500 題評估集上多答對了 12 題。不過團隊已經拿這 500 題反覆調參一個月，而且新版的延遲還增加了 40%。請規劃下一個能真正支持發布決策的實驗。","hint":"留意樣本是怎麼一路影響調參過程的；要把品質提升的代價和不同使用者切片放在一起看。","answer":"原本這 500 題已經參與過調參，不能再拿來當最終依據，必須另行準備一批全新保留測試資料，並事先訂好主要指標、關鍵失敗切片與發布門檻。評估時要用同一批樣本做配對比較，看清楚究竟哪些題目變好、哪些反而退步，並附上不確定性區間。接著透過消融實驗把檢索、重排與 prompt 改動分開來測，確認改善究竟來自哪一環；同時按真實長度分布量測 P50、P95、P99 延遲、token 成本與吞吐量。小流量試點期間密切盯著線上失敗與拒答率，上線前就要把擴大發布與立刻回復的條件一併訂死。","followups":["如果預算只夠再人工標註 100 題，你會怎麼設計抽樣策略？","整體平均分數提升了，但少數語系的表現明顯退步，這時候該怎麼做決策？","如果五個隨機種子裡只有一個變好，下一輪的實驗預算該怎麼分配？"],"role":"research","level":"senior"},{"id":"english-decision","title":"English technical deep dive","minutes":15,"prompt":"Explain a performance decision from your project in English. Describe the workload, the invariant you preserved, the evidence, and a tradeoff. Use your actual measurements.","hint":"Use five short parts: context, constraint, decision, evidence, next experiment.","answer":"A strong explanation identifies the bottleneck and names a competing option. For example: “I chose a bounded queue because downstream capacity was fixed. Extra workers increased waiting time in our test. Admission reduced timeouts at the cost of more immediate rejections. I would measure the retry traffic before expanding the rollout.” Replace the example with your own conditions and measurements.","followups":["Why did you reject the alternative?","The workload is ten times larger. Which assumption breaks first?","How would you explain the same choice to a product manager?"],"role":"general","level":"all"},{"id":"disagreement","title":"意見不同時，怎麼推動決策？","minutes":15,"prompt":"請挑選一個你親身參與過的技術分歧案例。用 STAR 架構說明背景、你的責任、具體行動與最終結果，讓評審清楚聽出哪一步是由你推動的。","hint":"先把雙方真正存在分歧的假設找出來，再說明你如何設計驗證把問題攤開。","answer":"有力的回答會把雙方主張各自成立的條件講清楚，交代你補上了什麼數據或實驗、決策最後如何拍板，以及事後有沒有需要回頭修正。結果完全可以是「最後決定放棄我原本的方案」，只要你能說出是哪一項具體證據改變了判斷。面對追問時，點出如果重來一次你會把哪一個關鍵動作提早做。","followups":["如果請當時立場不同的同事來描述這件事，他的說法會跟你有哪裡不一樣？","假如當時離上線只剩兩天，你會怎麼把這場決策縮小到來得及落地？","事後你怎麼確認團隊真的照著這個決定執行下去？"],"role":"general","level":"staff"},{"id":"principal-investment","title":"共用平台值得做嗎？","minutes":25,"prompt":"有三個團隊想整併一套共用推論平台。平台開發估計需要 12 個工程師週，各組遷移需要 4 個工程師週；預計完成後每週可省下 18 小時維運工時。請寫出投資評估、試點設計與停止條件，並說明如果實際採用率只有一半、每週節省工時也跟著減半時該怎麼調整。","hint":"從工時回收期算起，再把線上事故風險、產品交付速度與跨組採用成本一起放進決策天平。","answer":"前期總投入為 16×40 = 640 小時；如果每週確實能省下 18 小時，大約 35.6 週可以回本，但要是採用率砍半、每週只省 9 小時，回本時間就會拖長到約 71.1 週。實務上應該先挑一個團隊做小範圍試點，實際量測接入花費的天數、部署與回復流程有沒有變順，以及真正省下了多少維運工時。一旦發現共用介面反而讓另外兩組維護成本大增，就必須果斷縮小共用層範圍或停止繼續擴張。整份季度計畫要清楚壓上負責人、試點期限、擴大條件與退出成本。","followups":["產品團隊突然要求兩週內就要上線，你會優先砍掉平台裡的哪一部分功能？","第一組試用後說非常好用，第二組卻遲遲不願採用；你會優先驗證哪一件事？","如果這一季線上事故數變多了，但整體開發速度也確實加快，下一季預算該怎麼決定？"],"role":"general","level":"principal"},{"id":"burst-admission","title":"Senior：尖峰九十秒，佇列該放多大？","role":"swe","level":"senior","minutes":35,"prompt":"服務平常穩定處理每秒 2,400 件請求；遇到尖峰時會湧入每秒 3,000 件並持續 90 秒，之後降回每秒 1,800 件。起始沒有任何積壓，每件排隊資料占 2 KiB，而產品最多只允許排隊等待四秒。請估算完全不拒絕時的積壓量、記憶體占用與恢復時間，再設計一套 admission control。","hint":"累積速率取決於「到達率減去處理率」，而且進入恢復期時依然會有新請求進來。試著從四秒排隊預算反推佇列最多能收幾件。","answer":"在理想定速模型下，90 秒尖峰共會累積 (3000-2400)×90 = 54,000 件請求，占掉 105.47 MiB 記憶體，這批積壓大約相當於 22.5 秒的處理量。流量回落到 1,800 件/秒後，系統每秒只能淨消化 600 件，需要整整 90 秒才能清完。既然產品只給四秒排隊預算，佇列上限就只能容納約 2400×4 = 9,600 件；流量在第 16 秒就會頂到上限，接下來的 74 秒每秒必須拒絕 600 件，累計拒絕 44,400 件。實際動手做時，還得搭配每件任務的 deadline 與即時處理速率來判斷，不能把滿佇列一律收進來放到逾時。接著比較明確拒絕、低優先降級與預留容量三種做法，並驗證客戶端會不會因為重試而把流量放大；一旦系統容量往下掉，入場額度也要同步縮減，已經過期的任務更要在占用昂貴資源前及早退出。","followups":["如果下游依賴故障導致處理率掉到每秒 1,200 件，哪一項指標會最早觸發降載？請重算四秒內還能容納多少工作量。","客戶端一收到拒絕回應就立刻重送三次。請設計重試契約與驗證實驗，證明新策略真的能壓低有效請求的端到端失敗率。","VIP 任務絕對不能被一般流量卡死，但也不能無上限把資源吃光。請比較保留容量與加權公平佇列兩種設計。","同樣維持 3,000 RPS，但如果單筆請求的處理成本突然變成五倍，入場預算該改用哪一種可量測的工作單位來算？"],"followupAnswers":["處理率砍半後，同樣四秒的排隊預算只剩 4,800 件；如果佇列裡這時還堆著 9,600 件，必須立刻停止接收新請求或優先拒絕低優先任務，再依 deadline 清理已經來不及處理的積壓。觸發降載時要盯著實際可完成工作量與最老任務等待時間，不能只看 CPU 使用率。","介面設計上要給出明確的可重試狀態碼、Retry-After 標頭或帶有隨機分散（jitter）的指數退避，同時設定總重試次數與截止期限；實驗時分別量測原始請求與包含重試在內的總嘗試次數，確認流量放大倍數確實下降且有效任務完成率提升。","保留容量能給出最簡單的下界保證，但空閒時容易浪費資源；加權公平佇列則能在各類別之間共享閒置容量，但必須設定好每類的最大占用上限。驗證時建議同時跑「VIP 瞬間突發」與「一般流量長期常駐」兩種負載來對比。","可以改按預估的 CPU 時間、資料位元組數、token 消耗量或下游昂貴操作次數來計算成本預算，再拿實際執行成本定期回頭校正估算值。一旦單件成本分布劇烈變動，單看 RPS 已經無法準確對應系統的真實飽和點。"]},{"id":"slo-budget-release","title":"Senior：錯誤率恢復了，今天還能發布嗎？","role":"swe","level":"senior","minutes":30,"prompt":"最近七天系統累積了一百萬次有效請求，成功率 SLO 定在 99.9%，先前已經失敗了 250 次。今天有一段三十分鐘的異常期間，每分鐘湧入 1,000 次請求、失敗率 2%（這段流量也包含在一百萬次總量裡）。請計算目前還剩多少錯誤預算，再決定今天能不能發布一項高風險的資料結構變更。","hint":"錯誤預算是整個滾動窗口內可接受的總失敗次數；算出今天這場事故額外吃掉多少額度後，再回頭檢視剩餘餘額與近期消耗速度。","answer":"七天窗口總共容許 1,000,000 × 0.001 = 1,000 次失敗。今天這場事故消耗了 30 × 1,000 × 0.02 = 600 次，加上先前已經用掉的 250 次合計 850 次，整個窗口只剩 150 次（也就是 15%）的額度，而且事故期間的錯誤率高達目標容許率的二十倍。這時候合理的做法是延後高風險資料變更，先把已知的失敗路徑修乾淨；如果這個變更本身正是為了直接修復這起事故，就得拿「維持現況」與「小範圍發布」的預期風險來權衡，並壓好即時停止與回復的門檻。動手前得先跟產品及服務負責人對齊同一套錯誤預算政策，確保大家用的都是同一個有效請求定義。表面成功率恢復後，別忘了再確認排隊等待、重試次數、有效結果與延遲，免得 HTTP 200 掩蓋了根本沒做完的工作。","followups":["事後發現這場事故裡有 400 次失敗其實是政策明確排除的測試流量。請重新計算剩餘預算，並解釋為什麼分母也必須跟著調整。","雖然總體成功率已經達標，卻有 5% 的使用者足足等了三十秒。你會補上哪一個使用者旅程的 SLI？","產品團隊堅持今天一定要發布，因為明天有大型行銷活動。請提出「小流量試點」、「功能縮減」與「延後發布」三個選項，並說明各自該由誰來做決定。","同類型的微幅事故幾乎每週重複上演，但單次都剛好沒撞到停止門檻。下一季你會怎麼安排修復工作並驗證改善成效？"],"followupAnswers":["剔除這 400 筆測試失敗後，總分母降為 999,600、有效失敗為 450 次，按比例算出的預算上限為 999.6 次、剩餘 549.6 次；如果團隊規定採用整數失敗門檻，容許上限就是 999 次，尚餘 549 次。最重要的是排除規則必須事先寫死且口徑一致，絕不能事後才挑掉不利的樣本。","把「在使用者期望期限內交付有效結果」定義為 good event，並對成功請求額外設定延遲目標。監控時要拆開看不同使用者旅程與關鍵切片，確保背景非同步工作也按實際完成狀態計算，而不是一收到伺服器回覆就當成成功。","選擇小流量試點必須具備快速回復機制與足夠細緻的觀測；功能縮減則是只保留活動非用不可的核心流程；延後發布則要把商業活動損失與系統可靠性代價攤開來比。這三個選項應由服務負責人與產品負責人依照事前約定的錯誤預算政策共同選擇，並各自承擔相應結果。","按整個季度裡同類事件累積消耗的錯誤預算與工程恢復工時來排序，優先挑出能消除主要使用者衝擊的修復項目，替每一項指派明確 owner、完成期限與重現演練；改動上線後，在相同時間窗口下對比錯誤預算消耗趨勢是否有真正降下來。"]},{"id":"migration-cdc-cutover","title":"Staff：五億筆資料遷移，寫入一刻不能停","role":"swe","level":"staff","minutes":45,"prompt":"舊資料庫裡有五億筆資料，backfill 速度是每秒兩萬筆，而線上持續寫入維持在每秒兩千筆。新庫在 backfill 完成後，每秒最多能套用兩萬五千筆變更。請估算新庫最早何時能追平舊庫，並設計快照、變更日誌、切流與回復流程——期間必須妥善處理刪除、重送以及亂序更新。","hint":"動手搬資料前，必須先把快照所對應的日誌基準位置固定下來；計算追平速度時，別忘了扣掉仍在持續湧入的新變更。","answer":"backfill 五億筆資料需要 500,000,000 / 20,000 = 25,000 秒，約 6 小時 56 分 40 秒；這段期間又會累積大約 5,000 萬筆新變更。之後新庫的淨追平速率為 25,000 − 2,000 = 23,000 筆/秒，還得再追約 2,174 秒（約 36 分 14 秒），所以理想狀況下的總耗時約 7 小時 32 分 54 秒。架構上一定要讓快照跟起始日誌位置嚴格對齊，並靠每筆資料的單調遞增版本號來套用更新與刪除標記（tombstone），防止較慢的 backfill 或重送訊息蓋掉更新的值與刪除紀錄。變更事件可以在 backfill 結束後依序 replay，也可以並行套用再交給版本號比對擋關。切流前要同時檢查業務不變量、複製落後量與代表性查詢，並先經過 shadow read 驗證再分批把讀取流量切過去。如果需要回復，必須確保新庫寫入的資料在舊庫也表達得出來或能逆向回放，並事先明定出現資料分歧時由誰出面處理。","followups":["變更日誌目前只保留六小時，但 backfill 跑完就將近七小時了。你會選擇延長日誌保留、改做分段快照，還是重建整條流程？請順便估算磁碟代價。","如果同一筆資料先被刪除，後來又用完全相同的 ID 重新建立，版本號與 tombstone 要怎麼分辨這是一個全新的生命週期？","新版資料模型加了舊庫無法表達的新欄位，結果切流後才抓到嚴重錯誤。回復契約應該在發布流程的哪一個階段先處理掉？","財務、數據分析與線上服務三個團隊對「切流成功」的定義都不一樣。請寫出一份共同驗收標準，並列出各組必須各自簽認的差異檢查。"],"followupAnswers":["六小時只留得下大約 4,320 萬筆新增變更，撐不到整段 backfill 結束。最快的方法是把保留時間拉長到超過「backfill 時間＋追平時間＋故障緩衝餘裕」，新增的磁碟成本就用「單筆事件平均 bytes × 每秒事件數 × 保留秒數」來算。萬一儲存空間受限沒辦法拉長保留，就把資料切段做快照，每一段各自對齊自己的日誌起始位置來追平。","必須使用跨越重建後依然單調遞增的版本號，或是把明確的物件 generation 編號跟版本號綁在一起；屬於舊 generation 的刪除 tombstone 絕對不能拿來砍掉新建立的生命週期。測試時一定要跑過「delete → recreate → 晚到的舊 update」這組順序。","在開始寫入新格式之前，就得先部署兩邊都能讀懂的相容層或可逆轉換邏輯，確認無誤後才逐步開啟新欄位寫入。一旦新資料已經產生不可逆的狀態，切出問題時就不能硬切回舊邏輯，而要改採 forward fix，或至少保留讀取新資料的相容路徑。","共同驗收可以看「已提交資料完整度、版本號單調性與複製落後上限」；在此之上，財務組還要核對帳務不變量、分析組確認聚合口徑與時間範圍、線上服務組則驗證讀己之寫（read-your-writes）與查詢延遲。每個團隊具體的核對指令與停止門檻都必須直接寫進切流計畫裡。"]},{"id":"revocation-streaming","title":"Staff：回答還在串流，文件權限被撤銷","role":"ml-infra","level":"staff","minutes":40,"prompt":"線上 RAG 系統有五個服務副本，向量索引每十五分鐘更新一次。產品要求當文件權限被撤銷時，必須在一秒內停止任何新的敏感資料揭露，而單次回答最長會串流三十秒。請設計檢索、重排、生成與串流各個階段的授權檢查時點，並說明當權限服務短暫連不上時系統該怎麼反應。","hint":"索引資料的新鮮度要求與授權撤銷的生效期限完全是兩回事。從拿到第一個候選文件一路追到最後一個送出的 chunk，標出每一個可能不小心沿用舊權限的角落。","answer":"候選向量索引可以容忍稍舊一點的內容，但能進到排序清單與送入模型的每一份文件，都必須經過有效授權驗證。開始生成回答前要先核對文件與權限版本號；進入最長三十秒的串流期後，還必須透過即時撤銷通知或極短有效期的本地授權，讓五個副本都能在一秒期限內切斷後續 chunk。這寶貴的一秒預算必須妥善切分給事件傳播、版本確認與輸出緩衝區，而且輸出端要能直接丟棄已經生成但還沒送出網卡的內容。實作上可選「強一致授權查詢搭配小批次查驗」，或是「推送撤銷訊息搭配短效期本地授權」，兩者在系統吞吐量與故障行為上的取捨截然不同。一旦發現權限狀態超過允許時效卻連不上權限服務，就應該寧可暫停受保護內容的輸出，等連線恢復並重新取得授權後再繼續。測試時務必覆蓋檢索前、生成中與發送前撤銷三種時機，同時模擬其中一個副本漏收通知、斷線重連以及撤銷後重試的情境。","followups":["模型都已經讀過敏感的 context 了，這時候只把最後顯示的引用連結拿掉夠嗎？請指出生成與輸出端需要取消到什麼程度。","權限服務目前最多只能承受現在十分之一的 QPS。比較批次查驗、短租約與推送訂閱三種方案，在降壓同時怎麼繼續守住一秒期限？","如果接下來要支援離線使用的客戶端，哪些產品行為必須重新定義？這項變更該由誰拍板接受？","萬一其中一個服務副本的系統時鐘慢了兩秒，要怎麼避免只靠本機絕對時間去誤判授權還沒過期？"],"followupAnswers":["絕對不夠，因為敏感文字在模型內部已經會影響後續生成的每一個 token。收到撤銷時必須立刻取消相關的生成任務，把緩衝區裡還沒送出的輸出 buffer 清空並直接中斷該次回答；至於已經送出到使用端畫面的內容如何處理，則依產品安全契約執行，不能只刪掉引用連結交差。","批次核對能減少網路往返次數，短租約可以省下每個 chunk 都去查授權的開銷，推送訂閱則能加速失效通知。設計時用「最大傳播延遲＋租約剩餘時間＋輸出緩衝延遲」來推導總上界，只要服務失聯時間超過這個有效期限，就立即暫停所有受保護內容的輸出。","離線客戶端一旦斷網就收不到即時撤銷通知，產品上必須改選「到期即自動鎖定的短授權」、限制離線可下載的內容範圍，或明確公告離線撤銷的生效上限。這類改變使用者體驗與資料安全邊界的契約，必須由產品負責人與資料安全負責人一起拍板。","應該改用經過服務端確認的短有效期搭配單調遞增的經過時間（monotonic clock），或直接請授權服務驗證版本號與租約；如果非用絕對時間不可，就把系統允許的最大時鐘偏差直接從期限裡扣除。測試時除了正常同步，更要專門測時鐘偏差、機器休眠喚醒與斷線重連。"]},{"id":"uneven-ddp-gradient","title":"Research：兩張卡都正常，合起來的梯度卻錯了","role":"research","level":"senior","minutes":40,"prompt":"兩個 DDP rank 各自使用 local mean loss 訓練。rank 0 分到兩個有效 token，某個參數的平均梯度是 4；rank 1 分到六個有效 token，同一個參數的平均梯度是 10。底層 collective 會直接對兩個 rank 的梯度取平均。請算出實際發生的更新量與正確的 token-level mean gradient，並推導修正公式。","hint":"每個有效 token 理應分到完全相同的權重。先把全體有效 token 的梯度總和寫出來，再看 DDP 額外幫你除以了幾個 rank。","answer":"DDP 直接取平均會算出 (4+10)/2 = 7，但正確的 token-level 平均應該是 (2×4+6×10)/8 = 8.5。既然 DDP 會在同步後把兩個 rank 的梯度相加除以 world_size，各 rank 在計算 local mean loss 時就必須先乘上 world_size × local_valid_tokens / global_valid_tokens；換算下來 rank 0 與 rank 1 的權重分別是 0.5 與 1.5，平均後剛好是 (2+15)/2 = 8.5。另一種等價寫法是直接算 local sum loss，再統一乘上 world_size / global_valid_tokens。要注意這裡的 global_valid_tokens 必須涵蓋這整個 optimizer step 底下的所有 rank 以及累積的 microbatch，而且 padding token 絕對不能算進去。驗證時可以把隨機層關掉或固定種子，拿「單一行程一次吃進同一批有效 token」的更新結果當基準，逐項比對梯度與更新後的參數。最後測試務必涵蓋不等長序列、某 rank 零有效 token、gradient accumulation 以及從 checkpoint 恢復續訓。","followups":["假設一個 step 累積兩個 microbatch，有效 token 數分別是 8 與 2。如果直接把兩個 microbatch 的平均梯度再平均會出什麼錯？請推導整個 optimizer step 的正確分母。","遇到某一個 rank 剛好分配到零個有效 token 時，它還需要參與哪些 collective 通訊？又要怎麼維持與其他 rank 完全相同的運算次序？","訓練到一半某個 rank 發生 OOM，如果只讓那個 rank 重跑自己的 batch、其他 rank 卻已經更新了參數，會出什麼事？請列出哪些狀態必須綁在一起恢復。","改成 mixed precision 搭配 gradient clipping 之後，clipping 應該在什麼尺度下、哪一個同步階段執行？要怎麼用固定資料驗證它完全正確？"],"followupAnswers":["每個 microbatch 各自先除一次平均，會讓只有 2 個 token 的小批次拿到過大的權重。正確做法是在整個 optimizer step 期間只累加 loss sum 與有效 token 總數，最後再依全域有效 token 分母統一縮放梯度；如果架構上沒辦法預先知道總數，就必須在參數更新前對累加結果做一致的重縮放。","即使某個 rank 沒有任何有效 token，仍要建立一個仍舊連在模型計算圖上的零值 loss，按照完全相同的順序參與梯度同步與 token 數量統計的 collective。如果出現極端情況、所有 rank 的總有效 token 都為零，大家就必須同步跳過這一次 optimizer step 並一致處理 learning rate scheduler。","一旦只重跑單一 rank，各卡之間的模型參數與資料讀取進度就會徹底分歧。出錯時必須從同一個已提交的 checkpoint 把模型權重、optimizer 狀態、scheduler、loss scaler、資料讀取游標與隨機數狀態全部一起恢復，並重放還沒跑完的全域 step。","順序上要先完成正確的 token 權重縮放、梯度同步以及 loss-scaler 的 unscale，接著再對各卡完全一致的全域梯度做 clipping，最後才執行 optimizer step。驗證時要拿單一行程的結果來比對更新後的參數，並涵蓋「有觸發裁切」、「沒觸發裁切」以及「梯度溢位跳步」三種案例。"]},{"id":"group-leakage-evaluation","title":"Research：測試分數很好，文件版本洩漏了答案","role":"research","level":"staff","minutes":40,"prompt":"資料集裡有一百份原始文件，每份各自衍生出十個內容近似的版本。有位工程師沒注意到版本關聯，把每一版獨立用 80%/20% 的機率隨機切進 train 與 test。請算出同一個來源同時出現在訓練與測試兩邊的機率，並重新設計切分方式與兩個模型的比較實驗——這輪評估預算最多只能人工標註兩百題。","hint":"必須讓同一份來源與它的所有衍生版本完全落在同一邊，才不會跨切分洩漏。同時想想看，如果兩百題測試集裡有大半來自同一份文件，這個分數還剩多少獨立參考價值？","answer":"一個來源的十個版本同時跨進 train 與 test 的機率高達 1 − 0.8^10 − 0.2^10，大約是 89.26%。修正做法是必須以「原始文件及其所有衍生版本」作為群組單位來切分；如果上線後是要預測未來的內容，還得再沿時間軸切分，並清掉跨時間區段的近似複本。接著把訓練、調參與最終保留評估各自拆出互不重疊的來源群組；手上的兩百題標註預算則依照關鍵使用情境與重要失敗切片分層抽樣，並事前寫死主要評估指標與最小值得發布的改善幅度。比較兩個模型時拿同一組題目做配對比較，看清楚改善與退步各落在哪一類題型；計算不確定性區間時也要以「來源群組」為抽樣單位，避免把同一份文件改寫出的十題當成十份獨立證據。等模型挑選完全定案後再跑一次最終保留集，並把延遲、執行成本與拒答率一起放進發布報告。","followups":["如果資料裡的版本來源標籤本身就不可靠，手上只有 URL、時間戳記與文字內容片段，你要怎麼人工抽查分組品質並修正切分？","模型整體平均提升了 3%，但某個罕見語系卻退步了 20%。要怎麼定義分層的發布或回復門檻，而不只是盯著總平均看？","同一個模型連換五個隨機種子分數都提高了，但事後發現資料切分依然存在洩漏。這時候下一筆實驗預算最該花在哪裡？","這兩百題測試集已經被研究團隊反覆翻看過太多次。要怎麼重新建立乾淨的保留測試集，過去哪些歷史結論又必須重跑驗證？"],"followupAnswers":["可以先利用 URL 網域、路徑相似度與內容指紋建立候選群組，再人工抽查有沒有近似版本被拆到不同組、或是無關來源被誤併成同一組；補齊能人工解釋的關聯規則後按群組重新切分。每次群組規則修正後，測試集也必須重新抽取並記錄抽樣理由。","替每個重要的語言與任務切片先訂下最低品質底線；如果只有部分語言受損，可以只對通過門檻的語系或任務開通新版，其餘流量繼續路由給舊模型並隨時保留回復能力。判定某個切片的退步是否足以擋下發布時，還要同步檢查該切片的樣本數夠不夠與實際錯例的嚴重度。","當務之急是立刻修復資料切分邏輯、清掉來源重疊並重建乾淨的保留來源集。多跑幾個隨機種子頂多只能檢查訓練過程的隨機波動，繼續在同一份洩漏資料上重複跑分，完全無法證明模型面對新來源時的真正泛化能力。","從完全沒參與過調參的新來源以及新的時間區段重新抽樣，並把題目與評估腳本事前固定下來。所有當初依靠舊測試集挑出來的模型與設定，都必須在新的乾淨保留集上全部重跑一次，重新比較成本與實際效果後再定案。"]},{"id":"kv-capacity-budget","title":"ML Infra：KV cache 把副本撐爆了","role":"ml-infra","level":"senior","minutes":40,"prompt":"某個模型共有 32 層、8 個 KV heads、每個 head dimension 為 128，K 與 V 都使用 2 bytes 儲存，單一序列最長保留 4,096 個 token。扣除模型權重與其他工作區之後，GPU 上還剩下 12 GiB 可用空間，其中 2 GiB 必須留作約定的安全餘裕。請算出每條序列的 KV cache 大小與系統最多能同時容納幾條序列，再據此設計 admission 與排程策略。","hint":"計算時別忘了 K 和 V 各占一份，而且題目給的是 KV head 數，不要拿 query head 數來乘。設計入場控制時，得同時把輸入長度與「還沒生成出來的輸出 token」算進去。","answer":"每個 token 消耗的 KV cache 為 2×32×8×128×2 = 131,072 bytes，也就是 128 KiB；換成 4,096 個 token 的完整序列就是 512 MiB。扣除 2 GiB 安全餘裕後，剩下的 10 GiB 在最大長度假設下理論上可容納 20 條序列。實作上可以依據每個請求的最大輸入加輸出長度做固定預留，也可以採用動態分頁配置並訂好明確的中止或排隊條件——動態配置平常利用率較高，但一旦大量長輸出請求同時湧入，還是會互相搶爆記憶體。這些容量算式只是候選配置的起點，上線前一定要實測實際的 allocator 行為、分頁碎片浪費與共享 prefix 的節省量來校正。排程層另外需要壓住單步的 prefill 總工作量與 decode 等待時間，並持續監控各租戶的 time-to-first-token、每 token 延遲、請求取消後的記憶體釋放狀況以及峰值占用。","followups":["如果把模型的 KV heads 改成 4 個、其他條件維持不變，容量會變成多少？除了記憶體變省，模型品質與實際吞吐量還要驗證哪些項目？","線上有一半的序列只有 256 個 token，但少數請求會一路長到 32,768 個 token。請比較「固定預留」、「分頁配置」與「長短請求分流」這三種策略的優劣。","客戶端取消請求後，GPU 記憶體監控卻沒有立刻往下掉。你要怎麼區分這到底是「還被引用的 KV block」、「allocator cache」還是「真正的記憶體洩漏」？","新版模型更新讓 prefill 速度變快一倍，但 decode 速度卻慢了 20%。哪一種工作負載會因此受惠，小範圍試點又該怎麼抽樣評估？"],"followupAnswers":["KV heads 減半後，單條 4,096 token 序列降為 256 MiB，同樣 10 GiB 預算理論上可以容納 40 條。不過這屬於模型架構改動，上線前必須重新驗證模型品質、數值穩定度、底層 kernel 支援度與實測吞吐量，不能光憑容量翻倍就直接推論服務速度也跟著翻倍。","固定預留最容易算出安全上界，但對大量的 256 token 短請求極度浪費；分頁配置能大幅降低碎片並按需成長，不過得嚴格控制最壞情況下的總 token 數以免被長請求同時打爆；長短分流則能有效保護短請求的低延遲，代價是兩邊的空餘容量比較難互相借用。","先盤點目前還在執行中的請求數與實際被引用的 KV block 數量，再對比框架層的 allocated 與 reserved 記憶體以及行程總用量。請求取消後，allocator 本來就會暫時留著快取供後續重用；只有當反覆取消請求時，活躍配置量與實際占用仍持續單調往上爬，才代表真的有沒釋放乾淨的引用洩漏。","「長 prompt、短輸出」的工作負載主要由 prefill 主導，會明顯受惠；相反地，「短 prompt、長輸出」的請求則會被 decode 退步拖慢。試點時應該依照線上真實的輸入輸出長度分布與租戶切片來抽樣，同時對照首 token 延遲、每 token 延遲、總請求耗時與單位成本，分階段小心驗證。"]},{"id":"platform-boundaries","title":"Principal：三個團隊要共用平台，誰的需求先妥協？","role":"ml-infra","level":"principal","minutes":40,"prompt":"公司裡三個團隊打算整併出一套共用資料平台：付款服務要求已確認的扣款必須立刻查得到，且 P99 延遲小於 80 ms；離線訓練可以接受一小時的資料落後，但每天要吞下 40 TB；RAG 系統則要求文件權限撤銷在一秒內生效。這一季你手上有十二個工程師週的預算。請畫出共用邊界、試點計畫、資源配置與停止條件，並說明如果其中一組拒絕採用該怎麼處理。","hint":"先找出三組人真正能共用的基礎契約，再把彼此衝突的資料時效與故障容忍度拆開；別把「同一平台」硬做成一顆誰都改不動的單體。","answer":"共用層應該聚焦在統一的身分驗證、資料契約、可追蹤事件格式與維運操作標準，底層儲存與讀取路徑則讓各團隊依自己的延遲和一致性需求分開選擇。舉例來說，付款服務繼續走強一致交易與對帳來確保扣款結果；離線訓練走高吞吐量、可重放的批次管線；RAG 的授權檢查則走符合一秒生效期限的專用路徑。手上的十二個工程師週，可以先把四週投入一個具有代表性的跨組試點、兩週補齊接入與回復工具，剩下六週再依試點成果決定往哪裡加碼。這只是一個供團隊評審的起案，正式拍板前還要比對各組的接入工時、故障波及範圍、使用者指標與長期維護負擔。如果某個團隊拒絕採用，請對方一起跑一個真實整合案例，攤開來看是介面缺了關鍵能力還是真的毫無收益；只要發現共用層帶來的成本高於可量測的淨收益，就果斷縮小平台邊界並停止強制遷移。","followups":["管理層要求在今年底前把所有舊儲存系統全部關掉。請提出分階段的退出路線圖，並寫明每個階段還必須保留哪些恢復能力。","剛剛試點成功的團隊，流量只有另外兩組的百分之一。在決定全面擴大採用前，必須先補做哪一項容量與故障實驗？","這套平台最後發現只省下很少的維運工時，卻讓新模型上線速度快了一大截。你要怎麼定義並量化這項商業價值？","負責平台開發的兩位資深工程師即將離職。哪些系統責任、介面邊界與維運操作能力必須優先交接，又該怎麼驗證接手的人真的做得來？"],"followupAnswers":["必須把資料契約對齊、雙寫或寫入相容層、各個消費端逐一切換，以及停止舊系統寫入切分成明確階段，而且每一階段都得綁好對帳核對與回復期限。務必確認所有仍依賴舊儲存的讀取端都已經切換到替代路徑，才能踏進不可逆的關機步驟。","應該拿實際流量的等比例負載與極端偏斜尖峰來重播，並主動注入單一副本掛掉、分區斷線與依賴服務故障，觀察排隊累積、權限一秒生效期限與恢復耗時——尤其要測試共用元件出事時，會不會把三個團隊一次全部拖下水。","可以用「模型開發完成到實際承受線上流量的交付時間」、「部署成功率」、「出事後的回復耗時」以及「每次新接入耗費的工程師工時」來衡量，並拿過去類似複雜度的發布紀錄作對照，把平台效益直接扣回實際的產品交付速度。","直接讓接手者獨立動手完成一次新服務接入、一次故障恢復與一次版本回復，原作者在旁邊只負責觀察並記下卡住的地方。把盤點出來的系統權責、問題升級路徑與可執行的救火指令全部補進交接手冊，再依照演練結果重新安排剩餘的工程預算。"]},{"id":"incident-leadership","title":"Staff：事故現場有兩個合理但衝突的修法","role":"swe","level":"staff","minutes":30,"prompt":"新版本發布後，端到端請求逾時率從 0.2% 驟升到 8%；然而服務本身只回報了 0.3% 的錯誤率，現場只看到資料庫連線池已經塞滿。工程師甲主張立刻把 worker 數量加倍，工程師乙則主張馬上回復舊版本。你手邊有這兩位工程師與二十分鐘時間，請安排處置分工、驗證方式與對外溝通，並說明什麼時候該推翻原本的決定。","hint":"先追清楚請求到底卡在哪一段等待。把「止血降低影響」與「追查根本原因」拆給不同人做，並確保同一時間只做一個可觀測的調整。","answer":"第一步先看端到端請求成功率以及佇列、資料庫連線的等待時間來確認影響範圍，同時把事故指揮與對產品團隊溝通的角色集中在同一個人身上。接著馬上分工：第一位工程師負責追查新版是不是增加了額外查詢、拉長了交易持有時間或占住連線；另一位則立刻準備已經驗證過資料相容性的回復路徑，並同步調降入場流量、提前取消已過期的請求。在資料庫連線池已經塞滿的情況下盲目加倍 worker，只會讓更多請求擠進來搶連線、把排隊時間拉更長，所以當下應優先用可回復的小改動壓低真實負載。只要版本與資料格式相容且新版本高度可疑，就先果斷回復舊版，緊盯逾時率與積壓有沒有跟著下降；萬一回復會破壞剛寫入的新格式資料，就改用功能開關停用新路徑或直接限流。整個過程維持一次只驗證一個主要改動、定時向團隊同步狀態，等服務恢復正常後再用相同的工作負載重現根因並補齊測試。","followups":["版本回復之後，服務自身的錯誤率確實降下來了，但端到端使用者依然還在逾時。接下來應該立刻檢查哪幾段排隊、重試或快取狀態？","堅持要查根因的工程師甲正好是該模組的原作者，認為沒找到證據前不該輕易回復。你要怎麼透過時間期限與共同驗收門檻推動決策？","萬一這起事故剛好發生在你自己主導的發布上，請用一段具體的行為題回答，說明你的責任歸屬、當場做的取捨以及事後的流程修正。","交班時刻到了，另一組團隊進來接手值班，你只剩五分鐘可以交接。哪幾項目前狀態、已做變更、下一步動作與停止條件絕對不能漏？"],"followupAnswers":["這時要追查下游依賴的等待時間、客戶端是否還在瘋狂重試、先前累積下來的佇列積壓，以及快取失效造成的穿透流量；數據上必須把「原始請求」和「包含重試的總嘗試次數」拆開來看。服務內部的錯誤率下降只是第一步，一定要確認端到端請求完成率與等待時間都真正恢復才算結案。","可以提出一個有明確時間盒（time-boxed）的小實驗：在確保資料相容且可回復的前提下，先切一小部分流量回舊版，直接比對兩邊的等待時間與資料庫連線持有時間。讓雙方用事前同意的使用者影響門檻來拍板止血，並承諾等服務恢復後再回頭繼續深挖根因。","回答必須清楚點出當初你放行了什麼變更、哪一項關鍵假設後來證實錯了、事故當下你做了什麼把影響壓下來，以及事後怎麼把這個失敗條件補進自動化測試或發布流程。全程拿實際影響數據與後續重演測試結果來說明改善，不要把責任推給『有人操作失誤』。","交接必須包含這幾項：目前對使用者的實際影響、已經發布或停用的版本與設定開關、即時監控儀表板連結、已經排除的假設清單、下一個要執行的單一動作、何時該停止或回復的明確門檻，以及各相關聯絡人；最後記得請接手的人當場覆述一次他準備做的第一步。"]}],"checkpoints":[{"id":"brief","title":"第 1 週：問題與基準","deliverable":"挑選一個可執行的專題並重現核心問題，交付一頁需求說明、資料流圖、實際執行輸出與成功條件。","criteria":["說清楚受影響的使用者，以及必須維持不變的系統行為","讓另一位工程師照著相同指令就能重現問題","列出規模估算、成本假設與最可能推翻目前方案的關鍵假設"]},{"id":"implementation","title":"第 2 週：實作與 code review","deliverable":"交付可執行的修正程式、能攔住原問題的自動化測試，以及一段說明設計取捨的 PR 描述。","criteria":["原本的錯誤能讓新增測試失敗，修正後轉為通過","測試涵蓋空輸入、錯誤路徑與核心邊界條件","根據至少一則具體的審閱意見修改程式並完成修訂"]},{"id":"failure","title":"第 3 週：故障與恢復","deliverable":"主動注入一種行程中止、網路異常、佇列塞滿或資料品質故障，並整理出時間線、使用者影響與恢復指令。","criteria":["驗證故障發生前後的系統不變量依然成立","從使用者真正看得到的結果判斷系統是否已經恢復","回復流程必須納入積壓請求與重試潮帶來的第二波負載"]},{"id":"experiment","title":"第 4 週：效能與消融","deliverable":"在相同工作負載下比較兩種實作方案，附上量測環境、輸出結果、圖表或表格與成本分析。","criteria":["寫明資料切分方式、工作負載與可重跑驗證步驟","同時比較正確性、延遲表現、資源消耗與執行成本","指出結論成立的邊界範圍，以及出現何種結果會改變決定"]},{"id":"adoption","title":"第 5 週：採用與評審","deliverable":"讓另一位工程師直接照著 README 操作，把對方卡住的步驟與評審意見轉化成具體修正。","criteria":["評審者手上拿得到可執行專案與明確的驗收條件","回饋意見能精準指到作品的具體位置與實際行為","附上修訂後成果，以及下一輪仍待驗證的項目清單"]},{"id":"handover","title":"第 6 週：交接與技術深談","deliverable":"整理出維運操作手冊、五分鐘口頭展示與英文技術說明，並提出下一季的投資、採用與停止條件。","criteria":["另一位工程師光靠這份手冊就能完成部署、操作與恢復","能現場接住三個「限制條件改變」的進階追問","季度投資計畫明確包含成本、負責人、試點對象與退出條件"]}]}]};
 (function(root){
   'use strict';
   const fmt=(value,places=6)=>Number(value).toFixed(places).replace(/\.?0+$/,'');
@@ -41,10 +41,10 @@ window.EngineeringData={"course":"sd","modules":[{"id":"raft-kv","title":"三行
       for(const key of ['x','q','p','z'])set(key,fmt(g[key]));
       for(const key of ['dx','dq','dp','dz'])set(key,step?fmt(g[key]):'—');
       const messages=[
-        `x=${x}，q=${fmt(g.q)}，p=${fmt(g.p)}，z=${fmt(g.z)}。反向還沒開始。`,
-        '從 z 的梯度 1 開始：加法把 1 傳給 q，也把 1 傳給 p。',
-        `p=q×x：q 再收到 x=${x}，累積為 ${fmt(g.dq)}；x 先收到 q=${fmt(g.q)}。`,
-        `q=x²：x 再收到 ${fmt(g.dq)}×${fmt(2*x)}=${fmt(g.dq*2*x)}。兩條路相加，dz/dx=${fmt(g.dx)}。`
+        `x=${x}，q=${fmt(g.q)}，p=${fmt(g.p)}，z=${fmt(g.z)}，目前還沒開始反向傳播。`,
+        '從 z 的梯度 1 開始往回傳：加法節點把 1 分別傳給 q 和 p。',
+        `經過 p=q×x 時，q 收到 x=${x} 並累積成 ${fmt(g.dq)}，x 則先收到 q=${fmt(g.q)}。`,
+        `再經過 q=x²，x 收到 ${fmt(g.dq)}×${fmt(2*x)}=${fmt(g.dq*2*x)}；兩條路徑相加後，dz/dx=${fmt(g.dx)}。`
       ];
       result.textContent=messages[step];
       scene.querySelectorAll('[data-cv-step]').forEach(button=>button.disabled=(step===0&&button.dataset.cvStep==='-1')||(step===3&&button.dataset.cvStep==='1'));
@@ -52,26 +52,26 @@ window.EngineeringData={"course":"sd","modules":[{"id":"raft-kv","title":"三行
       const n0=num('n0'),n1=num('n1'),g=weighted(n0,n1);
       set('n0',n0);set('n1',n1);set('total',g.total);set('correct',fmt(g.correct));set('naive',fmt(g.naive));
       scene.querySelectorAll('[data-cv-token]').forEach(cell=>{const [rank,index]=cell.dataset.cvToken.split(',').map(Number);cell.setAttribute('class',index<(rank?n1:n0)?'cv-filled':'cv-neutral');});
-      result.textContent=`各 rank 的 mean gradient 固定為 2、8。直接平均得到 ${fmt(g.naive)}；按 ${n0}+${n1} 個 tokens 加權得到 ${fmt(g.correct)}。local loss 乘 ${2*n0}/${g.total}、${2*n1}/${g.total} 後，DDP 再除以 2，每個 token 的權重都是 1/${g.total}。`;
+      result.textContent=`兩個 rank 的平均梯度固定為 2 和 8。直接平均會得到 ${fmt(g.naive)}；改按 ${n0}+${n1} 個 token 加權後才是 ${fmt(g.correct)}。把 local loss 分別乘上 ${2*n0}/${g.total} 與 ${2*n1}/${g.total}，DDP 再除以 2，就能讓每個 token 的權重都是 1/${g.total}。`;
     }else if(kind==='pages'){
       const step=num('step'),p=pages(step);
       scene.querySelectorAll('[data-cv-cell]').forEach(el=>{const [page,offset]=el.dataset.cvCell.split(',').map(Number);el.textContent=p.cells[page][offset];});
       scene.querySelectorAll('[data-cv-page]').forEach(el=>el.setAttribute('class',p.free.includes(Number(el.dataset.cvPage))?'cv-neutral':'cv-filled'));
       set('mapA','['+p.mapA.join(', ')+']');set('mapB','['+p.mapB.join(', ')+']');set('lengthA',p.a);set('lengthB',p.b);
-      const actions=['A 有 5 個 tokens，B 有 4 個 tokens。','A 追加第 6 個 token：填滿實體頁 2，不配置新頁。','A 追加第 7 個 token：邏輯頁 2 映射到新配置的實體頁 4。','取消 B：歸還實體頁 1、3，A 的資料與位置完全不變。'];
+      const actions=['一開始 A 有 5 個 token，B 有 4 個 token。','A 新增第 6 個 token：直接填滿實體頁 2，不需要配置新頁。','A 新增第 7 個 token：邏輯頁 2 對應到新配置的實體頁 4。','取消 B 之後會釋放實體頁 1、3，A 的資料與所在位置完全不動。'];
       result.textContent=actions[step]+`目前可用頁：[${p.free.join(', ')}]。`;
       scene.querySelectorAll('[data-cv-step]').forEach(button=>button.disabled=(step===0&&button.dataset.cvStep==='-1')||(step===3&&button.dataset.cvStep==='1'));
     }else if(kind==='attention'){
       const position=num('position'),wrong=field('wrong').checked,a=attention(position,wrong);
       scene.querySelectorAll('[data-cv-attention]').forEach(cell=>{const [row,col]=cell.dataset.cvAttention.split(',').map(Number);cell.setAttribute('class',row===position?(a.keys.includes(col)?'cv-dark':'cv-alert'):col<=row?'cv-filled':'cv-neutral');});
       set('query',position);set('context',fmt(a.context));
-      result.textContent=`query 位置 ${position}，讀取 key [${a.keys.join(', ')}]。有效 scores 都是 0，機率各為 1/${a.keys.length}，context=${fmt(a.context)}。`+(wrong?`完整前向此列應得到 ${fmt(a.expected)}；左上角遮罩漏掉了 cache offset。`:'改動未來的 value 不會影響這一列。');
+      result.textContent=`目前 query 在位置 ${position}，會讀取 key [${a.keys.join(', ')}]。由於有效分數都是 0，注意力權重各佔 1/${a.keys.length}，算出的 context=${fmt(a.context)}。`+(wrong?`若跑完整前向傳播，這一列應得到 ${fmt(a.expected)}；這裡因為只套了左上角遮罩而漏掉 cache offset。`:'修改未來位置的 value 也不會影響這一列的結果。');
     }else if(kind==='dpo'){
       const gap=num('gap'),beta=num('beta'),d=dpo(gap,beta);
       set('gap',fmt(gap));set('margin',fmt(d.margin));set('loss',fmt(d.loss));set('gradient',fmt(d.chosenGradient));
       scene.querySelector('[data-cv-policy-dot]').setAttribute('cx',160+60*gap);
       scene.querySelector('[data-cv-policy-gap]').setAttribute('x2',160+60*gap);
-      result.textContent=`policy 差=${fmt(gap)}，reference 差=−0.5，β=${fmt(beta)}。margin=${fmt(d.margin)}，loss=${fmt(d.loss)}，chosen gradient=${fmt(d.chosenGradient)}。`+(gap===-.5?'policy 與 reference 的偏好相同，loss=log 2，梯度仍會推高 chosen。':'梯度下降沿負梯度方向更新，增加 chosen 相對 rejected 的 log probability。');
+      result.textContent=`policy 差值為 ${fmt(gap)}、reference 差值為 −0.5、β=${fmt(beta)}。算出的 margin=${fmt(d.margin)}，loss=${fmt(d.loss)}，chosen gradient=${fmt(d.chosenGradient)}。`+(gap===-.5?'此時 policy 與 reference 的偏好完全相同，loss=log 2，但梯度依然會把 chosen 往上推。':'梯度下降會沿著負梯度方向更新，拉開 chosen 相對 rejected 的對數機率差距。');
     }
     const title=scene.querySelector('svg title');if(title&&result)title.textContent=result.textContent;
   }
@@ -180,10 +180,10 @@ window.EngineeringData={"course":"sd","modules":[{"id":"raft-kv","title":"三行
   }
   function refund(action = 'query') {
     const choices = {
-      query:{refunds:1,status:'Succeeded',reply:'查到 op-42 的既有退款結果，任務完成。'},
-      same:{refunds:1,status:'Succeeded',reply:'支付服務辨認出同一個 op-42 與相同參數，回傳原結果。'},
-      new:{refunds:2,status:'重複退款',reply:'op-43 被視為另一筆業務意圖，支付服務再退款一次。'},
-      cancel:{refunds:1,status:'已提交',reply:'款項已送出。停止後續步驟，向使用者回報已完成的退款；需要追回時另走補償流程。'}
+      query:{refunds:1,status:'Succeeded',reply:'查到 op-42 原先的退款結果，確認已成功，任務直接結束。'},
+      same:{refunds:1,status:'Succeeded',reply:'支付服務認出是同一組 op-42 與相同參數，直接回傳先前的退款結果。'},
+      new:{refunds:2,status:'重複退款',reply:'op-43 會被當成另一筆全新的退款意圖，支付服務因此多退了一次款。'},
+      cancel:{refunds:1,status:'已提交',reply:'款項已經發出去了。這時應該停下後續動作、向使用者回報退款已完成；如果這筆款不該退，得另外走補償流程追回。'}
     };
     if (!choices[action]) throw new Error('請選擇恢復動作。');
     return {action,...choices[action]};
@@ -200,10 +200,10 @@ window.EngineeringData={"course":"sd","modules":[{"id":"raft-kv","title":"三行
     const demand = 1e6*10/86400*5, replicas = scenario==='gpu' ? 29 : 42;
     const admitted = Math.min(demand,replicas*6000*.7/300);
     const cases = {
-      normal:{focus:'serve',label:'正常請求',decision:'依目前授權讀取證據，再送到固定版本的模型。',check:'request ID 串起引用、模型版本與完整回覆。'},
-      gpu:{focus:'serve',label:'失去 30% GPU',decision:'29 個存活 replicas 先保留 30% 餘裕；約 406 RPS 可進入原模型池，約 173 RPS 延後或轉交已驗證路由。',check:'比對已接受、延後與拒收的請求數，以及 TTFT。'},
-      acl:{focus:'retrieve',label:'索引尚未同步撤權',decision:'取原文時擋住已撤銷的文件，從其餘授權證據回答；證據不足時回覆缺少資料。',check:'新送入模型的 context 不含撤權文件。'},
-      tool:{focus:'tool',label:'退款回應遺失',decision:'以原 op-42 查詢支付結果，再補寫 task state；回覆既有退款結果。',check:'外部退款數仍為 1，任務可恢復為 Succeeded。'}
+      normal:{focus:'serve',label:'正常請求',decision:'先驗證目前權限再讀取參考資料，接著送到固定版本的模型推論。',check:'用同一個 request ID 把引用來源、模型版本與完整回覆串起來追蹤。'},
+      gpu:{focus:'serve',label:'失去 30% GPU',decision:'存活的 29 個 replicas 一樣得留 30% 容量緩衝；大約 406 RPS 能繼續進原本的模型池，剩下的 173 RPS 則延後處理或導向備援路由。',check:'盯緊被接受、延後與拒收的請求比例，並確認 TTFT 沒有飄移。'},
+      acl:{focus:'retrieve',label:'索引尚未同步撤權',decision:'抓取原文時直接攔下權限已撤銷的文件，改從其他有權限的段落回答；要是證據不夠，就直接回覆缺少資料。',check:'確認最後送進模型的 context 裡沒有任何已撤權文件。'},
+      tool:{focus:'tool',label:'退款回應遺失',decision:'拿原本的 op-42 去查支付狀態，查到後補寫回 task state，再把既有退款結果回給使用者。',check:'外部實際退款筆數維持 1 筆，任務也能順利恢復成 Succeeded。'}
     };
     return {scenario,demand,replicas,admitted,...cases[scenario]};
   }
@@ -242,7 +242,7 @@ window.EngineeringData={"course":"sd","modules":[{"id":"raft-kv","title":"三行
     });
     const bottom=42+Math.ceil(8/cols)*(cellH+12);
     body+=text(0,bottom+10,`每組 ${r.perReplica} GPU · ${r.dp} 組完整模型`,'av-svg-small');
-    return svgFrame('parallelism',w,bottom+32,'TP、PP、DP 如何分配八張 GPU',`模型有八層，每組模型由${r.tp}個張量切片和${r.pp}個階段構成，${r.dp}組處理不同資料。`,body);
+    return svgFrame('parallelism',w,bottom+32,'TP、PP、DP 怎麼分配這八張 GPU',`模型共八層，每組模型切出 ${r.tp} 份張量切片與 ${r.pp} 個階段，共 ${r.dp} 組各自處理不同批次資料。`,body);
   }
   function pipelineDiagram(r,w) {
     const narrow=w<480,left=narrow?32:58,top=56,cw=(w-left-4)/r.slots,ch=34;
@@ -251,7 +251,7 @@ window.EngineeringData={"course":"sd","modules":[{"id":"raft-kv","title":"三行
     r.cells.forEach((row,i)=>{body+=text(left-8,top+i*(ch+8)+22,`S${i+1}`,'av-svg-small','end');
       row.forEach((batch,j)=>{body+=box(left+j*cw,top+i*(ch+8),cw-3,ch,batch?'av-svg-active':'av-svg-empty');if(batch)body+=text(left+(j+.5)*cw-1,top+i*(ch+8)+22,cw>=24?`m${batch}`:batch,'av-svg-small','middle');});});
     body+=text(0,top+r.stages*(ch+8)+18,'實格＝microbatch；虛線空格＝等待','av-svg-small');
-    return svgFrame('pipeline',w,top+r.stages*(ch+8)+38,'Microbatch 填滿四個 pipeline stages',`${r.microbatches}個microbatches經過${r.stages}個等速stage，共${r.slots}個時間格，利用率${percent(r.utilization)}。`,body);
+    return svgFrame('pipeline',w,top+r.stages*(ch+8)+38,'Microbatch 如何跑過四個 pipeline stages',`${r.microbatches} 個 microbatches 經過 ${r.stages} 個等速 stage，總共 ${r.slots} 個時間格，GPU 利用率為 ${percent(r.utilization)}。`,body);
   }
   function tokenDiagram(r,w) {
     const left=14,right=w-14, span=right-left, x=t=>left+t/Math.max(r.end,1)*span;
@@ -261,7 +261,7 @@ window.EngineeringData={"course":"sd","modules":[{"id":"raft-kv","title":"三行
     const ty=281;body+=line(left,ty,right,ty);
     r.emissions.forEach((time,i)=>{body+=dot(x(time),ty,'av-svg-compare');if(i===0||i===r.tokens-1)body+=text(x(time),ty+(i===0?-15:25),`${i===0?'首':'末'} token ${time} ms`,'av-svg-small',i===0?'end':'end');});
     body+=text(left,ty+25,'0 ms','av-svg-small');
-    return svgFrame('tokens',w,329,'Prefill 與 Decode 的時間線',`首token於${r.ttft}毫秒送出，${r.tokens}個輸出token在${r.end}毫秒完成。`,body);
+    return svgFrame('tokens',w,329,'Prefill 到 Decode 的時間軸',`第一個 token 在 ${r.ttft} 毫秒送出，總共 ${r.tokens} 個輸出 token 於 ${r.end} 毫秒全部完成。`,body);
   }
   function pagesDiagram(r,w) {
     const small=w<480,cols=small?3:6,gap=8,bw=(w-gap*(cols-1))/cols;
@@ -276,7 +276,7 @@ window.EngineeringData={"course":"sd","modules":[{"id":"raft-kv","title":"三行
     r.refs.forEach((refs,i)=>{const x=(i%cols)*(bw+gap),y=239+Math.floor(i/cols)*77;
       body+=box(x,y,bw,65,refs?(i===2?'av-svg-compare':'av-svg-active'):'av-svg-empty')+text(x+bw/2,y+23,`P${i}`,'av-svg-strong','middle')+text(x+bw/2,y+46,refs?`引用 ${refs}`:'可用','av-svg-small','middle');
     });
-    return svgFrame('pages',w,239+Math.ceil(6/cols)*77,'分頁式 KV 的邏輯與實體對照',`A映射${r.aMap.join(',')}，B映射${r.bMap.join(',')}，共${r.blocks}個實體block；P2引用數${r.refs[2]}。`,body);
+    return svgFrame('pages',w,239+Math.ceil(6/cols)*77,'分頁式 KV 的邏輯與實體對照',`A 對應 ${r.aMap.join(',')}，B 對應 ${r.bMap.join(',')}，共${r.blocks}個實體block；P2 目前有 ${r.refs[2]} 個引用。`,body);
   }
   function retrievalDiagram(r,w) {
     const small=w<480,rowH=small?80:64;
@@ -288,12 +288,12 @@ window.EngineeringData={"course":"sd","modules":[{"id":"raft-kv","title":"三行
       else body+=text(w-12,y+24,row.reason,'av-svg-small','end');
       if(!small)body+=text(12,y+46,'剩餘 '+row.remaining+' tokens','av-svg-small');
     });
-    return svgFrame('retrieval',w,40+5*rowH,'有授權且放得下的證據才會進入 context',`總預算${r.budget}，選入${r.selected.map(row=>row.id).join('、')}，剩餘${r.remaining}tokens。`,body);
+    return svgFrame('retrieval',w,40+5*rowH,'同時通過授權與預算檢查的證據才會送進 context',`總預算 ${r.budget} tokens，最終選入 ${r.selected.map(row=>row.id).join('、')||'無'}，還剩 ${r.remaining} tokens。`,body);
   }
   function refundDiagram(r,w) {
     const bw=w,steps=[['持久任務狀態','op-42 · Running'],['支付服務已提交','退款 1 筆；回應遺失'],['恢復動作',({query:'查詢 op-42',same:'重送 op-42',new:'改送 op-43',cancel:'取消任務'})[r.action]],['對外結果',`${r.status} · 退款 ${r.refunds} 筆`]];
     let body='';steps.forEach(([title,detail],i)=>{const y=i*91;body+=box(0,y,bw,68,i===3&&r.refunds>1?'av-svg-warning':i===2?'av-svg-compare':'av-svg-active')+text(14,y+25,title,'av-svg-strong')+text(14,y+49,detail,'av-svg-small');if(i<3)body+=arrow(w/2,y+70,w/2,y+87);});
-    return svgFrame('refund',w,354,'退款提交後失去回應的恢復路徑',r.reply,body);
+    return svgFrame('refund',w,354,'退款送出卻沒收到回應時的恢復路徑',r.reply,body);
   }
   function pairedDiagram(r,w) {
     const left=w<480?54:100,top=59,cw=(w-left-12)/2,ch=95;
@@ -301,7 +301,7 @@ window.EngineeringData={"course":"sd","modules":[{"id":"raft-kv","title":"三行
     body+=text(left-8,top+50,'舊版對','av-svg-small','end')+text(left-8,top+ch+58,'舊版錯','av-svg-small','end');
     [[r.both,'都答對',''],[r.loss,'退步','av-svg-warning'],[r.gain,'改善','av-svg-active'],[r.neither,'都答錯','']].forEach(([count,label,cls],i)=>{const x=left+(i%2)*cw,y=top+Math.floor(i/2)*(ch+8);body+=box(x,y,cw-8,ch,cls)+text(x+(cw-8)/2,y+41,count,'av-svg-number','middle')+text(x+(cw-8)/2,y+68,label,'av-svg-small','middle');});
     body+=text(left,top+2*(ch+8)+21,`淨改善 = ${r.gain} − ${r.loss} = ${r.gain-r.loss} 題`,'av-svg-small');
-    return svgFrame('paired',w,top+2*(ch+8)+45,'配對評估的四格結果',`改善${r.gain}題，退步${r.loss}題，成功率差${fmt(r.delta)}個百分點。`,body);
+    return svgFrame('paired',w,top+2*(ch+8)+45,'同一批題目配對評估的四格對照',`總計改善 ${r.gain} 題、退步 ${r.loss} 題，整體成功率差 ${fmt(r.delta)} 個百分點。`,body);
   }
   function fanoutDiagram(r,w) {
     const left=44,right=w-16,top=36,bottom=229,x=n=>left+(n-1)/99*(right-left),y=p=>bottom-p*(bottom-top);
@@ -311,7 +311,7 @@ window.EngineeringData={"course":"sd","modules":[{"id":"raft-kv","title":"三行
     body+=`<path d="${Array.from({length:100},(_,i)=>(i?'L':'M')+x(i+1)+','+y((r.timely/100)**(i+1))).join(' ')}" class="av-svg-curve"/>`;
     body+=line(x(r.shards),y(r.all),x(r.shards),bottom,'av-svg-dashed')+dot(x(r.shards),y(r.all));
     body+=text(right,top+18,`${r.shards} shards：${percent(r.all)}`,'av-svg-small','end')+text((left+right)/2,bottom+48,'同時等候的 shards','av-svg-small','middle');
-    return svgFrame('fanout',w,290,'Fan-out 對尾端延遲的放大',`每個shard準時機率${r.timely}%，各shard獨立時，等齊${r.shards}個的準時機率${percent(r.all)}。`,body);
+    return svgFrame('fanout',w,290,'Fan-out 如何放大尾端延遲',`每個 shard 準時機率為 ${r.timely}%，彼此獨立時，等齊 ${r.shards} 個 shards 的準時機率只剩 ${percent(r.all)}。`,body);
   }
   function architectureDiagram(r,w) {
     const small=w<520, gap=16,bw=small?w:(w-2*gap)/3;
@@ -330,93 +330,93 @@ window.EngineeringData={"course":"sd","modules":[{"id":"raft-kv","title":"三行
   const definitions = {
     'feature-time': {
       chapter:17, title:'10:04 重播，10:00 的特徵會改變嗎？',
-      intro:'A 在 09:58 已可讀，B 要到 10:03 才到達。現在重建的是 10:00 那次預測；執行查詢的時間可以往後移，預測當下能知道的事仍固定在 10:00。',
+      intro:'事件 A 在 09:58 就寫進系統可以讀取了，事件 B 則拖到 10:03 才送達。我們現在要重建 10:00 那一次的預測特徵；就算重播查詢的時間已經來到 10:04，系統在 10:00 當下看得到的資料依然得凍結在那一刻。',
       fields:[select('replay','重播時間',4,[[0,'10:00'],[4,'10:04']]),select('rule','篩選條件','available',[['available','發生時間＋可讀時間'],['event','只看發生時間']])],
       question:'預測：五分鐘特徵會計入幾筆事件？', unit:'筆',
-      calculate(v){const r=visibleFeatures(Number(v.replay),v.rule);return {...r,answer:r.count,metrics:[metric('計入事件',r.records.filter(e=>e.used).map(e=>e.id).join('、')||'無'),metric('特徵計數',r.count)],explanation:r.count===2?'B 在預測後才到達。只看發生時間會把它回填進 10:00，離線特徵因此從 1 變成 2。':'10:00 已可用的只有 A。B 尚未到達，C 尚未發生；回到歷史時間重播時仍得到 1。'};},
-      draw:featureDiagram, worked:'在 (09:55, 10:00] 內發生，且 available_at ≤ 10:00：只有 A。到了 10:04，若僅篩 event_time，就會把 B 也算進去。',
+      calculate(v){const r=visibleFeatures(Number(v.replay),v.rule);return {...r,answer:r.count,metrics:[metric('計入事件',r.records.filter(e=>e.used).map(e=>e.id).join('、')||'無'),metric('特徵計數',r.count)],explanation:r.count===2?'B 是在 10:00 預測之後才送達系統的。如果只篩選發生時間，重播時就會把 B 誤塞回 10:00 的紀錄裡，導致離線特徵計數從 1 筆變成 2 筆。':'在 10:00 當下已經到達且可讀的只有 A；B 那時候還沒送達，C 甚至還沒發生。所以就算 10:04 回頭重播，算出來還是 1 筆。'};},
+      draw:featureDiagram, worked:'在 (09:55, 10:00] 之間發生、而且 available_at 不晚於 10:00 的只有 A。到了 10:04 重播時，要是只檢查 event_time，已經遲到的 B 就會偷偷混進這筆歷史特徵裡。',
       source:['Feast：point-in-time joins','https://docs.feast.dev/getting-started/concepts/point-in-time-joins']
     },
     parallelism:{
       chapter:18,title:'同樣八張 GPU，切的是資料、矩陣還是層？',
-      intro:'把模型縮成八層、80 GB 權重來看。DP 每組複製完整模型，TP 把同一層的矩陣切開，PP 把不同層交給不同 stage。混合配置的每一格都帶著三個座標。',
+      intro:'把模型想成八層、共 80 GB 權重。DP 會讓每組各自保留一份完整模型；TP 是把同一層的矩陣切開分給多張卡；PP 則是把不同層交給不同 stage 接力。採用混合配置時，每張 GPU 都會對應到這三個維度的座標。',
       fields:[select('mode','八張 GPU 的分工','hybrid',[['hybrid','TP 2 × PP 2 × DP 2'],['dp','純 DP：8 組資料'],['tp','純 TP：8 份矩陣切片'],['pp','純 PP：8 個層階段']])],
       question:'預測：每張 GPU 持有幾 GB 權重？',unit:'GB',
-      calculate(v){const r=parallelism(v.mode);return {...r,answer:r.perRankWeights,metrics:[metric('每組完整模型',r.perReplica+' GPU'),metric('資料 replicas',r.dp),metric('每卡權重',r.perRankWeights+' GB')],explanation:`80 ÷ (TP ${r.tp} × PP ${r.pp}) = ${r.perRankWeights} GB。DP 的 ${r.dp} 組保留相同的模型切片，各自處理不同資料，再同步對應梯度。這裡只算均分後的權重；optimizer、activation 與通訊 buffer 接著另加。`};},
-      draw:parallelDiagram,worked:'混合配置 TP=2、PP=2、DP=2，共八張卡。每組完整模型用四張卡，共兩組資料。每卡持有 80/(2×2)=20 GB 權重；DP 不再把這 20 GB 分成兩半。',
+      calculate(v){const r=parallelism(v.mode);return {...r,answer:r.perRankWeights,metrics:[metric('每組完整模型',r.perReplica+' GPU'),metric('資料 replicas',r.dp),metric('每卡權重',r.perRankWeights+' GB')],explanation:`80 ÷ (TP ${r.tp} × PP ${r.pp}) = ${r.perRankWeights} GB。DP 這 ${r.dp} 組持有相同的模型切分方式，各自讀進不同批次的資料運算，最後再同步梯度。這裡算的只是均分後的模型權重，實際上還得另加 optimizer state、activation 與通訊 buffer 的記憶體。`};},
+      draw:parallelDiagram,worked:'以 TP=2、PP=2、DP=2 的八卡配置來說，一組完整模型需要 4 張卡，總共開出 2 組並行處理資料。每張卡分到 80 ÷ (2×2) = 20 GB 權重；DP 負責複製這套切片來跑不同資料，不會把單卡上的 20 GB 再切半。',
       source:['PyTorch：Tensor Parallelism','https://docs.pytorch.org/docs/stable/distributed.tensor.parallel.html']
     },
     pipeline:{
       chapter:18,title:'把 microbatch 一格一格排進 pipeline',
-      intro:'下面只走一次 forward，四個 stage 各花一個時間格，忽略通訊時間。m1 先進 S1，下一格移到 S2；同時 S1 接手 m2。第一批填管線、最後一批排空時都會留下空格。',
+      intro:'這裡先單純走一次 forward，假設四個 stage 各花一個時間格、且忽略通訊開銷。m1 先進 S1，下一格往下交給 S2，同時讓 S1 接手 m2。因為開頭得等前面填滿、結尾得等最後一批跑完，管線頭尾都會空出等待的氣泡格。',
       fields:[select('microbatches','Microbatches',4,[[2,'2'],[4,'4'],[8,'8']])],
       question:'預測：GPU 時間格的利用率約多少？',unit:'%',
-      calculate(v){const r=pipeline(Number(v.microbatches));return {...r,answer:100*r.utilization,metrics:[metric('全部時間格',r.slots),metric('有效 GPU 格數',r.microbatches*r.stages),metric('利用率',percent(r.utilization))],explanation:`${r.microbatches} 批 × 4 stages，共 ${r.microbatches*4} 個工作格；四張卡各經過 ${r.slots} 格，利用率為 ${r.microbatches*4}/(4×${r.slots}) = ${percent(r.utilization)}。增加 microbatch 可攤薄填空成本；完整訓練排程還要加入 backward 與 activation 壽命。`};},
-      draw:pipelineDiagram,worked:'四批需要 4+4−1=7 個時間格。工作量為 4×4=16 格，可用量為 4×7=28 格，利用率 57.1%。八批時變成 8/11=72.7%。',
+      calculate(v){const r=pipeline(Number(v.microbatches));return {...r,answer:100*r.utilization,metrics:[metric('全部時間格',r.slots),metric('有效 GPU 格數',r.microbatches*r.stages),metric('利用率',percent(r.utilization))],explanation:`${r.microbatches} 個 microbatches 走完 4 個 stages，總共花了 ${r.microbatches*4} 個有效工作格；四張卡各自歷經 ${r.slots} 個時間格，算下來的硬體利用率就是 ${r.microbatches*4}/(4×${r.slots}) = ${percent(r.utilization)}。多切幾個 microbatch 能把頭尾等待的浪費攤薄，不過真實訓練還得把 backward 排程和 activation 的記憶體佔用時間算進來。`};},
+      draw:pipelineDiagram,worked:'四個 microbatches 走過四個 stage，需要 4+4−1=7 個時間格。實際工作量是 4×4=16 格，總可用格數是 4×7=28 格，利用率為 57.1%；如果把 microbatch 增到八批，利用率就會拉高到 8/11 = 72.7%。',
       source:['PyTorch：Pipeline Parallelism','https://docs.pytorch.org/tutorials/intermediate/pipelining_tutorial.html']
     },
     tokens:{
       chapter:19,title:'第一個 token 到了，回答還剩多少時間？',
-      intro:'這組示例固定 tokenize 20 ms、prefill 480 ms。Prefill 的最後一個位置產生第一個輸出 token；之後每多輸出一個 token，才多付一次 decode 間隔。拖長排隊會把整條輸出時間線一起往右推。',
+      intro:'這組示範把 tokenize 固定成 20 ms、prefill 固定成 480 ms。Prefill 算完最後一個位置時會吐出第一個輸出 token；之後每多生成一個字，才需要多花一次 decode 間隔。要是排隊時間拉長，整條輸出時間軸就會跟著一起往右平移。',
       fields:[number('queue','排隊時間（ms）',100,0,500,50),select('tokens','輸出 tokens',6,[[1,'1'],[6,'6'],[12,'12']]),number('tpot','後續間隔（ms）',30,10,100,10)],
       question:'預測：最後一個 token 在幾 ms 出現？',unit:'ms',
-      calculate(v){const r=tokenTimeline(v.queue,Number(v.tokens),v.tpot);return {...r,answer:r.end,metrics:[metric('TTFT',r.ttft+' ms'),metric('後續間隔',r.tpot===null?'單 token，無間隔':r.tpot+' ms'),metric('E2E',r.end+' ms')],explanation:`TTFT = ${v.queue}+20+480 = ${r.ttft} ms。${r.tokens===1?'只輸出一個 token，所以 E2E 就是 TTFT，TPOT 沒有分母。':`共 ${r.tokens} 個輸出只有 ${r.tokens-1} 個後續間隔，E2E = ${r.ttft}+${r.tokens-1}×${v.tpot} = ${r.end} ms。`}`};},
-      draw:tokenDiagram,worked:'預設 TTFT=100+20+480=600 ms。六個 token 出現在 600、630、660、690、720、750 ms，E2E=750 ms。把六個間隔全加上，會多算一次 30 ms。',
+      calculate(v){const r=tokenTimeline(v.queue,Number(v.tokens),v.tpot);return {...r,answer:r.end,metrics:[metric('TTFT',r.ttft+' ms'),metric('後續間隔',r.tpot===null?'單 token，無間隔':r.tpot+' ms'),metric('E2E',r.end+' ms')],explanation:`TTFT = ${v.queue}+20+480 = ${r.ttft} ms。${r.tokens===1?'這次只輸出一個 token，所以總耗時 E2E 就等於 TTFT，沒有後續間隔可以算 TPOT。':`總共生成 ${r.tokens} 個字，中間其實只有 ${r.tokens-1} 段 decode 間隔，因此 E2E = ${r.ttft}+${r.tokens-1}×${v.tpot} = ${r.end} ms。`}`};},
+      draw:tokenDiagram,worked:'預設情況下 TTFT = 100+20+480 = 600 ms。六個輸出 token 分別在 600、630、660、690、720、750 ms 送出，所以整趟 E2E 是 750 ms。常犯的錯是直接乘上 6 個間隔，平白多算了一次 30 ms。',
       source:['vLLM：Serving metrics','https://docs.vllm.ai/en/stable/usage/metrics/']
     },
     pages:{
       chapter:19,title:'請求結束時，哪一個 KV block 能歸還？',
-      intro:'為了看清映射，這裡每個 block 放四個 tokens。A 與 B 的前四個 tokens 完全相同，且模型與快取隔離範圍相容，因此共用 P2。後面的 tokens 各有自己的 block；實體位置不必相鄰。',
+      intro:'為了方便看清對照關係，這裡設定每個 block 存四個 tokens。請求 A 與 B 的前四個 tokens 完全一致，而且模型跟快取隔離條件都相容，所以可以共用實體頁 P2；後面的 tokens 再各自配置獨立的 block，實體位置不一定要相鄰。',
       fields:[select('action','下一個動作','append',[['append','A 再生成 1 個 token'],['cancel-a','取消 A'],['cancel-b','取消 B']])],
       question:'預測：操作後佔用幾個實體 blocks？',unit:'個',initialState:firstPages,
-      initial(){const r=pageSnapshot();return {...r,answer:r.blocks,metrics:[metric('實體 blocks',r.blocks),metric('P2 引用數',r.refs[2])],explanation:'A 使用 P2、P5，B 使用 P2、P0，共佔三個實體 blocks。'};},
-      calculate(v,state){const r=pageAction(state||firstPages(),v.action);return {...r,answer:r.blocks,metrics:[metric('實體 blocks',r.blocks),metric('P2 引用數',r.refs[2]),metric('本次歸還',Math.max(0,r.freed)+' blocks')],explanation:`目前 A ${r.activeA?r.a+' tokens':'已取消'}，B ${r.activeB?r.b+' tokens':'已取消'}。P2 還有 ${r.refs[2]} 個引用；${r.refs[2]?'其餘請求仍在讀，繼續保留。':'引用歸零，可回到空閒池。'} ${r.freed<0?'A 跨過四個 tokens 的 block 邊界，配置一個新 block。':r.freed>0?'歸還的都是已無請求持有的實體 blocks。':'這一步沿用既有配置。'}`};},
-      draw:pagesDiagram,worked:'起始 A 六個 tokens，B 五個 tokens：A→[P2,P5]，B→[P2,P0]。取消 A 後只歸還 P5，P2 的引用由 2 降成 1；B 結束後，P2 和 P0 才一起歸還。',
+      initial(){const r=pageSnapshot();return {...r,answer:r.blocks,metrics:[metric('實體 blocks',r.blocks),metric('P2 引用數',r.refs[2])],explanation:'A 用了 P2 和 P5，B 用了 P2 和 P0，目前一共佔用 3 個實體 blocks。'};},
+      calculate(v,state){const r=pageAction(state||firstPages(),v.action);return {...r,answer:r.blocks,metrics:[metric('實體 blocks',r.blocks),metric('P2 引用數',r.refs[2]),metric('本次歸還',Math.max(0,r.freed)+' blocks')],explanation:`目前 A ${r.activeA?'有 '+r.a+' 個 tokens':'已經取消'}，B ${r.activeB?'有 '+r.b+' 個 tokens':'已經取消'}。P2 還有 ${r.refs[2]} 個引用；${r.refs[2]?'因為還有其他請求正在讀取，P2 得繼續留著。':'引用數已經歸零，這個 block 可以放回空閒池重用。'} ${r.freed<0?'A 剛好跨過四個 tokens 的頁界，系統只好再配一塊新 block。':r.freed>0?'這次歸還的，都是已經沒有任何請求持有的實體 blocks。':'這一步直接沿用原本配好的 blocks，沒有新增也沒有歸還。'}`};},
+      draw:pagesDiagram,worked:'一開始 A 有六個 tokens、B 有五個 tokens：A 對應 [P2, P5]，B 對應 [P2, P0]。取消 A 之後只會先釋放 P5，這時 P2 的引用數從 2 降成 1；要等到 B 也結束了，P2 和 P0 才會一起歸還回記憶體池。',
       source:['PagedAttention 論文','https://arxiv.org/abs/2309.06180']
     },
     retrieval:{
       chapter:20,title:'排名第一，也可能不進入模型',
-      intro:'候選已照相關性排好。組裝器依序檢查當前授權、重複內容與 token 預算；每份額外加 40 tokens 的引用標記。題目需要的兩份證據在 A 與 D，A′ 則重複了 A。',
-      fields:[number('budget','證據預算（tokens）',1600,600,3000,100),select('revoked','B 的當前權限','yes',[['yes','已撤銷'],['no','仍可讀']])],
+      intro:'候選段落已經照相關性分數排好順序。組裝器會從頭掃描，依序檢查目前權限、內容是否重複，以及剩餘 token 預算夠不夠；每挑進一份還得多抓 40 tokens 給引用標記。這題真正需要的證據是 A 和 D，而 A′ 只是內容重複的複本。',
+      fields:[number('budget','證據預算（tokens）',1600,600,3000,100),select('revoked','B 的目前權限','yes',[['yes','已撤銷'],['no','仍可讀']])],
       question:'預測：最後會選入幾份證據段落？',unit:'份',
-      calculate(v){const r=retrieval(v.budget,v.revoked);return {...r,answer:r.selected.length,metrics:[metric('選入段落',r.selected.map(x=>x.id).join('、')||'無'),metric('題目證據',r.evidence+'/2'),metric('使用預算',v.budget-r.remaining+' tokens')],explanation:`依序選入 ${r.selected.map(x=>x.id).join('、')||'零份段落'}，剩餘 ${r.remaining} tokens。${r.revoked==='yes'?'B 已撤權，權限檢查直接排除。':'B 仍可讀，因此會先佔用 540 tokens。'} A′ 與 A 重複；只要剩餘空間放不下整份段落與引用，就繼續檢查後面的候選。`};},
-      draw:retrievalDiagram,worked:'B 撤權後先排除；A 使用 600+40=640，A′ 去重。D 再使用 900+40=940，總共 1580≤1600，正好收齊 A 與 D 兩份證據。若預算降為 1500，D 放不下，後面的 E 可放入，但題目證據只剩 A。',
+      calculate(v){const r=retrieval(v.budget,v.revoked);return {...r,answer:r.selected.length,metrics:[metric('選入段落',r.selected.map(x=>x.id).join('、')||'無'),metric('題目證據',r.evidence+'/2'),metric('使用預算',v.budget-r.remaining+' tokens')],explanation:`最後依序送入模型的段落是 ${r.selected.map(x=>x.id).join('、')||'零份'}，預算還剩 ${r.remaining} tokens。${r.revoked==='yes'?'B 的權限已經被撤銷，第一關授權檢查就直接擋掉。':'B 目前還有權限讀取，所以會先吃掉 540 tokens 的預算。'} A′ 跟 A 重複因此跳過；之後只要碰到剩餘空間塞不下一整份段落加引用標記的候選，組裝器就會繼續往後找還放得下的內容。`};},
+      draw:retrievalDiagram,worked:'B 被撤權後直接略過；A 吃掉 600+40 = 640 tokens，接著 A′ 因重複被過濾。輪到 D 時需要 900+40 = 940 tokens，加起來 1580 ≤ 1600，剛好把 A 和 D 兩份關鍵證據都收齊。但要是把預算壓到 1500，D 就塞不進去了，組裝器反而會挑進排在後面的 E，導致題目證據只剩 A 一份。',
       source:['Microsoft：文件層級存取控制','https://learn.microsoft.com/azure/search/search-document-level-access-overview']
     },
     refund:{
       chapter:21,title:'回應遺失後，從同一筆意圖恢復',
-      intro:'使用者已確認退款 500 元。Worker 以 op-42 送出，支付服務成功提交，回應卻在途中遺失；任務庫仍停在 Running。選一個恢復動作，檢查外部金流最後會有幾筆。',
+      intro:'使用者已經確認要退款 500 元。Worker 帶著 op-42 送出請求，支付服務其實已經成功扣退了，只是回傳封包在半路丟失，導致任務資料庫還卡在 Running 狀態。選一個恢復動作，看看外部金流最後會多出幾筆退款。',
       fields:[select('action','恢復動作','query',[['query','查詢原 op-42'],['same','相同參數重送 op-42'],['new','另建 op-43 再送一次'],['cancel','將任務取消']])],
       question:'預測：支付服務最後有幾筆退款？',unit:'筆',
       calculate(v){const r=refund(v.action);return {...r,answer:r.refunds,metrics:[metric('外部退款',r.refunds+' 筆'),metric('恢復狀態',r.status)],explanation:r.reply};},
-      draw:refundDiagram,worked:'查詢 op-42 能找回已提交結果。相同 ID 與參數的重送也回傳原結果。新建 op-43 會形成第二筆意圖；取消本地任務則不會把已付出的款項自動撤回。',
+      draw:refundDiagram,worked:'直接拿 op-42 去查狀態，就能找回支付服務已經提交的結果；用同一個操作 ID 與完全相同的參數重送一次，對方也會辨識出來並回傳原結果。反過來說，只要另外產生 op-43，金流端就會認成第二筆新交易；至於單純把本地任務取消，並不會把已經匯出去的款項自動退回來。',
       source:['AWS：冪等重試','https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/']
     },
     paired:{
       chapter:22,title:'同樣是 +5 pp，退步發生在哪裡？',
-      intro:'這組教學資料沿用正文的 1000 題結果，其中有 100 題高風險任務。把同一題的兩版結果放在同一格，再切到高風險子集，看看整體淨改善由哪些改變組成。',
+      intro:'這組示範沿用正文的 1,000 題評測結果，裡頭包含 100 題高風險任務。我們把同一題的新舊版本結果配對放進同一格，試著切到高風險子集看看，表面上的淨改善背後藏了哪些退步。',
       fields:[select('slice','任務切片','all',[['all','全部 1000 題'],['risk','其中高風險 100 題']])],
       question:'預測：新版成功率差多少百分點？',unit:'pp',predictionMin:-100,
-      calculate(v){const r=paired(v.slice);return {...r,answer:r.delta,metrics:[metric('Baseline',percent(r.baseline)),metric('Candidate',percent(r.candidate)),metric('配對差',fmt(r.delta)+' pp')],explanation:`淨改變來自 ${r.gain} 題改善減去 ${r.loss} 題退步；除以 ${r.n} 題，得到 ${fmt(r.delta)} pp。${r.slice==='all'?'切到高風險任務，追查 60 題退步中有多少集中在同一類。':'這個子集由 90% 降到 75%。若發布規則要求高風險任務不得退步，這一版需要先修好該切片。'}`};},
-      draw:pairedDiagram,worked:'全部題：舊版 (740+60)/1000=80%，新版 (740+110)/1000=85%。高風險題：舊版 (70+20)/100=90%，新版 (70+5)/100=75%，差 −15 pp。重抽樣時以整題為單位，同時抽取兩版結果。',
+      calculate(v){const r=paired(v.slice);return {...r,answer:r.delta,metrics:[metric('Baseline',percent(r.baseline)),metric('Candidate',percent(r.candidate)),metric('配對差',fmt(r.delta)+' pp')],explanation:`整體淨變化來自 ${r.gain} 題改善減掉 ${r.loss} 題退步，除以 ${r.n} 題後剛好是 ${fmt(r.delta)} pp。${r.slice==='all'?'試著切到高風險切片，看看原本那 60 題退步裡有多少都擠在同一類高風險案例上。':'高風險子集的成功率從 90% 掉到 75%。只要上線規範要求高風險任務零退步，這一版就得先打回來修好這個切片才能發布。'}`};},
+      draw:pairedDiagram,worked:'看全部題目時，舊版是 (740+60)/1000 = 80%，新版是 (740+110)/1000 = 85%。但單看高風險那 100 題，舊版原本有 (70+20)/100 = 90%，新版卻跌到 (70+5)/100 = 75%，一口氣退步了 −15 pp。做配對重抽樣時必須以「整題」為單位，同時把該題的新舊結果一起抽出來。',
       source:['SciPy：paired bootstrap','https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html']
     },
     fanout:{
       chapter:23,title:'每台都很快，為什麼等齊很難？',
-      intro:'固定每個 shard 在 40 ms 內完成的機率，並先採各 shard 互相獨立的模型。搜尋服務必須等齊全部結果，所以每增加一個 shard，就多了一個要同時準時的條件。',
+      intro:'先假設每個 shard 互相獨立，且都在固定時間內維持相同的 40 ms 達標率。因為搜尋服務必須等齊全部 shard 的回傳才算完成，每多加一個 shard，系統就多了一關得同時準時的機率乘法。',
       fields:[number('shards','同時等候的 shards',100,1,100),number('timely','單一 shard 準時率（%）',99,90,100,.1)],
       question:'預測：全部在 40 ms 內完成的機率？',unit:'%',
-      calculate(v){const r=fanout(v.shards,v.timely);return {...r,answer:100*r.all,metrics:[metric('全部準時',percent(r.all)),metric('至少一個遲到',percent(r.late))],explanation:`P(全部準時) = (${v.timely}/100)^${v.shards} = ${percent(r.all)}。單一 shard 的 40 ms 達標率與整趟查詢的達標率有不同分母。共享網路或流量尖峰會改變獨立假設，下一步要用同一次請求的多個 shard traces 重播。`};},
-      draw:fanoutDiagram,worked:'每台 99% 準時，十台等齊為 0.99^10=90.4%；一百台等齊為 0.99^100=36.6%。若要在 deadline 回傳部分結果，再用同批 query 評估漏掉的候選與 nDCG。',
+      calculate(v){const r=fanout(v.shards,v.timely);return {...r,answer:100*r.all,metrics:[metric('全部準時',percent(r.all)),metric('至少一個遲到',percent(r.late))],explanation:`P(全部準時) = (${v.timely}/100)^${v.shards} = ${percent(r.all)}。單一 shard 的 40 ms 達標率，跟整趟查詢能等齊的達標率，兩者的分母本來就不一樣。實務上如果各 shard 共用同一條網路或同時撞上流量尖峰，獨立假設就會失效，下一步應該拿同一次請求的多個 shard traces 一起重播驗證。`};},
+      draw:fanoutDiagram,worked:'就算單台有 99% 準時，等十台全部準時的機率只剩 0.99^10 = 90.4%；拉到一百台更直接掉到 0.99^100 = 36.6%。如果打算在 deadline 一到就先回傳部分結果，記得用同一批 query 檢查漏掉的候選段落對 nDCG 造成多大的折損。',
       source:['Google Research：The Tail at Scale','https://research.google/pubs/the-tail-at-scale/']
     },
     architecture:{
       chapter:24,title:'沿著故障位置，走一遍恢復路徑',
-      intro:'同一個 request ID 串起授權資料、模型輸出與工具結果。控制平面決定可用版本；使用者請求沿資料與推論路徑前進。改變故障位置，看看哪個元件必須做出決策。',
+      intro:'靠同一個 request ID，系統把權限資料、模型推論與工具執行結果全串起來。控制平面負責決定哪些版本能上線，而使用者請求則沿著資料與推論路徑往前走。切換不同的故障情境，看看哪個元件得站出來做關鍵決策。',
       fields:[select('scenario','請求情境','normal',[['normal','正常請求'],['gpu','42 replicas 失去 30%'],['acl','撤權了，索引仍是舊版'],['tool','退款成功，回應遺失']])],
       question:'預測：這個情境的關鍵決策在哪裡？',unit:'',predictionOptions:[['serve','推論入口'],['retrieve','原文授權'],['tool','工具與任務狀態']],
       calculate(v){const r=servicePath(v.scenario);return {...r,answer:r.focus,metrics:[metric('存活 replicas',r.replicas),metric('決策位置',({serve:'推論入口',retrieve:'原文授權',tool:'工具與任務狀態'})[r.focus])],explanation:r.decision+' '+r.check};},
-      draw:architectureDiagram,worked:'42 個 replicas 失去 30% 時剩 29 個；繼續保留 30% 餘裕，可接受約 29×6000×0.7/300=406 RPS。撤權事件由原文授權服務擋下；工具回應遺失由同一操作 ID 恢復已提交結果。',
+      draw:architectureDiagram,worked:'42 個 replicas 掛掉 30% 後只剩 29 個；一樣保留 30% 緩衝來算，最多能接住大約 29×6000×0.7/300 = 406 RPS。碰到撤權延遲時，由原文授權服務在讀取端直接攔下；遇到工具回應遺失，則靠原本的操作 ID 查回已經提交的結果。',
       source:['Google SRE：Implementing SLOs','https://sre.google/workbook/implementing-slos/']
     }
   };
@@ -5042,7 +5042,7 @@ return{types,faults,specs,initial,validate,reachable,capacityAt,throughput,simul
       "summary": "從「做一個 AI 平台」這類模糊需求裡，拆出真正要改善的使用者結果、限制條件、未知風險，以及成本最低的驗證方法。",
       "lessonHtml": "<h3>需求從使用者失敗的那一步開始</h3>\n<p>業務說「客服需要 AI」，你先別急著挑模型，拿十張真實工單來看：客服人員到底把時間花在找資料、確認權限、寫回覆，還是等另一組人核准？如果一張工單平均耗時 18 分鐘，其中有 11 分鐘都在等人工審核，就算你把生成回覆從 4 分鐘壓到 1 分鐘，整張工單還是要 15 分鐘。這一步拆解會直接決定你該先做授權流程、搜尋工具，還是生成模型。</p>\n<p>把問題寫成「誰在什麼情境下，因為哪個步驟而損失什麼」，接著定義一個主要結果和兩個保護條件。在本課的假設案例裡，我們要幫小型商戶客服把「首次可用答覆的中位時間」從 18 分鐘降到 10 分鐘，同時確保帳戶資料外洩維持為 0，遇到複雜退費則交回人工處理。每個指標都必須寫明分母、觀察視窗與失敗定義；只看全站平均，很容易掩蓋剛加入的商戶或低資源語言所受的影響。</p>\n<h3>用限制縮小問題，而不是先選技術</h3>\n<table><thead><tr><th>已知條件</th><th>對設計的影響</th><th>成本最低的驗證</th></tr></thead><tbody>\n<tr><td>6 週、2 位工程師</td><td>挑單一工單類型，先整合既有的身分驗證</td><td>手動陪跑 30 張工單</td></tr>\n<tr><td>政策每週更新</td><td>回覆必須附上來源版本與生效時間</td><td>把新舊政策混進測試集</td></tr>\n<tr><td>20% 工單需要授權</td><td>檢索階段就套用帳戶權限過濾</td><td>用同一題切換兩個不同帳戶測試</td></tr>\n<tr><td>高峰為平時 4 倍</td><td>把成本與延遲放在一起估算</td><td>重放高峰期請求的時間序列</td></tr>\n</tbody></table>\n<p>方案至少要列出三條路：維持現況、改善既有流程、導入新系統。別忘了維持現況也有代價——每月 2,000 張工單只要各多花 8 分鐘，就是 266.7 小時的人力消耗。算出這個機會成本，產品、財務和工程團隊才能在同一個基準上做比較。</p>\n<h3>把不確定性排成可執行的驗證順序</h3>\n<p>把未知條件分成需求、技術、資料、組織四類，排出優先順序。先驗證「答案正確率是否真的能減少客服工時」，再來比較向量資料庫；要是前者就不成立，後者的效能優勢再強也換不到業務價值。每個實驗都要事先寫好決策門檻：看到哪個觀察就停手、改方向，或放大投入。</p>\n<p>比方說，兩天手動陪跑的停止條件可以設為：需要人工核准的工單佔比超過 50%，而且核准時間完全沒縮短。一旦觸發這個條件，把第一版改為「先幫客服整理核准材料」，會比繼續加快模型生成速度更有用。請其他團隊補資料時，務必附上決策期限；如果星期五前還沒收到，要改採哪個可撤回的備案，也得一併寫明。</p>\n<h3>讓另一位工程師能接著做</h3>\n<p>一頁問題定義應該涵蓋目標使用者、目前的流程、成功與失敗定義、已知限制、三個選項、最大未知風險，以及下一個實驗。架構圖在這個階段只需要畫出跨資料與責任邊界的部分就好。當別組對目標解讀不同時，直接拿幾張能區分兩種說法的真實工單來對質，別讓名詞定義之爭拖成一場沒完沒了的大會。</p>",
       "exercise": "產品負責人要求「兩個月內統一全公司的 AI 工具」。你手上有 3 位工程師、要服務 6 個團隊，而且目前 40% 的工具使用量沒有來源標記。請寫出一頁問題定義，提出三個可行選項、挑出第一週最值得跑的一個實驗，並寫明停止條件。",
-      "workedExample": "<p>本季先集中解決客服查找政策太慢的問題：在現有介面旁加上搜尋側欄試點，維持原本的回覆流程，暫緩打造通用型代理平台。第一週先陪跑 30 張已去識別化的工單，觀察每張的查找耗時與可核對來源的比例。如果超過一半的等待時間都卡在人工授權，就轉向先整理核准材料。六週結束前，拿同類型工單做對照；只要出現一次跨帳戶來源洩漏，立刻停用該路徑並修正權限控管。</p>",
+      "workedExample": "<p>本季先集中解決客服查詢政策太慢的問題：在現有介面旁加上搜尋側欄試點，維持原本的回覆流程，暫緩打造通用型代理平台。第一週先陪跑 30 張已去識別化的工單，觀察每張的查詢耗時與可核對來源的比例。如果超過一半的等待時間都卡在人工授權，就轉向先整理核准材料。六週結束前，拿同類型工單做對照；只要出現一次跨帳戶來源洩漏，立刻停用該路徑並修正權限控管。</p>",
       "rubric": [
         {
           "id": "problem",
@@ -8488,7 +8488,7 @@ const scenarios=[
   followupPrompt:'兩週後要觀察什麼？由誰決定繼續、調整或退出？',
   choices:[
    {id:'pilot',title:'共同設計一個可退出的試點',reason:'縮小接入範圍，讓採用者一起決定驗收方式。',event:'產品願意安排一次設計討論，但要求先解決自己的工作障礙。平台本季的全面推廣會延後。',signals:[['本季範圍','1 個試點'],['主要代價','平台需補接入工具']]},
-   {id:'sponsor',title:'請主管協調優先順序與資源',reason:'把續約功能與平台投資放在同一場資源討論。',event:'CTO 同意支持，產品主管要求把延後續約功能的損失一併送審。各隊等待具體資源承諾。',signals:[['決策層級','跨團隊資源會議'],['主要代價','必須公開機會成本']]},
+   {id:'sponsor',title:'請主管協調優先順序與資源',reason:'把續約功能與平台投資放在同一場資源討論。',event:'CTO 同意支持這個方向，產品主管則要求把延後續約功能的損失一併送審。各隊都在等具體的資源承諾。',signals:[['決策層級','跨團隊資源會議'],['主要代價','必須公開機會成本']]},
    {id:'service',title:'先提供一項產品立即用得到的服務',reason:'以歷史查詢或接入工具換取真實使用回饋。',event:'兩個團隊提出不同需求。你獲得早期使用者，也面臨平台逐漸變成客製服務的壓力。',signals:[['初期需求','2 種不同工作流程'],['主要代價','需要訂支援與退出範圍']]}
   ],
   criteria:['能準確說出採用者的成本，並用問題確認自己的理解','提議包含交換條件、可退出試點與雙方責任','新資訊確實改變承諾，採用成效連到對方的工作結果'],
@@ -8543,7 +8543,7 @@ const scenarios=[
    {label:'數據被質疑',context:'延遲測試改善 35%，但來自小型內部資料集。',twist:'CTO 指出高價值客戶的長輸入未包含在測試中，這類需求占營收 40%。',question:'你會維持、縮小還是撤回投資？下一個最便宜的驗證是什麼？'},
    {label:'研究與產品爭算力',context:'研究提出高潛力方向，產品則需要穩定推論容量。兩者合計超出現有資源。',twist:'研究結果只在單一 random seed 成功，但產品尖峰已經讓付費客戶卡在排隊了。',question:'如何在保留研究選擇權的同時，對已經發生的客戶體驗問題負責？'}
   ],
-  prompt:'用一小段決策摘要講清楚要主管拍板什麼、你的建議、代價與支持證據。',
+  prompt:'用一小段決策摘要講清楚要主管拍板什麼、你的建議、代價，以及支撐論點的證據。',
   revisionPrompt:'主管提出新限制後，寫出可以當場討論的新建議。',
   followupPrompt:'下次向主管回報時，出現哪個結果會讓你決定停損或擴大投入？',
   choices:[
@@ -8573,7 +8573,7 @@ const scenarios=[
    {label:'第一次延誤',context:'離開前一週，原定試點落後兩天。',twist:'主管要求你接手。若安指出落後來自另一隊未交付的介面，並提出替代測試。',question:'如何幫忙移除障礙，同時維持若安的責任與決策空間？'},
    {label:'授權邊界被碰到',context:'若安可以決定低風險客群，跨區切換需要額外審查。',twist:'客戶要求提早跨區上線。若安主動停下來請你決定，距交付只剩一天。',question:'你如何處理升級，並讓他理解下一次可自行判斷的依據？'}
   ],
-  prompt:'寫給若安與相依團隊：他能決定什麼、你提供什麼支持，以及什麼情況需要升級。',
+  prompt:'寫給若安與相依團隊：他能決定什麼、你提供什麼支援，以及什麼情況需要升級。',
   revisionPrompt:'面對若安的新選擇，寫一段具體的教練回饋與更新後的授權安排。',
   followupPrompt:'你離開兩週後，如何觀察團隊的獨立決策能力？',
   choices:[
@@ -8630,7 +8630,7 @@ const scenarios=[
   ],
   variants:[
    {label:'註冊數很好看',context:'採用五隊中，只有兩隊每週穩定完成真實任務。',twist:'一個穩定使用的團隊表示，改善主要來自自己重寫流程，平台只占小部分。',question:'怎麼公平描述平台貢獻、同事貢獻與下一季投資？'},
-   {label:'中央要求全面導入',context:'主管希望把註冊率從五隊推到六隊，最後一隊有特殊客戶需求。',twist:'最後一隊提出更便宜的相容介面方案，且願意維護測試。',question:'什麼應統一、什麼保留地方自主？如何評估這個例外？'},
+   {label:'中央要求全面導入',context:'主管希望把註冊率從五隊推到六隊，最後一隊有特殊客戶需求。',twist:'最後一隊提出更便宜的相容介面方案，且願意維護測試。',question:'什麼該統一、什麼留給各隊自主？這個例外又該怎麼評估？'},
    {label:'你已成為瓶頸',context:'所有例外仍排隊等你核准，每週占你十二小時。',twist:'新任 tech lead 寫的指南已經能擋掉八成案例，不過他第一次獨立拍板時出了點小狀況。',question:'要怎麼改進判準與回饋，而不把決策權全部收回？'}
   ],
   prompt:'向贊助主管提出下一季建議，說明真實結果、其他團隊的貢獻與要改的地方。',
@@ -8638,7 +8638,7 @@ const scenarios=[
   followupPrompt:'選一個真實或專案演練情境：如何觀察別人能獨立完成工作，以及使用者得到的改善？',
   choices:[
    {id:'workflow',title:'集中修好一個完整工作流程',reason:'縮小推廣，先降低採用者的支援成本。',event:'短期註冊成長停下來，兩隊願意共同驗證接入與故障操作。你需要向主管解釋新的成功指標。',signals:[['下一季焦點','2 隊的完整任務'],['觀察結果','完成時間與支援工時']]},
-   {id:'delegates',title:'支持各隊的技術領導者共同維護',reason:'把例外判準、教練與跨隊回饋變成共同工作。',event:'地方團隊開始提出改法，平台需要讓出部分決策權，也要建立相容性和升級邊界。',signals:[['決策窗口','各隊 tech lead'],['觀察結果','獨立處理的決策']]},
+   {id:'delegates',title:'支援各隊的技術領導者共同維護',reason:'把例外判準、教練與跨隊回饋變成共同工作。',event:'各個團隊開始提出改法，平台需要讓出部分決策權，也要建立相容性和升級邊界。',signals:[['決策窗口','各隊 tech lead'],['觀察結果','獨立處理的決策']]},
    {id:'stop',title:'停止低價值部分，保留有效能力',reason:'公開已花成本，依未來價值重新分配投入。',event:'團隊擔心半年努力被否定。你需要說明保留的成果、轉移的責任，以及停止後如何照顧現有使用者。',signals:[['下一季投入','依保留能力重新安排'],['必要交接','既有使用者與支援期限']]}
   ],
   criteria:['成效連到真實任務、使用者結果與維護成本，能討論替代解釋','採用者回饋會改變推廣、例外與投資選擇','明確分配後續決策與教練責任，讓他人能獨立判斷'],
@@ -8661,30 +8661,30 @@ const soloPractice={
   "challenge": {
    "speaker": "林穎 · 產品主管",
    "words": "「我理解你希望這季開始採用。續約功能和接入如果撞期，誰能調整承諾？你希望我先答應哪一部分？」",
-   "replyPrompt": "直接回覆林穎，說清楚你還要了解什麼，以及誰能決定取捨。",
+   "replyPrompt": "直接回覆林穎，說清楚你還需要了解什麼，以及誰有權決定這項取捨。",
    "question": {
     "id": "challenge",
     "criterion": 0,
-    "prompt": "這段反對意見最需要你處理的是哪件事？",
+    "prompt": "面對這段反對意見，你最需要先處理哪件事？",
     "options": [
      {
       "id": "0",
-      "text": "把平台每季可省的 18 工程週拆成各隊可理解的數字",
-      "feedback": "節省預估能支持投資討論，但林穎正在問眼前的客戶承諾由誰承擔。先補這段取捨。"
+      "text": "把平台每季可省的 18 個工程週拆成各隊看得懂的數字",
+      "feedback": "省下多少工時能幫你爭取長期投資，但林穎現在擔心的是月底的客戶承諾誰來扛。得先把眼前的取捨講清楚。"
      },
      {
       "id": "1",
       "text": "確認會延後哪個客戶承諾，讓有權調整時程的人一起決定投入",
-      "feedback": "你接住了她真正要保護的結果，也把調整承諾的責任放到能做決定的人身上。"
+      "feedback": "對，你直接接住了她正在保護的客戶結果，也把調整承諾的決定放回有權拍板的人手上。"
      },
      {
       "id": "2",
-      "text": "先取得一個口頭同意，再請工程師自行安排接入時間",
-      "feedback": "口頭同意後，工程師仍得同時承擔兩份工作。這會把尚未解決的取捨轉交給他。"
+      "text": "先請她給個口頭同意，再讓工程師自己安排時間接入",
+      "feedback": "只拿口頭同意，工程師還是得同時做兩份工。這等於把沒解決的取捨往下丟給執行的人。"
      }
     ],
     "answer": "1",
-    "reasoning": "她沒有否定平台價值。問題在於接入成本發生在現在，節省發生在之後；要把兩邊的承諾放進同一個決策。"
+    "reasoning": "她並沒有否定平台的價值，卡住的地方在於：接入成本現在就要付，省下的工時以後才看得到。得把兩邊的承諾放進同一個決策裡談。"
    }
   },
   "reviews": [
@@ -8701,58 +8701,58 @@ const soloPractice={
      },
      {
       "label": "乙",
-      "text": "先選一條不影響正式流量的流程；平台用一週完成轉接原型，產品提供一次故障操作回饋。完整接入另行決定，雙方都可以停止試點。"
+      "text": "先選一條不影響正式流量的流程；平台用一週完成轉接原型，產品提供一次故障操作回饋。完整接入另行決定，雙方都可以隨時停止試點。"
      }
     ],
-    "rewritePrompt": "把甲最需要修改的一句改成你真的能兌現的承諾。",
+    "rewritePrompt": "把甲最需要修改的一句，改成你目前真的兌現得了的承諾。",
     "questions": [
      {
       "id": "verdict",
       "criterion": 1,
-      "prompt": "依目前資料，哪個處理方式站得住腳？",
+      "prompt": "照目前的資料來看，哪個做法站得住腳？",
       "options": [
        {
         "id": "0",
         "text": "甲的提案可以照目前內容採用",
-        "feedback": "甲的做法要同時對得上資源、責任與使用者結果；逐句對照上面的事實。"
+        "feedback": "甲答應平台扛下兩週完整接入，但你手邊只有一週的借調人力，還提早把試點算成正式採用，這兩筆帳都對不上。"
        },
        {
         "id": "1",
         "text": "乙的提案可以照目前內容採用",
-        "feedback": "乙的承諾要有現有條件支撐；說法完整之後，仍要檢查誰實際承擔成本。"
+        "feedback": "沒錯，乙把人力限制直接變成試點範圍，只承諾做得出來的一週原型，也把正式接入留到驗證之後。"
        },
        {
         "id": "2",
         "text": "兩份都需要先改一個關鍵承諾",
-        "feedback": "找出兩份提案各自跨過的證據或授權邊界，才能提出可執行的第三個版本。"
+        "feedback": "甲確實超過人力上限，不過乙已經把範圍縮到一週內能交付，也給產品方退出權，照這樣就能動了。"
        }
       ],
       "answer": "1",
-      "reasoning": "乙把目前的人力限制變成範圍限制，並保留完整接入的決定。甲承諾了尚未取得的第二週人力，也提早把試點計成採用。"
+      "reasoning": "乙把目前的人力上限直接轉成範圍邊界，並保留完整接入的決定權。甲答應了還沒拿到的人力，也太早把試點當成採用成果。"
      },
      {
       "id": "evidence",
       "criterion": 1,
-      "prompt": "哪個已知資源上限，使甲的完整承諾目前無法成立？",
+      "prompt": "哪一個已知的人力上限，讓甲的完整承諾目前站不住腳？",
       "options": [
        {
         "id": "0",
         "text": "平台能借出一位工程師一週。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "就是這條。手邊只有一週人力，甲卻直接承諾扛下兩週的完整接入，剩下的工時等於沒著落。"
        },
        {
         "id": "1",
         "text": "每隊完整接入原估需要兩週。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "兩週是原本估算的工作量；真正讓甲吃不下這份工作的，是平台實際能借出的人力只有一週。"
        },
        {
         "id": "2",
         "text": "下週需要提出第一批採用名單。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "時程壓力說明為什麼大家急著填名單，但這不會直接讓甲多出工程人力；真正卡住承諾的是可借調的一週限制。"
        }
       ],
       "answer": "0",
-      "reasoning": "決定性的依據是：平台能借出一位工程師一週。乙把目前的人力限制變成範圍限制，並保留完整接入的決定。甲承諾了尚未取得的第二週人力，也提早把試點計成採用。"
+      "reasoning": "最直接的限制是「平台能借出一位工程師一週」。乙把這個上限變成一週的原型範圍，甲卻開了兩週完整接入的支票，還提早把試點計成正式採用。"
      }
     ]
    },
@@ -8765,62 +8765,62 @@ const soloPractice={
     "proposals": [
      {
       "label": "甲",
-      "text": "請雙方先各排半天確認一個工作流程和退出條件，用既有資料做離線重播；新增支援工時要一起從目前排程中取捨。"
+      "text": "請雙方先各排半天確認一個工作流程和退出條件，用既有資料做離線重播；新增的支援工時再一起從目前排程中取捨。"
      },
      {
       "label": "乙",
       "text": "產品照常做續約，平台包辦接入與維運，這樣就不會增加任何團隊的負擔；兩週後直接切正式流量。"
      }
     ],
-    "rewritePrompt": "你會怎麼修改乙的第一句，讓對方看得見真正的成本？",
+    "rewritePrompt": "你會怎麼改寫乙的第一句，讓對方看得見真正的成本？",
     "questions": [
      {
       "id": "verdict",
       "criterion": 1,
-      "prompt": "依目前資料，哪個處理方式站得住腳？",
+      "prompt": "照目前的資料來看，哪個做法站得住腳？",
       "options": [
        {
         "id": "0",
         "text": "甲的提案可以照目前內容採用",
-        "feedback": "甲的做法要同時對得上資源、責任與使用者結果；逐句對照上面的事實。"
+        "feedback": "沒錯，甲把兩邊要花的時間和退出條件都攤開來談，先用離線重播拿回饋，不硬塞正式流量。"
        },
        {
         "id": "1",
         "text": "乙的提案可以照目前內容採用",
-        "feedback": "乙的承諾要有現有條件支撐；說法完整之後，仍要檢查誰實際承擔成本。"
+        "feedback": "乙說「不會增加任何團隊的負擔」，可是平台團隊也滿載，不可能憑空包辦接入跟維運，還打算兩週後直接切正式流量。"
        },
        {
         "id": "2",
         "text": "兩份都需要先改一個關鍵承諾",
-        "feedback": "找出兩份提案各自跨過的證據或授權邊界，才能提出可執行的第三個版本。"
+        "feedback": "乙確實藏了平台的人力成本，不過甲只請雙方各花半天對焦，並把支援工時放進排程取捨，已經是滿載下做得到的方案。"
        }
       ],
       "answer": "0",
-      "reasoning": "甲把少量投入和必須取捨的工時說清楚，先取得回饋再決定接入。乙把平台的額外工作隱藏成「沒有負擔」，而平台同樣滿載。"
+      "reasoning": "甲把少量的時間投入和必須取捨的工時講清楚，先拿離線回饋再決定要不要接入。乙把平台要多扛的工作說成「沒有負擔」，但平台自己也早就滿載了。"
      },
      {
       "id": "evidence",
       "criterion": 1,
-      "prompt": "哪項事實直接影響乙能否包辦全部接入？",
+      "prompt": "哪項事實直接推翻了乙說「可以包辦全部接入、不增加負擔」的說法？",
       "options": [
        {
         "id": "0",
         "text": "所有團隊都已滿載，沒有可借出的工程師。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這條直接打臉乙的「零負擔」承諾。平台本身也在滿載名單裡，沒有多餘人力可以憑空吃下接入與維運。"
        },
        {
         "id": "1",
         "text": "產品團隊仍要完成續約功能。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這點說明了為什麼產品不能停下續約，但乙主打的是「平台全包」，真正讓這個全包承諾破功的是平台自己也沒有多餘人力。"
        },
        {
         "id": "2",
         "text": "平台需要取得真實工作回饋。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "拿回饋是這次合作的目的，但不代表平台就有額外人力包辦維運；真正限制乙方案的是所有團隊都已滿載。"
        }
       ],
       "answer": "0",
-      "reasoning": "決定性的依據是：所有團隊都已滿載，沒有可借出的工程師。甲把少量投入和必須取捨的工時說清楚，先取得回饋再決定接入。乙把平台的額外工作隱藏成「沒有負擔」，而平台同樣滿載。"
+      "reasoning": "關鍵事實在「所有團隊都已滿載，沒有可借出的工程師」。甲把少量投入與排程取捨說在前面；乙卻把平台的額外維運說成零負擔，忽略了平台同樣沒有餘裕。"
      }
     ]
    },
@@ -8837,66 +8837,66 @@ const soloPractice={
      },
      {
       "label": "乙",
-      "text": "先列出上次被迫停掉的必要工作，用代表性流程驗證；約定退出時的資料、相容期限與負責人，再共同決定擴大條件。"
+      "text": "先列出上次被迫停掉的必要工作，用代表性流程驗證；先約定退出時的資料、相容期限與負責人，再共同決定擴大的條件。"
      }
     ],
-    "rewritePrompt": "替甲補上一個產品團隊能自行使用、而不必等你點頭的權利。",
+    "rewritePrompt": "替甲補上一個產品團隊能自己行使、不必等你點頭的權利。",
     "questions": [
      {
       "id": "verdict",
       "criterion": 1,
-      "prompt": "依目前資料，哪個處理方式站得住腳？",
+      "prompt": "照目前的資料來看，哪個做法站得住腳？",
       "options": [
        {
         "id": "0",
         "text": "甲的提案可以照目前內容採用",
-        "feedback": "甲的做法要同時對得上資源、責任與使用者結果；逐句對照上面的事實。"
+        "feedback": "甲只給了個人口頭保證，還叫對方照標準流程先接、等季末再檢討，上次踩過雷的團隊不可能因為一句保證就再冒一次險。"
        },
        {
         "id": "1",
         "text": "乙的提案可以照目前內容採用",
-        "feedback": "乙的承諾要有現有條件支撐；說法完整之後，仍要檢查誰實際承擔成本。"
+        "feedback": "對，乙先把上次出事的必要功能列出來驗證，也把退場的資料處理跟期限訂死，讓產品團隊真正握有退出權。"
        },
        {
         "id": "2",
         "text": "兩份都需要先改一個關鍵承諾",
-        "feedback": "找出兩份提案各自跨過的證據或授權邊界，才能提出可執行的第三個版本。"
+        "feedback": "甲的個人保證確實撐不住信任，但乙已經把驗證項目和退場機制都訂清楚了，照這樣談就夠具體。"
        }
       ],
       "answer": "1",
-      "reasoning": "乙把失去控制的經驗轉成可操作的驗證與退出權。甲只有個人保證，產品還是要先承擔同樣的風險。"
+      "reasoning": "乙把對方上次失去掌控的經驗，轉成可驗證的檢查點和退出權。甲只靠個人保證，產品團隊還是得先把同樣的風險扛在身上。"
      },
      {
       "id": "evidence",
       "criterion": 1,
-      "prompt": "哪次經驗要求你把個人保證改成可操作的退出權？",
+      "prompt": "哪段過去的經驗，讓你不能只給個人保證、必須把退出權寫清楚？",
       "options": [
        {
         "id": "0",
         "text": "上次採用共用平台時，產品曾被迫停掉必要功能。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "就是這件事。因為上次發生過「想退退不掉、只能砍功能」的實質傷害，空口保證沒用，對方需要看得到、做得到的退出機制。"
        },
        {
         "id": "1",
         "text": "這次仍需要產品團隊提供真實使用情境。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這說明為什麼合作還得繼續，但沒有解釋為什麼甲的口頭保證不夠；對方真正防備的是上次功能被迫下線的前車之鑑。"
        },
        {
         "id": "2",
         "text": "平台希望本季開始擴大採用。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這是平台自己的時程目標。就算平台想趕在本季推廣，也不能用口頭保證蓋過對方上次被迫砍功能的歷史風險。"
        }
       ],
       "answer": "0",
-      "reasoning": "決定性的依據是：上次採用共用平台時，產品曾被迫停掉必要功能。乙把失去控制的經驗轉成可操作的驗證與退出權。甲只有個人保證，產品還是要先承擔同樣的風險。"
+      "reasoning": "決定性的背景是「上次採用共用平台時，產品曾被迫停掉必要功能」。乙把這個痛點轉成明確的驗證與退出權；甲只給個人擔保，風險依然全由產品承擔。"
      }
     ]
    }
   ],
   "transfers": [
    {
-    "context": "資安團隊希望所有服務加入掃描。付款團隊同意目標，但掃描會讓熱修復多等 25 分鐘；一個共用掃描服務只在上班時間有人維護。",
-    "recallPrompt": "先憑記憶寫下一個這次仍適用的判斷原則。",
+    "context": "資安團隊希望所有服務加入掃描。付款團隊同意目標，但掃描會讓熱修復多等 25 分鐘；而且共用掃描服務只在上班時間有人維護。",
+    "recallPrompt": "先憑記憶寫下一個在這個情境裡依然適用的判斷原則。",
     "reasonPrompt": "寫出你現在會對對方說的話，並點出一個會讓你改變決定的新事實。",
     "question": {
      "id": "transfer",
@@ -8905,84 +8905,84 @@ const soloPractice={
      "options": [
       {
        "id": "0",
-       "text": "把掃描放進所有發布流程，下季再評估等待時間",
-       "feedback": "等待會直接影響熱修復。先全面導入會讓付款團隊承擔尚未談妥的成本。"
+       "text": "把掃描放進所有發布流程，下季再回頭看等待時間",
+       "feedback": "多等 25 分鐘會直接拖慢線上救火。現在就全面卡死，等於讓付款團隊自己吞下還沒談妥的風險。"
       },
       {
        "id": "1",
-       "text": "先約定一般發布與熱修復的不同路徑、值班責任和退出條件，再用一個服務試行",
-       "feedback": "你把共同安全目標接到付款團隊的真實工作，也明確處理誰負責凌晨故障。"
+       "text": "先把一般發布與熱修復的路徑分開，講定值班責任和退出條件，再找一個服務試行",
+       "feedback": "很到位。你把資安目標接進付款團隊的日常節奏，也正面處理了凌晨出事誰來救的問題。"
       },
       {
        "id": "2",
-       "text": "讓付款團隊完全自行選工具，之後只回報使用率",
-       "feedback": "選工具的自主權有幫助，但共同安全結果與支援責任還沒有落地。"
+       "text": "讓付款團隊完全自己挑工具，之後只要回報使用率就好",
+       "feedback": "給選工具的彈性有幫助，但共同的資安目標和半夜誰支援都還沒著落，回報使用率也看不出真實風險。"
       }
      ],
      "answer": "1",
-     "reasoning": "新的案例仍要把採用者正在承擔的成本放進承諾。驗收要包含風險降低、修復等待和支援負擔。"
+     "reasoning": "換到新場景也是一樣，要把採用者正在扛的成本放進承諾裡。驗收標準不能只看覆蓋率，還要涵蓋風險降低、緊急修復時間跟值班負擔。"
     },
-    "example": "「先選一個服務跑兩週。一般發布保留掃描，熱修復走有期限的例外；資安負責掃描故障，付款負責回報等待。兩週後一起看風險與修復時間，再決定擴大。」"
+    "example": "「我們先挑一個服務試跑兩週。一般發布照常掃描，緊急熱修復走有期限的例外路徑；掃描服務壞掉由資安負責修，付款這邊回報等待時間。兩週後一起看風險跟搶修速度，再決定要不要推給其他服務。」"
    },
    {
-    "context": "研究團隊要使用共用資料集服務，但每次更新都要等平台人工審批。平台沒有額外人力，研究的重現實驗每週會被卡兩天。",
-    "recallPrompt": "先憑記憶寫下一個這次仍適用的判斷原則。",
+    "context": "研究團隊想用共用資料集服務，但每次更新都要等平台人工審批。平台沒有多餘人力，研究的重現實驗每週因此卡住兩天。",
+    "recallPrompt": "先憑記憶寫下一個在這個情境裡依然適用的判斷原則。",
     "reasonPrompt": "寫出你現在會對對方說的話，並點出一個會讓你改變決定的新事實。",
     "question": {
      "id": "transfer",
      "criterion": 2,
-     "prompt": "哪個試點最能產生可用的下一步？",
+     "prompt": "哪種試點最能打開目前的僵局？",
      "options": [
       {
        "id": "0",
-       "text": "對低風險資料訂出可自行執行的條件，先量一組實驗的等待與支援成本",
-       "feedback": "條件讓研究團隊取回可操作的決定權，也讓有限的平台人力用在例外。"
+       "text": "針對低風險資料訂出可以自行執行的條件，先拿一組實驗量等待時間與支援成本",
+       "feedback": "這樣既把常態更新的自主權還給研究團隊，也能把有限的平台人力留給真正高風險的例外。"
       },
       {
        "id": "1",
-       "text": "平台承諾所有申請兩小時內審完，先不調整人力",
-       "feedback": "這項承諾超過目前可用容量，會重建一個更緊張的人工瓶頸。"
+       "text": "平台直接承諾所有申請兩小時內審完，先不調整人力",
+       "feedback": "平台本來就沒有多餘人力，硬壓兩小時 SLA 只會製造一個壓力更大、照樣塞車的人工瓶頸。"
       },
       {
        "id": "2",
-       "text": "先提高平台的服務說明品質，等研究團隊更熟悉再改流程",
-       "feedback": "說明能減少誤解，但案例中的兩天等待來自人工審批流程。"
+       "text": "先把平台的使用說明寫清楚，等研究團隊更熟悉再考慮改流程",
+       "feedback": "文件寫得再好，兩天還是得等人工點頭。這裡卡住的是審批權限，不是團隊看不懂操作。"
       }
      ],
      "answer": "0",
-     "reasoning": "資源不足時，可以縮小試點並改變決策權；仍要追蹤例外負擔，確認成本沒有轉移到另一隊。"
+     "reasoning": "人力不夠的時候，可以縮小試點範圍並調整決策權；同時記得追蹤例外處理的工時，確認問題不是從一隊轉嫁到另一隊。"
     },
-    "example": "「先對已核准來源的資料開放自行更新，研究團隊保留版本與重現紀錄；平台只看新來源的例外。兩週後比較等待時間和例外工時。」"
+    "example": "「已核准來源的資料更新，我們先開放讓研究團隊自己觸發，由你們保留版本與重現紀錄；平台只審新來源的例外。兩週後一起比對等待時間跟處理例外的工時。」"
    },
    {
-    "context": "一個內部 AI 助手曾把未發布文件引用給不該看到的人。只有平台團隊有權清除索引與快取；文件團隊要求能隨時撤回授權，並知道撤回後由誰處理。",
-    "recallPrompt": "先憑記憶寫下一個這次仍適用的判斷原則。",
+    "context": "內部 AI 助手曾把未發布文件引用給不該看到的人。目前只有平台團隊有權清除索引與快取；文件團隊要求能隨時撤回授權，而且要知道撤回後由誰動手清。",
+    "recallPrompt": "先憑記憶寫下一個在這個情境裡依然適用的判斷原則。",
     "reasonPrompt": "寫出你現在會對對方說的話，並點出一個會讓你改變決定的新事實。",
     "question": {
      "id": "transfer",
      "criterion": 2,
-     "prompt": "這次最值得先兌現哪個承諾？",
+     "prompt": "這次最應該先兌現哪個承諾？",
      "options": [
       {
        "id": "0",
-       "text": "先全面接入並監控外洩，文件撤回後由各文件 owner 自行清除平台快取",
-       "feedback": "文件 owner 沒有清除平台快取的權限，這項交接把責任交給無法執行的人。先把撤回與清除流程交給有權處理的負責人，再演練退出。"
+       "text": "先全面接入並加強外洩監控，文件撤回後由各文件 owner 自行清除平台快取",
+       "feedback": "文件 owner 根本沒有權限清平台快取，把責任交給動不了手的人會讓交接直接破功。得先把撤回與清除的責任交給有權處理的人。"
       },
       {
        "id": "1",
-       "text": "先提供更多準確回答的範例，讓使用者恢復信心",
-       "feedback": "文件團隊明確要求撤回授權；這次需要先把撤回流程實作並演練。"
+       "text": "先多收集幾組回答準確的案例，幫大家恢復對助手的信心",
+       "feedback": "對方現在怕的是權限收不回來，準確率再高也沒辦法解除外洩的風險。先把撤回流程做出來、演練過才算數。"
       },
       {
        "id": "2",
-       "text": "用一組測試文件演練撤回、快取清除與責任交接，再由文件團隊決定是否擴大",
-       "feedback": "你讓對方能親自驗證失去控制的問題已被處理，採用決定也保留在對方手上。"
+       "text": "先拿一組測試文件實地演練撤回、清快取與責任交接，通過後再由文件團隊決定是否擴大",
+       "feedback": "對，這讓對方親眼確認「收不回來」的風險已經解決，而且把要不要擴大的決定權留在他們手上。"
       }
      ],
      "answer": "2",
-     "reasoning": "先前失敗會改變對方願意承擔的風險。信任需要一個可以親自操作的退出流程。"
+     "reasoning": "曾經出過包的團隊，能承受的風險門檻會完全不同。重建信任靠的不是口頭保證，而是一個可以親自按下去、確認清得掉的退出流程。"
     },
-    "example": "「我們先只使用測試文件，由你們實際撤回一次。平台負責清除索引與快取，文件負責人確認查詢結果；演練通過後再決定接入範圍。」"
+    "example": "「我們先只接測試文件，請你們親自操作一次撤回授權。平台負責把索引跟快取清乾淨，文件負責人確認查不到殘留內容；演練沒問題，你們再決定要開放哪些文件進來。」"
    }
   ]
  },
@@ -8995,30 +8995,30 @@ const soloPractice={
   "challenge": {
    "speaker": "江毓 · 訂單 Staff",
    "words": "「你說先往前走，我願意配合。但如果客服又看到兩種退款狀態，我的反對會被怎麼處理？」",
-   "replyPrompt": "回覆江毓：保留他最有力的理由，並說清楚異議接下來如何影響決策。",
+   "replyPrompt": "回覆江毓：保留他最有力的顧慮，並說清楚這個反對意見接下來怎麼影響決策。",
    "question": {
     "id": "challenge",
     "criterion": 0,
-    "prompt": "哪一項最能把這個異議帶進共同決定？",
+    "prompt": "哪一種做法，最能把江毓的反對意見真正放進共同決定裡？",
     "options": [
      {
       "id": "0",
-      "text": "在紀錄中註明江毓反對，然後請他支持最後決定",
-      "feedback": "記錄立場保留了聲音，但還要把退款風險變成可驗證、會改變範圍的條件。"
+      "text": "在會議紀錄記上一筆江毓反對，然後請他一起配合最後的決定",
+      "feedback": "光記在紀錄裡只是留存意見，沒有辦法在出事前改變範圍。你還得把他的退款風險轉成具體的驗收門檻。"
      },
      {
       "id": "1",
-      "text": "請兩位 Staff 再各提一份完整設計，讓大家投票",
-      "feedback": "完整設計會增加投入；投票也沒有說明客服何時可以接受狀態差異。"
+      "text": "請兩位 Staff 回去各寫一份完整設計，再交給大家投票決定",
+      "feedback": "兩邊已經爭了三週，再寫完整設計只會繼續燒時間；投票也回答不了客服到底能不能接受狀態分歧。"
      },
      {
       "id": "2",
-      "text": "把客服能否解釋退款狀態列成判準，請江毓提出最難反例並約定重開條件",
-      "feedback": "你讓異議成為取證工作與決策邊界，配合實作的人仍能影響結果。"
+      "text": "把客服能否解釋退款狀態列成硬門檻，請江毓出最難的反例並約定重開討論的條件",
+      "feedback": "對，這樣他的反對就直接變成驗證項目和邊界條件，配合實作的一方還是握有影響結果的槓桿。"
      }
     ],
     "answer": "2",
-    "reasoning": "主持分歧要讓雙方的核心利益進入判準。這裡一方保護發布速度，另一方保護可解釋的退款結果。"
+    "reasoning": "主持技術分歧時，要把雙方真正想保護的東西放進共同判準。高霖想保發布速度，江毓想保退款狀態不打架，兩個都得進門檻。"
    }
   },
   "reviews": [
@@ -9031,62 +9031,62 @@ const soloPractice={
     "proposals": [
      {
       "label": "甲",
-      "text": "本週一起驗證發布等待與退款反例，週五由指定負責人依共同門檻決定第一階段；若客服無法解釋高價值退款，就保留該流程的原邊界。"
+      "text": "本週一起驗證發布等待與退款反例，週五由指定負責人依共同門檻決定第一階段；只要客服沒辦法對大客戶解釋跨日退款，就保留那條流程的原邊界。"
      },
      {
       "label": "乙",
-      "text": "本週各做一個吞吐量測試，以吞吐較高的方案為準；最後由兩隊共同承擔所有風險。"
+      "text": "本週各做一個吞吐量測試，以吞吐量較高的方案為準；最後由兩隊共同承擔所有風險。"
      }
     ],
-    "rewritePrompt": "替乙改寫判準與拍板方式，讓兩隊知道何時可以開始。",
+    "rewritePrompt": "替乙改寫判準與拍板方式，讓兩隊知道週五要看什麼、誰來做決定。",
     "questions": [
      {
       "id": "verdict",
       "criterion": 1,
-      "prompt": "依目前資料，哪個處理方式站得住腳？",
+      "prompt": "照目前的資料來看，哪個做法站得住腳？",
       "options": [
        {
         "id": "0",
         "text": "甲的提案可以照目前內容採用",
-        "feedback": "甲的做法要同時對得上資源、責任與使用者結果；逐句對照上面的事實。"
+        "feedback": "對，甲把一週時限、雙方的核心顧慮、週五拍板的人跟退回原邊界的條件一次講清楚，兩隊都知道怎麼往下跑。"
        },
        {
         "id": "1",
         "text": "乙的提案可以照目前內容採用",
-        "feedback": "乙的承諾要有現有條件支撐；說法完整之後，仍要檢查誰實際承擔成本。"
+        "feedback": "乙拿吞吐量當唯一標準，完全沒回答客服怎麼解釋退款狀態；而且「共同承擔」聽起來客氣，其實等於沒人負責拍板。"
        },
        {
         "id": "2",
         "text": "兩份都需要先改一個關鍵承諾",
-        "feedback": "找出兩份提案各自跨過的證據或授權邊界，才能提出可執行的第三個版本。"
+        "feedback": "乙確實偏離了爭議核心，不過甲已經有明確的一週實驗期限、負責人跟邊界條件，照這個節奏就能啟動。"
        }
       ],
       "answer": "0",
-      "reasoning": "甲同時照顧雙方要保護的結果，也指明何時、由誰決定。乙改用了尚未連到爭議的吞吐指標，「共同承擔」也沒有指定決策責任。"
+      "reasoning": "甲同時照顧到發布等待與退款狀態兩個重點，也講清楚什麼時候由誰拍板。乙換成了跟爭議無關的吞吐量指標，「共同承擔」也沒有指定誰來負責。"
      },
      {
       "id": "evidence",
       "criterion": 1,
-      "prompt": "乙把吞吐量當作唯一門檻，哪項事實最直接指出這個門檻遺漏的使用者結果？",
+      "prompt": "乙把吞吐量當作唯一門檻，哪項事實最直接點出它漏掉了關鍵的使用者結果？",
       "options": [
        {
         "id": "0",
         "text": "最多能用一週補證據，檔期不能延後。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "一週時限限制的是驗證能做多大，但它沒有指出吞吐量指標漏掉哪個業務後果；真正被漏掉的是客服對客戶的退款說明。"
        },
        {
         "id": "1",
         "text": "客服需要能對客戶解釋同一筆退款的狀態。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "就是這條。就算拆分後的系統吞吐量再高，只要狀態互相矛盾讓客服講不清，客戶體驗一樣出問題。"
        },
        {
         "id": "2",
         "text": "目前跨隊發布常多等兩天。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "兩天等待說明了付款團隊為什麼想拆服務，但這不是吞吐量漏掉的使用者風險；被忽略的是客服需要一致的退款狀態。"
        }
       ],
       "answer": "1",
-      "reasoning": "決定性的依據是：客服需要能對客戶解釋同一筆退款的狀態。甲同時照顧雙方要保護的結果，也指明何時、由誰決定。乙改用了尚未連到爭議的吞吐指標，「共同承擔」也沒有指定決策責任。"
+      "reasoning": "最直接的依據是「客服需要能對客戶解釋同一筆退款的狀態」。甲同時守住雙方要保的結果並指明拍板人；乙只比吞吐量，完全漏掉狀態一致性的業務要求。"
      }
     ]
    },
@@ -9099,138 +9099,138 @@ const soloPractice={
     "proposals": [
      {
       "label": "甲",
-      "text": "先取得書面授權：由代理人決定第一階段範圍，跨隊退款語意必須兩隊提供證據；週五拍板，重大條件改變時重開。"
+      "text": "先取得書面授權：由代理人拍板第一階段範圍，跨隊退款語意則要兩隊一起拿出驗證證據；週五定案，重大條件改變再重開。"
      },
      {
       "label": "乙",
-      "text": "各隊照自己的偏好開工，等原決策者回來再統一介面；三週足夠先把大部分程式寫好。"
+      "text": "各隊照自己的看法先開工，等原決策者回來再來統一介面；這三週夠大家先把大部分程式寫好了。"
      }
     ],
-    "rewritePrompt": "把乙「先各自開工」改成一個有明確授權邊界的可逆工作。",
+    "rewritePrompt": "把乙的「先各自開工」，改成一個有授權邊界、就算方向調整也收得回來的做法。",
     "questions": [
      {
       "id": "verdict",
       "criterion": 1,
-      "prompt": "依目前資料，哪個處理方式站得住腳？",
+      "prompt": "照目前的資料來看，哪個做法站得住腳？",
       "options": [
        {
         "id": "0",
         "text": "甲的提案可以照目前內容採用",
-        "feedback": "甲的做法要同時對得上資源、責任與使用者結果；逐句對照上面的事實。"
+        "feedback": "對，甲先拿書面授權把決策空缺補起來，讓兩隊對著同一條邊界動工，才不會白做工。"
        },
        {
         "id": "1",
         "text": "乙的提案可以照目前內容採用",
-        "feedback": "乙的承諾要有現有條件支撐；說法完整之後，仍要檢查誰實際承擔成本。"
+        "feedback": "兩隊改的是同一條退款流程，在介面還沒定案前各自寫三週程式，等於把意見分歧硬做成沉沒成本，到時候更難收。"
        },
        {
         "id": "2",
         "text": "兩份都需要先改一個關鍵承諾",
-        "feedback": "找出兩份提案各自跨過的證據或授權邊界，才能提出可執行的第三個版本。"
+        "feedback": "乙先寫再統合確實風險太高，但甲已經明確補上授權、證據門檻和週五拍板時間，本身就是可執行的方案。"
        }
       ],
       "answer": "0",
-      "reasoning": "甲先補齊決策權的空缺，團隊能對相同邊界做出承諾。乙會把分歧變成已投入的程式，三週後的調整成本更高。"
+      "reasoning": "甲先把決策權的空缺補起來，團隊才能在共同的邊界內動工。乙會把還沒談攏的分歧寫成三週的程式碼，決策者回來後改動成本反而更高。"
      },
      {
       "id": "evidence",
       "criterion": 1,
-      "prompt": "現在的決策權缺口來自哪件事？",
+      "prompt": "現在的決策權缺口，主要是哪件事造成的？",
       "options": [
        {
         "id": "0",
         "text": "原定架構決策者將休假三週。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "就是這件事。六週檔期裡有一半時間找不到原本的拍板人，不先指定代理人跟授權邊界，兩隊就只能僵著或各做各的。"
        },
        {
         "id": "1",
         "text": "兩隊的決定會影響同一條退款流程。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這說明為什麼兩隊不能各做各的、必須有人拍板；但真正造成目前「沒人能拍板」的，是原本的決策者要休假三週。"
        },
        {
         "id": "2",
         "text": "距離檔期剩六週。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "剩六週代表拖不起，但真正讓決策懸空、需要另外拿授權的直接原因，是原決策者將休假三週。"
        }
       ],
       "answer": "0",
-      "reasoning": "決定性的依據是：原定架構決策者將休假三週。甲先補齊決策權的空缺，團隊能對相同邊界做出承諾。乙會把分歧變成已投入的程式，三週後的調整成本更高。"
+      "reasoning": "關鍵事實在「原定架構決策者將休假三週」。甲先補齊代理授權讓團隊有共同邊界；乙則放任兩隊先寫程式，三週後整合代價只會更大。"
      }
     ]
    },
    {
     "facts": [
      "兩隊可能在三個月後合併。",
-     "目前仍有每次多等兩天的發布問題。",
-     "尚未量出人工審核與服務邊界各占多少等待。"
+     "目前仍有每次發布多等兩天的問題。",
+     "還沒量出人工審核與服務邊界各占了多少等待時間。"
     ],
     "proposals": [
      {
       "label": "甲",
-      "text": "團隊快合併了，現在不用處理發布等待；合併後自然會快。"
+      "text": "團隊快合併了，現在不用動發布等待；合併之後流程自然會變快。"
      },
      {
       "label": "乙",
-      "text": "拆成服務一定能消除這兩天等待，所以先批准完整拆分，之後再量改善幅度。"
+      "text": "拆成獨立服務一定能消掉這兩天等待，所以先批准完整拆分，之後再回頭量改善幅度。"
      }
     ],
-    "rewritePrompt": "各挑出甲、乙一句超過現有證據的推論，再提出這週能做的取證。",
+    "rewritePrompt": "各挑出甲、乙一句超過現有證據的推論，再寫出這週就能做的確認方式。",
     "questions": [
      {
       "id": "verdict",
       "criterion": 1,
-      "prompt": "依目前資料，哪個處理方式站得住腳？",
+      "prompt": "照目前的資料來看，哪個做法站得住腳？",
       "options": [
        {
         "id": "0",
         "text": "甲的提案可以照目前內容採用",
-        "feedback": "甲的做法要同時對得上資源、責任與使用者結果；逐句對照上面的事實。"
+        "feedback": "組織合併不會自動修好發布流程，而且合併是三個月後的事，這期間兩天等待依然在拖慢交付。"
        },
        {
         "id": "1",
         "text": "乙的提案可以照目前內容採用",
-        "feedback": "乙的承諾要有現有條件支撐；說法完整之後，仍要檢查誰實際承擔成本。"
+        "feedback": "還沒拆解兩天等待裡有多少卡在人工審核，就直接批准整個服務拆分，萬一瓶頸不在邊界，工程投入就白花了。"
        },
        {
         "id": "2",
         "text": "兩份都需要先改一個關鍵承諾",
-        "feedback": "找出兩份提案各自跨過的證據或授權邊界，才能提出可執行的第三個版本。"
+        "feedback": "沒錯，兩邊都在猜原因就先下結論。這週先拉時間線量清楚人工審核跟邊界各占多少，才有資格決定要改流程還是拆服務。"
        }
       ],
       "answer": "2",
-      "reasoning": "甲假設組織合併會自行改善流程；乙假設等待都來自邊界。兩份都先下結論，缺少能區分原因的時間線。"
+      "reasoning": "甲猜組織合併會自動變快，乙猜兩天等待全都是服務邊界害的。兩邊都在沒量出瓶頸分布前就急著拍板，應該先補上這週的等待時間拆解。"
      },
      {
       "id": "evidence",
       "criterion": 1,
-      "prompt": "哪個未知使兩份提案對等待的解釋都超出證據？",
+      "prompt": "哪個未知的事實，讓甲和乙對「為什麼要等兩天」的說法都站不住腳？",
       "options": [
        {
         "id": "0",
         "text": "兩隊可能在三個月後合併。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "組織可能合併是未來的組織變數，但不代表兩天等待會自動消失；真正讓甲乙都沒依據下結論的，是還沒量出等待到底卡在哪一段。"
        },
        {
         "id": "1",
-        "text": "目前仍有每次多等兩天的發布問題。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "text": "目前仍有每次發布多等兩天的問題。",
+        "feedback": "這只告訴我們問題存在，沒辦法幫你判斷該不該拆服務；關鍵缺口是不知道人工審核跟服務邊界各占了幾小時。"
        },
        {
         "id": "2",
-        "text": "尚未量出人工審核與服務邊界各占多少等待。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "text": "還沒量出人工審核與服務邊界各占了多少等待時間。",
+        "feedback": "對，就是這項未知。在還不知道這兩天是卡在人審還是邊界之前，不管說「等合併」還是「一定要拆服務」，都是在賭猜測。"
        }
       ],
       "answer": "2",
-      "reasoning": "決定性的依據是：尚未量出人工審核與服務邊界各占多少等待。甲假設組織合併會自行改善流程；乙假設等待都來自邊界。兩份都先下結論，缺少能區分原因的時間線。"
+      "reasoning": "決定性的缺口是「還沒量出人工審核與服務邊界各占了多少等待時間」。甲賭組織合併、乙賭拆服務一定有效，兩者都少了先拆解瓶頸的時間線數據。"
      }
     ]
    }
   ],
   "transfers": [
    {
-    "context": "兩隊爭論 API 是否要強制升到 v2。平台希望減少維護，最大客戶三週內無法改版；舊版每月只需半天支援。",
-    "recallPrompt": "先憑記憶寫下一個這次仍適用的判斷原則。",
+    "context": "兩隊爭論 API 是否要強制升到 v2。平台希望減少維護負擔，但最大客戶三週內無法改版；好在舊版每月只需半天支援。",
+    "recallPrompt": "先憑記憶寫下一個在這個情境裡依然適用的判斷原則。",
     "reasonPrompt": "寫出你現在會對對方說的話，並點出一個會讓你改變決定的新事實。",
     "question": {
      "id": "transfer",
@@ -9239,84 +9239,84 @@ const soloPractice={
      "options": [
       {
        "id": "0",
-       "text": "因為維護成本低且大客戶改版受限，先保留有期限的相容層，訂出退場與重議條件",
-       "feedback": "你用明確成本與客戶限制調整範圍，同時保留平台最終退場的目標。"
+       "text": "因為維護成本低、大客戶短期又動不了，先保留有時限的相容層，並訂清楚退場與重談條件",
+       "feedback": "這是最務實的做法。你把已知成本跟客戶限制都放進期限裡，同時也沒放棄平台最後要退場的目標。"
       },
       {
        "id": "1",
-       "text": "由使用新版較多的團隊投票決定期限",
-       "feedback": "票數會忽略受到影響較大、卻人數較少的客戶。"
+       "text": "讓已經用新版較多的團隊投票決定舊版退場時間",
+       "feedback": "多數決會直接犧牲掉人數少、但影響極大的關鍵客戶，這不是技術分歧該用的解法。"
       },
       {
        "id": "2",
-       "text": "要求兩隊都完全同意才發布任何變更",
-       "feedback": "一致同意可能讓與爭議無關的工作也停住；需要可執行的決策範圍。"
+       "text": "規定兩隊百分之百同意之後，才准發布任何 v2 變更",
+       "feedback": "要求全員一致往往會把跟爭議無關的 v2 功能一起卡死；這時候該切出可執行的邊界，而不是停擺。"
       }
      ],
      "answer": "0",
-     "reasoning": "保留異議的方式是讓它改變期限、範圍與觀察門檻；同時指名誰對結果負責。"
+     "reasoning": "保留異議不是只記在會議紀錄裡，而是讓它實際調整期限、範圍與觀察門檻，同時指名誰對最後退場負責。"
     },
-    "example": "「我們先保留相容層六週，由平台負責人決定退場。客戶完成改版或支援成本明顯增加時提前重議；其他 v2 功能可以繼續發布。」"
+    "example": "「舊版相容層我們先留六週，由平台負責人拍板最後退場時間。只要大客戶提前改完版，或是每月支援工時明顯飆高，就提前重談；其他 v2 功能照常發布。」"
    },
    {
-    "context": "模型團隊希望採用量化以省成本，產品團隊擔心長文件品質。平均測試看不出差異，但長文件樣本只占 2%，營收占 35%。",
-    "recallPrompt": "先憑記憶寫下一個這次仍適用的判斷原則。",
+    "context": "模型團隊想導入量化來省推論成本，產品團隊則擔心長文件品質掉下來。整體平均測試看不出差異，但長文件樣本只占 2%，營收卻占了 35%。",
+    "recallPrompt": "先憑記憶寫下一個在這個情境裡依然適用的判斷原則。",
     "reasonPrompt": "寫出你現在會對對方說的話，並點出一個會讓你改變決定的新事實。",
     "question": {
      "id": "transfer",
      "criterion": 2,
-     "prompt": "你會要求哪項證據來決定範圍？",
+     "prompt": "你會要求補上哪項證據來決定開放範圍？",
      "options": [
       {
        "id": "0",
-       "text": "先增加整體測試數量，平均分數有顯著改善就全面上線",
-       "feedback": "整體平均可能繼續被短文件主導；這個爭議需要直接檢查受影響的重要切片。"
+       "text": "先把整體測試樣本加倍，只要平均分數有改善就全面上線",
+       "feedback": "長文件只占 2%，再怎麼加樣本，整體平均還是會被短文件淹沒。這種平均數會直接掩蓋 35% 營收的風險。"
       },
       {
        "id": "1",
-       "text": "兩隊共同定義長文件品質與成本門檻，分切片比較後決定量化範圍",
-       "feedback": "你把反對者的核心顧慮納入會改變範圍的判準。"
+       "text": "兩隊先講定長文件的品質與成本門檻，分開評估短、長文件後再決定哪些類型開量化",
+       "feedback": "對，這才是把反對者的核心顧慮轉成會改變範圍的硬門檻，不拿整體平均糊弄過去。"
       },
       {
        "id": "2",
-       "text": "先在所有付費用戶啟用一週，看是否有人反映",
-       "feedback": "受影響客戶會先承擔品質風險，且未反映不一定提供足夠的切片證據。"
+       "text": "先在所有付費客戶上開一週看看，沒有人抱怨就算過關",
+       "feedback": "這等於拿最賺錢的長文件客戶當白老鼠，而且沒收到客訴不代表品質沒掉，拿不到能下判斷的數據。"
       }
      ],
      "answer": "1",
-     "reasoning": "共同判準必須能區分雙方關心的結果。長文件的樣本比重與商業影響都已知，應直接設計對應的取證。"
+     "reasoning": "共同判準要測得出雙方在意的結果。既然長文件樣本少、營收占比又高，就不能只看整體平均，得直接對長文件這組做評估。"
     },
-    "example": "「先對長文件做成對評估；品質門檻由產品定義，成本由模型團隊量測。我們週五決定哪些切片啟用，保留原模型的回退路徑。」"
+    "example": "「我們先把長文件單獨拉出來做成對評估，品質門檻由產品訂，省下的成本由模型團隊量。週五看數據決定哪些請求類型開量化，同時保留切回原模型的路線。」"
    },
    {
-    "context": "兩隊已決定導入訊息佇列，但新量測顯示 80% 延遲來自人工核准。兩位作者各花了三週設計佇列。",
-    "recallPrompt": "先憑記憶寫下一個這次仍適用的判斷原則。",
+    "context": "兩隊原本已經決定導入訊息佇列，但新量測顯示 80% 的延遲其實卡在人工核准。兩位工程師各花了三週設計這套佇列。",
+    "recallPrompt": "先憑記憶寫下一個在這個情境裡依然適用的判斷原則。",
     "reasonPrompt": "寫出你現在會對對方說的話，並點出一個會讓你改變決定的新事實。",
     "question": {
      "id": "transfer",
      "criterion": 2,
-     "prompt": "你會如何重開這個決定？",
+     "prompt": "面對這個新證據，你會怎麼重開決定？",
      "options": [
       {
        "id": "0",
-       "text": "為了保留大家的投入，先完成原方案再改善審批",
-       "feedback": "先前投入已經發生；繼續投入需要對未來改善有新的理由。"
+       "text": "為了不浪費大家已經投入的三週，先把佇列做完，之後再來改善人工審批",
+       "feedback": "已經花掉的六週是沉沒成本，不能成為繼續做錯方向的理由。要往下投資源，得對未來的改善幅度負責。"
       },
       {
        "id": "1",
-       "text": "立即宣布設計錯誤，要求兩位作者改做審批自動化",
-       "feedback": "這樣會丟掉仍有價值的分析，也未讓作者參與新證據下的取捨。"
+       "text": "立刻宣布原本的佇列設計作廢，指派兩位作者直接改做審批自動化",
+       "feedback": "直接否定原本的分析既傷士氣，也浪費了裡面可重用的架構整理；讓兩位作者一起參與轉向會走得更穩。"
       },
       {
        "id": "2",
-       "text": "公開新的時間線，保留可重用設計，把本季主目標改為審批等待，請兩位作者共同定義下一個實驗",
-       "feedback": "你說清哪個假設改了，保留貢獻，並讓專業意見繼續影響下一步。"
+       "text": "公開新的時間線拆解，保留可重用的設計文件，把本季主目標轉向審批等待，並請兩位作者一起定義下一個實驗",
+       "feedback": "很好，這樣既講清楚是哪個假設變了、肯定他們之前的分析，也讓原本的專家繼續帶著大家往對的地方走。"
       }
      ],
      "answer": "2",
-     "reasoning": "撤回方向時，把理由連到新證據，將成果與後續資源分開處理，團隊才知道如何一起轉向。"
+     "reasoning": "需要轉向或撤回方案時，要把理由直接連到新證據，並把「過去的貢獻」和「接下來的資源分配」分開處理，團隊才跟得上。"
     },
-    "example": "「我們原先把等待歸因於傳輸，新的時間線顯示主要卡在核准。本季先驗證審批改善；佇列設計保留為後續容量選項，請你們共同主持新實驗。」"
+    "example": "「我們原本以為等待卡在傳輸，但新的時間線拆出來有八成卡在人工核准。這季先集中驗證審批加速；佇列設計會留下來當之後擴容的備案，想請你們兩位一起主持下一個實驗。」"
    }
   ]
  },
@@ -9329,98 +9329,98 @@ const soloPractice={
   "challenge": {
    "speaker": "何予 · 產品主管",
    "words": "「如果我今天支持你，八週後能交什麼？哪個已經答應客戶的功能要延後？」",
-   "replyPrompt": "用三句話回覆：需要的決定、八週交付，以及會被擠掉的工作。",
+   "replyPrompt": "用三句話回覆何予：要她拍板什麼、八週後能交什麼，以及哪一項工作會被擠掉。",
    "question": {
     "id": "challenge",
     "criterion": 0,
-    "prompt": "哪一種補充最能讓主管現在做決定？",
+    "prompt": "哪一種補充最能讓主管當場做出決定？",
     "options": [
      {
       "id": "0",
       "text": "補上一張完整的模型、儲存與推論架構圖",
-      "feedback": "架構圖能回答追問；目前缺的是資源要從哪個承諾移過來，以及八週交付什麼。"
+      "feedback": "架構圖是留著備查的附件；她現在問的是人力要從哪個承諾抽過來、八週交不交得出東西，先把這兩題答完。"
      },
      {
       "id": "1",
-      "text": "列出本階段投入、八週可用範圍、要延後的具體工作，請主管決定優先順序",
-      "feedback": "主管能直接比較選擇，相關團隊也知道同意後要調整哪個承諾。"
+      "text": "列出這階段要投多少人力、八週能交付的範圍、會延後的具體工作，請主管排定優先順序",
+      "feedback": "對，這樣主管看得到代價跟交換條件，被延後的團隊也清楚如果同意了要怎麼配合調整。"
      },
      {
       "id": "2",
-      "text": "先請主管支持方向，資源與延期名單核准後再談",
-      "feedback": "方向一旦被視為承諾，後面才發現的機會成本會讓決定失去完整資訊。"
+      "text": "先請主管支持這個方向，人力跟延期名單等核准後再談",
+      "feedback": "方向先喊了「支持」、代價卻藏到後面才攤牌，等大家發現承諾被擠掉時，整個決定就得重談。"
      }
     ],
     "answer": "1",
-    "reasoning": "向上溝通要把決定變成可選的承諾。主管需要的技術細節，是那些足以改變範圍、成本與期限的資訊。"
+    "reasoning": "向上溝通的重點，是讓主管看得出每個選項的交換條件。技術細節只挑那些會影響範圍、成本跟時程的拿出來講就夠了。"
    }
   },
   "reviews": [
    {
     "facts": [
-     "本季可用 24 工程週。",
+     "本季可用 24 個工程週。",
      "第一位客戶希望八週後可以使用。",
      "目前尚未驗證客戶的完整工作流程。"
     ],
     "proposals": [
      {
       "label": "甲",
-      "text": "請核准 24 工程週自建，六個月後會有完整能力；八週交付哪些功能等啟動後再決定。"
+      "text": "請核准 24 個工程週自建，六個月後會有完整能力；八週要交哪些功能，等專案啟動後再決定。"
      },
      {
       "label": "乙",
-      "text": "請先核准 6 工程週驗證第一位客戶的完整流程，延後內部報表兩週；第六週依品質與延遲決定是否把剩餘容量投入八週的小範圍交付。"
+      "text": "先核准 6 個工程週驗證第一位客戶的完整流程，內部報表延後兩週；第六週看品質跟延遲表現，再決定要不要把剩下人力投進八週的小範圍交付。"
      }
     ],
-    "rewritePrompt": "將甲改成主管能在三十秒內重述的決策請求。",
+    "rewritePrompt": "把甲改寫成一段主管在三十秒內聽得懂、而且能複述的決策請求。",
     "questions": [
      {
       "id": "verdict",
       "criterion": 1,
-      "prompt": "依目前資料，哪個處理方式站得住腳？",
+      "prompt": "照目前的資料來看，哪個做法站得住腳？",
       "options": [
        {
         "id": "0",
         "text": "甲的提案可以照目前內容採用",
-        "feedback": "甲的做法要同時對得上資源、責任與使用者結果；逐句對照上面的事實。"
+        "feedback": "甲要一次拿走全部 24 個工程週，卻把八週後到底交不交得出給第一個客戶的東西留到以後再說，產品主管根本沒辦法評估機會成本。"
        },
        {
         "id": "1",
         "text": "乙的提案可以照目前內容採用",
-        "feedback": "乙的承諾要有現有條件支撐；說法完整之後，仍要檢查誰實際承擔成本。"
+        "feedback": "沒錯，乙把今天的投入上限、會被擠掉的內部報表、客戶的八週時限跟第六週的停損點全部串在一起，主管當場就能拍板。"
        },
        {
         "id": "2",
         "text": "兩份都需要先改一個關鍵承諾",
-        "feedback": "找出兩份提案各自跨過的證據或授權邊界，才能提出可執行的第三個版本。"
+        "feedback": "甲確實把交期跟代價留白太多，不過乙已經明確給出 6 工程週的試點、機會成本和第六週的檢核點，可以直接拿去談。"
        }
       ],
       "answer": "1",
-      "reasoning": "乙把今天的資源決定、客戶時程與下一個決策點連起來。甲把八週承諾留到核准後才處理，產品主管無法判斷機會成本。"
+      "reasoning": "乙把今天要批的預算、要延後的工作、客戶的八週期待跟下一個決策點接在一起。甲把八週範圍留到核准後再看，主管根本無從判斷這筆投資划不划算。"
      },
      {
       "id": "evidence",
       "criterion": 1,
-      "prompt": "甲留待啟動後決定範圍，最直接碰到哪個交付限制？",
+      "prompt": "甲說「等啟動後再決定範圍」，最直接撞上哪個交付限制？",
       "options": [
        {
         "id": "0",
-        "text": "本季可用 24 工程週。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "text": "本季可用 24 個工程週。",
+        "feedback": "這是你本季總共有的工程人力上限，但甲本來就打算全包這 24 週；真正打臉「啟動後再想範圍」的，是第一位客戶八週後就要看到東西。"
        },
        {
         "id": "1",
         "text": "第一位客戶希望八週後可以使用。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "就是這條。客戶八週後就要用，八週前卻不先說清楚要交什麼、要擠掉誰，產品主管就沒辦法配合調整客戶承諾。"
        },
        {
         "id": "2",
         "text": "目前尚未驗證客戶的完整工作流程。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "還沒驗證流程的確說明了為什麼不該直接梭哈 24 週，但針對甲把「八週交付內容」往後推這件事，最直接的壓力來自客戶八週後就要用。"
        }
       ],
       "answer": "1",
-      "reasoning": "決定性的依據是：第一位客戶希望八週後可以使用。乙把今天的資源決定、客戶時程與下一個決策點連起來。甲把八週承諾留到核准後才處理，產品主管無法判斷機會成本。"
+      "reasoning": "最直接的限制是「第一位客戶希望八週後可以使用」。乙先鎖定八週交期跟 6 工程週驗證；甲把範圍留到核准後再定，讓產品主管無法評估對客戶的影響。"
      }
     ]
    },
@@ -9428,67 +9428,67 @@ const soloPractice={
     "facts": [
      "35% 延遲改善來自小型內部資料集。",
      "尚未測試高價值客戶的完整負載。",
-     "自建方案會使用 24 工程週。"
+     "自建方案會使用 24 個工程週。"
     ],
     "proposals": [
      {
       "label": "甲",
-      "text": "核准兩週的小型客戶負載評估，先量會改變投資決定的品質、尾端延遲與成本；達門檻再討論 24 工程週投入。"
+      "text": "先核准兩週針對小型客戶負載的評估，先量會改變投資決定的品質、尾端延遲與成本；達門檻再來談 24 個工程週的投入。"
      },
      {
       "label": "乙",
-      "text": "內部已改善 35%，預期客戶也能得到同樣收益；請先核准完整投入，之後持續補齊負載測試。"
+      "text": "內部測試已經改善 35%，預期客戶端也會拿到同樣收益；請先核准完整投入，之後再慢慢補齊負載測試。"
      }
     ],
-    "rewritePrompt": "從乙刪掉超出證據的承諾，保留值得進一步驗證的主張。",
+    "rewritePrompt": "把乙裡面超出證據範圍的承諾拿掉，留下值得進一步驗證的主張。",
     "questions": [
      {
       "id": "verdict",
       "criterion": 1,
-      "prompt": "依目前資料，哪個處理方式站得住腳？",
+      "prompt": "照目前的資料來看，哪個做法站得住腳？",
       "options": [
        {
         "id": "0",
         "text": "甲的提案可以照目前內容採用",
-        "feedback": "甲的做法要同時對得上資源、責任與使用者結果；逐句對照上面的事實。"
+        "feedback": "對，甲用兩週的小投入先去測真正會翻轉決策的長輸入負載，不拿內部小資料集的成績直接押上 24 個工程週。"
        },
        {
         "id": "1",
         "text": "乙的提案可以照目前內容採用",
-        "feedback": "乙的承諾要有現有條件支撐；說法完整之後，仍要檢查誰實際承擔成本。"
+        "feedback": "內部小資料集降了 35% 延遲，完全不代表高價值客戶的長輸入負載也會有一樣表現；現在就喊完整投入 24 工程週太冒險。"
        },
        {
         "id": "2",
         "text": "兩份都需要先改一個關鍵承諾",
-        "feedback": "找出兩份提案各自跨過的證據或授權邊界，才能提出可執行的第三個版本。"
+        "feedback": "乙的確把小規模數據當成全面結論，但甲先投兩週補測關鍵負載、達標再議大預算，已經是很穩健的分段投資。"
        }
       ],
       "answer": "0",
-      "reasoning": "甲用少量投入釐清會改變完整投資的未知。乙把內部結果直接延伸成客戶承諾，尚未有相同負載的依據。"
+      "reasoning": "甲只花兩週先補齊會翻轉投資決定的關鍵數據。乙把內部小資料集的結果直接當成客戶保證，在還沒測過高價值負載前就要求核准完整投入。"
      },
      {
       "id": "evidence",
       "criterion": 1,
-      "prompt": "35% 這個數字是在哪種條件下量出的？",
+      "prompt": "乙引用的 35% 延遲改善，其實是在哪種條件下量出來的？",
       "options": [
        {
         "id": "0",
         "text": "35% 延遲改善來自小型內部資料集。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "沒錯，這就是 35% 的真實出處。它只代表內部小資料集的結果，直接拿來保證大客戶的正式負載會跳太快。"
        },
        {
         "id": "1",
         "text": "尚未測試高價值客戶的完整負載。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這說明了目前還缺什麼測試，但題目問的是「35% 是在什麼條件下量出的」——答案是小型內部資料集。"
        },
        {
         "id": "2",
-        "text": "自建方案會使用 24 工程週。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "text": "自建方案會使用 24 個工程週。",
+        "feedback": "24 個工程週代表這筆投資的風險有多大，但它不是 35% 這個數字本身的測試條件。"
        }
       ],
       "answer": "0",
-      "reasoning": "決定性的依據是：35% 延遲改善來自小型內部資料集。甲用少量投入釐清會改變完整投資的未知。乙把內部結果直接延伸成客戶承諾，尚未有相同負載的依據。"
+      "reasoning": "決定性的條件是「35% 延遲改善來自小型內部資料集」。甲用兩週驗證補齊真實負載的未知；乙則把內部小測試直接當成全面收益來請款。"
      }
     ]
    },
@@ -9501,156 +9501,156 @@ const soloPractice={
     "proposals": [
      {
       "label": "甲",
-      "text": "把現有 GPU 平均分成兩半給研究和產品；每隊都拿到相同份額，就能公平往前走。"
+      "text": "把現有 GPU 平均分成兩半給研究和產品；每隊都拿到相同份額，這樣最公平。"
      },
      {
       "label": "乙",
-      "text": "先保留產品尖峰所需容量，給研究固定的離峰八小時窗口；兩週後看客戶排隊與實驗產出，再決定如何調整。"
+      "text": "尖峰時段先保留給產品使用，再切出固定的離峰八小時窗口給研究跑實驗；兩週後一起看客戶排隊狀況與實驗產出，再決定怎麼調。"
      }
     ],
-    "rewritePrompt": "把甲的「公平」改寫成對兩邊結果都說得清楚的資源規則。",
+    "rewritePrompt": "把甲所謂的「公平」，改寫成對產品客戶跟研究產出都交代得過去的資源規則。",
     "questions": [
      {
       "id": "verdict",
       "criterion": 1,
-      "prompt": "依目前資料，哪個處理方式站得住腳？",
+      "prompt": "照目前的資料來看，哪個做法站得住腳？",
       "options": [
        {
         "id": "0",
         "text": "甲的提案可以照目前內容採用",
-        "feedback": "甲的做法要同時對得上資源、責任與使用者結果；逐句對照上面的事實。"
+        "feedback": "產品尖峰已經吃到 95%，對半切等於直接砍掉線上將近一半的容量，付費客戶馬上就會卡在排隊上，表面公平其實兩邊都受傷。"
        },
        {
         "id": "1",
         "text": "乙的提案可以照目前內容採用",
-        "feedback": "乙的承諾要有現有條件支撐；說法完整之後，仍要檢查誰實際承擔成本。"
+        "feedback": "對，乙抓住了「產品吃尖峰、研究可跑離峰」的時間錯峰特性，兩邊的需求都保住了，還約好兩週後用數據調整。"
        },
        {
         "id": "2",
         "text": "兩份都需要先改一個關鍵承諾",
-        "feedback": "找出兩份提案各自跨過的證據或授權邊界，才能提出可執行的第三個版本。"
+        "feedback": "甲的均分確實會搞垮尖峰服務，不過乙已經照負載特性錯峰分配，並留下兩週後的檢討節點，是可執行的規則。"
        }
       ],
       "answer": "1",
-      "reasoning": "乙用工作負載的時間特性保留兩種結果，並留下調整依據。甲的平均分配會直接縮減已接近滿載的尖峰服務容量。"
+      "reasoning": "乙善用兩種工作負載的時間差，同時保住產品尖峰與研究的連續八小時需求。甲的對半均分只看份額表面公平，會直接把已經逼近滿載的線上服務打掛。"
      },
      {
       "id": "evidence",
       "criterion": 1,
-      "prompt": "哪個容量事實使平均分配會直接改變尖峰服務？",
+      "prompt": "哪一個容量事實，讓甲的「平均分成兩半」會直接衝擊尖峰服務？",
       "options": [
        {
         "id": "0",
         "text": "產品尖峰時段的 GPU 使用率接近 95%。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "就是這條。尖峰幾乎已經吃滿現有算力，這時候硬把 GPU 切一半走，產品服務在尖峰一定會立刻排隊或逾時。"
        },
        {
         "id": "1",
         "text": "研究實驗需要連續八小時，但能安排在離峰。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這條反而是乙能錯峰排程的好消息，說明研究不一定得在尖峰搶算力；真正讓均分會出事的，是產品尖峰已經跑到 95%。"
        },
        {
         "id": "2",
         "text": "本季無法新增 GPU。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "不能加機器說明資源有天花板，但就算總量固定，如果產品尖峰只用 30% 也能均分；真正讓均分立刻爆炸的，是尖峰已經接近 95%。"
        }
       ],
       "answer": "0",
-      "reasoning": "決定性的依據是：產品尖峰時段的 GPU 使用率接近 95%。乙用工作負載的時間特性保留兩種結果，並留下調整依據。甲的平均分配會直接縮減已接近滿載的尖峰服務容量。"
+      "reasoning": "關鍵事實在「產品尖峰時段的 GPU 使用率接近 95%」。乙用錯峰調度保住線上體驗與研究窗口；甲硬切一半，會讓尖峰服務直接少掉近半容量。"
      }
     ]
    }
   ],
   "transfers": [
    {
-    "context": "你要爭取兩週改善日誌成本。費用每月 120 萬，其中 60% 來自九十天保留；客服只常查最近三十天，但法務要求特定稽核資料保留一年。",
-    "recallPrompt": "先憑記憶寫下一個這次仍適用的判斷原則。",
+    "context": "你要爭取兩週時間來壓低日誌費用。現在每月花 120 萬，其中六成來自保存九十天；客服平常只查最近三十天，但法務規定特定稽核資料必須留一年。",
+    "recallPrompt": "先憑記憶寫下一個在這個情境裡依然適用的判斷原則。",
     "reasonPrompt": "寫出你現在會對對方說的話，並點出一個會讓你改變決定的新事實。",
     "question": {
      "id": "transfer",
      "criterion": 2,
-     "prompt": "你會提出哪個可決策的請求？",
+     "prompt": "你會提出哪一個能讓主管當場拍板的請求？",
      "options": [
       {
        "id": "0",
-       "text": "把所有日誌改成三十天保留，以節省最多費用",
-       "feedback": "法務要求的資料也會被刪除；節省承諾跨過了已知保留條件。"
+       "text": "把所有日誌統一改成保存三十天，省下最多費用",
+       "feedback": "一刀切會把法務規定留一年的稽核資料一起刪掉；這個省錢方案踩過了不能碰的合規紅線。"
       },
       {
        "id": "1",
-       "text": "先核准兩週區分稽核與一般日誌，量測可減少的費用與查詢影響，達門檻再切換",
-       "feedback": "你把不可改的條件留住，讓主管能用一次有期限的投入取得下一步所需的數字。"
+       "text": "先核准兩週把稽核跟一般日誌拆開，算出能省多少錢以及查詢影響，達標再切換",
+       "feedback": "很穩。你先把不能動的法務條件留住，讓主管能用明確的兩週投入，換到決定是否切換的真實數字。"
       },
       {
        "id": "2",
-       "text": "等各部門完全同意所有保留規則，再討論任何工作",
-       "feedback": "可以先釐清資料分類與成本；等待全面共識會讓有價值的取證也停住。"
+       "text": "等所有部門都完全同意保存規則後，再開始動任何工作",
+       "feedback": "還沒先把資料分類跟成本帳算出來就等全員共識，只會讓整個案子無限拖延；先做兩週試算反而能帶大家看數字說話。"
       }
      ],
      "answer": "1",
-     "reasoning": "請求要說清投入如何換來一個可改變決定的資訊，停止條件也要包含使用者與法務需求。"
+     "reasoning": "向主管要資源時，要講清楚這筆投入能換回什麼關鍵資訊，而且停損與切換條件裡一定要把使用者跟法務的硬條件放進去。"
     },
-    "example": "「請核准兩週完成分類與成本試算，先延後報表美化。稽核資料維持一年；一般資料的節省達門檻且客服查詢可用時，再決定切換。」"
+    "example": "「請核准兩週先把日誌分類跟試算成本，原本的報表美化先延後。稽核資料照樣保留一年；只要一般日誌省下的費用達標、客服查詢也不受影響，我們再決定正式切換。」"
    },
    {
-    "context": "你建議買一批 GPU。唯一一次測試顯示訓練快 40%，但測的是小模型；正式工作需要的記憶體大三倍。主管明天要決定年度預算。",
-    "recallPrompt": "先憑記憶寫下一個這次仍適用的判斷原則。",
+    "context": "你建議採購一批 GPU。唯一一次測試顯示訓練快了 40%，但測的是小模型；正式工作需要的記憶體是它的三倍。主管明天就要拍板年度預算。",
+    "recallPrompt": "先憑記憶寫下一個在這個情境裡依然適用的判斷原則。",
     "reasonPrompt": "寫出你現在會對對方說的話，並點出一個會讓你改變決定的新事實。",
     "question": {
      "id": "transfer",
      "criterion": 2,
-     "prompt": "你現在最該提出哪個決定？",
+     "prompt": "在明天的預算會上，你現在最該提出哪個決定？",
      "options": [
       {
        "id": "0",
-       "text": "用 40% 加速直接計算一年投資回收，請主管全部核准",
-       "feedback": "這個數字還沒有涵蓋正式模型的記憶體限制，回收計算的關鍵假設尚未成立。"
+       "text": "拿 40% 加速直接算一年回本試算，請主管把整批預算核准下來",
+       "feedback": "這個 40% 是在小模型上跑出來的，還沒經過正式模型三倍記憶體的考驗，拿來算一年回本還太早。"
       },
       {
        "id": "1",
-       "text": "撤回所有算力投資，等完整研究結束再說",
-       "feedback": "可以用更小且有期限的投入縮小未知，保留年度投資的選擇。"
+       "text": "先全面撤回所有算力預算，等完整研究都跑完再來申請",
+       "feedback": "直接放棄額度太可惜了。你其實可以用小額、有時限的租用測試把未知補齊，同時把年度採購額度先留著。"
       },
       {
        "id": "2",
-       "text": "請核准短期租用正式規模負載的測試，先保留採購額度並設定決策日期",
-       "feedback": "你把明天的決定拆成保留選擇與取得證據兩部分，避免把小模型結果當成正式承諾。"
+       "text": "先申請短期租用機器跑一次正式規模的負載測試，保留採購額度並訂好最後拍板日期",
+       "feedback": "漂亮。你把明天的決定拆成「留住額度」跟「補齊關鍵測試」兩步，不把小模型的數字拿來當正式承諾。"
       }
      ],
      "answer": "2",
-     "reasoning": "當缺少的是會翻轉方案排名的證據，提案可以縮成一個有成本上限與日期的驗證。"
+     "reasoning": "當手邊缺的是會翻轉方案排名的關鍵證據，就把大採購拆成一個有費用上限、有時限的驗證，既不亂押注也不白白丟掉選擇權。"
     },
-    "example": "「先核准一週正式規模測試並保留採購額度。若記憶體、每步成本或完成時間不達門檻，就停止這款採購；下週五帶原始結果回來決定。」"
+    "example": "「明天請先核准一週短期租機跑正式規模的測試，採購額度先幫我們留著。只要記憶體、單步成本或訓練時間沒過門檻，我們就放棄這批採購；下週五帶原始數據回來拍板。」"
    },
    {
-    "context": "你原本爭取新功能六個工程週。上週連續事故已讓兩家付費客戶暫停使用；一個兩工程週的修復能處理已確認的主要故障，但仍有其他原因。",
-    "recallPrompt": "先憑記憶寫下一個這次仍適用的判斷原則。",
+    "context": "你原本爭取了六個工程週做新功能。但上週接連出事，已經有兩家付費客戶暫停使用；花兩週修復可以解決已確認的主要故障，不過還有其他原因沒查完。",
+    "recallPrompt": "先憑記憶寫下一個在這個情境裡依然適用的判斷原則。",
     "reasonPrompt": "寫出你現在會對對方說的話，並點出一個會讓你改變決定的新事實。",
     "question": {
      "id": "transfer",
      "criterion": 2,
-     "prompt": "哪個更新最適合帶進資源會議？",
+     "prompt": "哪一種調整方案最適合帶進資源會議討論？",
      "options": [
       {
        "id": "0",
-       "text": "先挪兩工程週處理已確認故障，列出會延後的新功能，再依恢復結果決定其餘投入",
-       "feedback": "你用已發生的使用者影響更新優先順序，也保留修復後重新選擇的節點。"
+       "text": "先挪兩週修掉已確認的主要故障，明列會被延後的新功能，兩週後再看客戶恢復狀況決定剩下的四週",
+       "feedback": "對，你馬上用客戶停用的事實更新了優先順序，同時沒有把兩週修復誇大成「修完就沒事」，保留了後面的彈性。"
       },
       {
        "id": "1",
-       "text": "先把原六週新功能做完，避免讓團隊覺得方向一直變",
-       "feedback": "新資訊已改變機會成本；維持方向需要說明如何承擔持續故障。"
+       "text": "照原計畫先把六週的新功能做完，免得團隊覺得方向一直變來變去",
+       "feedback": "付費客戶已經停用了，機會成本跟上週完全不同。死守原計畫不改，得先交代這段期間客戶持續流失誰來扛。"
       },
       {
        "id": "2",
-       "text": "把六週全部改做可靠性，完成前不需要再回報",
-       "feedback": "修復範圍與未知仍存在，完整投入需要分段觀察是否處理到真正影響。"
+       "text": "把六個工程週全部改成修穩定度，在修完前都不用再回報",
+       "feedback": "其他故障原因都還沒查清，直接把六週鎖死又不設檢查點，萬一兩週後發現卡在別的地方就來不及轉向了。"
       }
      ],
      "answer": "0",
-     "reasoning": "新的客戶結果應該改變資源請求。把已確認部分、仍未知部分與下一個決策點分開說清楚。"
+     "reasoning": "線上已經出現客戶流失，資源請求就必須跟著改。把「已經確認能修的部分」、「還沒查清的風險」和「下一個決策節點」分開講清楚。"
     },
-    "example": "「我改請求先投入兩週處理已確認的故障，新功能的批次匯入延後。兩週後用客戶恢復與故障率決定剩餘四週，不把一次修復說成所有問題都會消失。」"
+    "example": "「因為有兩家付費客戶暫停使用，我調整成先投兩週修掉已確認的故障，新功能的批次匯入先延後。兩週後看客戶恢復跟故障率，再決定剩下的四週怎麼投，不把這一次修復說成所有問題都能解決。」"
    }
   ]
  },
@@ -9663,30 +9663,30 @@ const soloPractice={
   "challenge": {
    "speaker": "若安 · 新任技術負責人",
    "words": "「這次由誰負責哪些決定？相依團隊現在還是先問你。如果我提出和你不同的方法，哪些可以自己決定？」",
-   "replyPrompt": "回覆若安，指明一個他可以自己決定的範圍，以及一個需要升級的條件。",
+   "replyPrompt": "回覆若安，明確劃出一個他可以自己決定的範圍，以及一個需要找你升級討論的條件。",
    "question": {
     "id": "challenge",
     "criterion": 0,
-    "prompt": "你最需要補上哪個承諾？",
+    "prompt": "你現在最需要補上哪一個承諾？",
     "options": [
      {
       "id": "0",
-      "text": "把低風險決定的結果標準和升級邊界公開，將詢問帶回若安主持",
-      "feedback": "若安拿到實際決策空間，相依團隊也知道應該找誰。"
+      "text": "公開寫清楚低風險決定的驗收標準與升級邊界，並把相依團隊的詢問轉回給若安主持",
+      "feedback": "對，若安拿得到真正的決策空間，相依團隊也知道該找誰對口，不會什麼事都繞回來找你。"
      },
      {
       "id": "1",
-      "text": "承諾更快回覆他的所有提案，盡量在一小時內批准",
-      "feedback": "回覆變快仍把每個決定留在你手上；若安仍不知道何時能自行前進。"
+      "text": "答應他以後會更快看提案，盡量在一小時內批完回覆",
+      "feedback": "你回得再快，決定權還是卡在你手上。若安依然不知道哪些事他可以自己拍板往前衝。"
      },
      {
       "id": "2",
-      "text": "請若安先完整照你示範的方法完成一次，之後再談自由度",
-      "feedback": "示範可以是支持方式，但目前仍需說清哪些不同做法已在他的權限內。"
+      "text": "請若安這次先完全照你示範的做法跑一遍，等下次再談自己的做法",
+      "feedback": "一開始帶跑可以，但現在不講清楚「在什麼條件下不同做法也可以過關」，他還是沒辦法真正接手。"
      }
     ],
     "answer": "0",
-    "reasoning": "授權需要讓對方知道結果、邊界與資源，也要讓其他人承認這個決策窗口。"
+    "reasoning": "授權要有效，接棒的人得清楚結果標準、邊界跟可用資源，而且旁邊的相依團隊也要公開認可他就是對口窗口。"
    }
   },
   "reviews": [
@@ -9699,62 +9699,62 @@ const soloPractice={
     "proposals": [
      {
       "label": "甲",
-      "text": "低風險客群的順序由若安決定，驗收通過即可前進；跨區與不可逆變更才升級。下週會議也由若安主持，我提供他需要的相依團隊支援。"
+      "text": "低風險客群的順序由若安自己決定，只要驗收通過就可以往前推；跨區跟不可逆變更才升級找我們看。下週會議也由若安主持，需要哪隊配合再由我協助協調。"
      },
      {
       "label": "乙",
-      "text": "名義上由若安主持，但為了確保品質，每次順序調整與會議結論都先給我批准。"
+      "text": "對外名義上由若安主持，但為了確保品質，每次順序調整跟會議結論還是要先讓我批准過。"
      }
     ],
-    "rewritePrompt": "替乙刪除一項不必要的批准，並補上真正需要升級的判準。",
+    "rewritePrompt": "幫乙刪掉一項多餘的審批，並補上真正需要升級找你把關的條件。",
     "questions": [
      {
       "id": "verdict",
       "criterion": 1,
-      "prompt": "依目前資料，哪個處理方式站得住腳？",
+      "prompt": "照目前的資料來看，哪個做法站得住腳？",
       "options": [
        {
         "id": "0",
         "text": "甲的提案可以照目前內容採用",
-        "feedback": "甲的做法要同時對得上資源、責任與使用者結果；逐句對照上面的事實。"
+        "feedback": "沒錯，甲把已經授權的低風險決定真的放手給若安，只守住跨區跟不可逆變更這條真正的風險邊界。"
        },
        {
         "id": "1",
         "text": "乙的提案可以照目前內容採用",
-        "feedback": "乙的承諾要有現有條件支撐；說法完整之後，仍要檢查誰實際承擔成本。"
+        "feedback": "乙嘴上說讓若安主持，實際上卻把每個順序跟結論都收回來批准，這叫名義授權，團隊最後還是只會等你的答案。"
        },
        {
         "id": "2",
         "text": "兩份都需要先改一個關鍵承諾",
-        "feedback": "找出兩份提案各自跨過的證據或授權邊界，才能提出可執行的第三個版本。"
+        "feedback": "乙確實把已經授權的權限又收了回去，不過甲在授權範圍、會議主持跟升級邊界都劃得很清楚，直接就能執行。"
        }
       ],
       "answer": "0",
-      "reasoning": "甲把已授權的範圍交出去，保留真正的風險邊界。乙又把低風險決定收回，對外的負責人與實際權限不一致。"
+      "reasoning": "甲把該放的權限放出去，只留住真正高風險的升級邊界。乙表面上交棒、實質上每步都要過你這一關，對外掛名跟實際權責對不起來。"
      },
      {
       "id": "evidence",
       "criterion": 1,
-      "prompt": "哪項既有授權，與乙要求每次批准直接衝突？",
+      "prompt": "哪一條已經講好的授權，跟乙「每次調整都要我批准」直接打架？",
       "options": [
        {
         "id": "0",
         "text": "共同驗收是退款語意與回復演練通過。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這條定義的是最後要過關的品質標準，跟要不要「每次微調順序都找你批准」沒有直接衝突；真正被打臉的是下面那條順序決定權。"
        },
        {
         "id": "1",
         "text": "低風險客群的遷移順序可由若安決定。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "就是這條。既然低風險順序本來就歸若安決定，乙還要他每次調順序都送你批准，等於自己推翻自己給的權限。"
        },
        {
         "id": "2",
         "text": "跨區與不可逆 schema 變更需要額外審查。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這條本來就是該升級審查的高風險邊界，乙真正越界插手的，是已經交給若安決定的低風險順序。"
        }
       ],
       "answer": "1",
-      "reasoning": "決定性的依據是：低風險客群的遷移順序可由若安決定。甲把已授權的範圍交出去，保留真正的風險邊界。乙又把低風險決定收回，對外的負責人與實際權限不一致。"
+      "reasoning": "衝突點在「低風險客群的遷移順序可由若安決定」。甲照邊界放權、只看驗收與高風險升級；乙把低風險順序也拉回自己批，等於沒授權。"
      }
     ]
    },
@@ -9767,62 +9767,62 @@ const soloPractice={
     "proposals": [
      {
       "label": "甲",
-      "text": "這次重要，我先接回全部決定，若安負責執行；交付後再討論為什麼延遲。"
+      "text": "這次太重要了，我先接回全部決定，若安專心負責執行；等交付完再回頭檢討為什麼延遲。"
      },
      {
       "label": "乙",
-      "text": "請若安主持一次關鍵路徑檢查，指出需要哪隊支援；我負責協調資源，保留他對範圍與順序的決策責任。"
+      "text": "請若安先主持一次關鍵路徑盤點，指出卡在哪一隊；我用跨隊影響力去幫忙喬資源，但範圍跟順序的決定權還是留在他手上。"
      }
     ],
-    "rewritePrompt": "用一段具體教練回饋替代甲的接管宣告。",
+    "rewritePrompt": "用一段具體的教練回饋，取代甲直接接管的做法。",
     "questions": [
      {
       "id": "verdict",
       "criterion": 1,
-      "prompt": "依目前資料，哪個處理方式站得住腳？",
+      "prompt": "照目前的資料來看，哪個做法站得住腳？",
       "options": [
        {
         "id": "0",
         "text": "甲的提案可以照目前內容採用",
-        "feedback": "甲的做法要同時對得上資源、責任與使用者結果；逐句對照上面的事實。"
+        "feedback": "連卡在哪裡都還沒查清楚，一看到落後兩天就直接把權限收回來，既解決不了外隊卡關，還會讓若安覺得出事主管就搶回方向盤。"
        },
        {
         "id": "1",
         "text": "乙的提案可以照目前內容採用",
-        "feedback": "乙的承諾要有現有條件支撐；說法完整之後，仍要檢查誰實際承擔成本。"
+        "feedback": "對，乙先讓負責人帶大家把卡點盤出來，再用資深工程師的協調力幫他清障礙，責任跟權限都沒有被拿走。"
        },
        {
         "id": "2",
         "text": "兩份都需要先改一個關鍵承諾",
-        "feedback": "找出兩份提案各自跨過的證據或授權邊界，才能提出可執行的第三個版本。"
+        "feedback": "甲確實太早接管了，但乙把「找障礙」跟「出面喬資源」拆得很清楚，既能救時程也能保住交棒。"
        }
       ],
       "answer": "1",
-      "reasoning": "乙先辨識障礙，再用你的影響力提供支援。甲在原因尚未清楚時改變決策權，可能保留原障礙並失去接班練習。"
+      "reasoning": "乙的做法是先找出真正卡住的地方，再用你的影響力幫他把跨隊障礙移開。甲在原因還沒釐清前就直接收回決策權，原本卡住的事不一定會解決，接班機會卻先沒了。"
      },
      {
       "id": "evidence",
       "criterion": 1,
-      "prompt": "目前還缺哪項資訊，應先由若安主持釐清？",
+      "prompt": "目前還缺哪一項關鍵資訊，應該先請若安主持盤點釐清？",
       "options": [
        {
         "id": "0",
         "text": "試點落後兩天。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "落後兩天是大家已經看到的表象，但光看天數不知道該找誰修；真正要先查出來的，是卡在哪個相依工作上。"
        },
        {
         "id": "1",
         "text": "尚未釐清關鍵路徑卡在哪個相依工作。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "就是這項。還不知道是哪一隊的介面沒交還是測試卡住，主管直接接手也沒用；先讓若安把瓶頸點出來，你才幫得上忙。"
        },
        {
         "id": "2",
         "text": "若安目前是跨隊遷移負責人。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這是他現在的角色定位，不是待查的資訊缺口；現在最缺的是找出關鍵路徑到底卡在哪一項相依工作。"
        }
       ],
       "answer": "1",
-      "reasoning": "決定性的依據是：尚未釐清關鍵路徑卡在哪個相依工作。乙先辨識障礙，再用你的影響力提供支援。甲在原因尚未清楚時改變決策權，可能保留原障礙並失去接班練習。"
+      "reasoning": "關鍵缺口是「尚未釐清關鍵路徑卡在哪個相依工作」。乙先讓若安盤出瓶頸再由你協調資源；甲連原因都不知道就急著接手，反而失去真正的槓桿。"
      }
     ]
    },
@@ -9835,156 +9835,156 @@ const soloPractice={
     "proposals": [
      {
       "label": "甲",
-      "text": "只要客戶急，若安可以自行擴大到跨區；出了問題由我負責。"
+      "text": "只要客戶很急，若安就可以自己決定擴大到跨區；真出了問題由我一肩扛起。"
      },
      {
       "label": "乙",
-      "text": "若安準備跨區的回退與資料風險，資料負責人和我在明確時間內決定；其餘低風險工作仍由他自行推進。"
+      "text": "請若安準備跨區的回退計畫與資料風險說明，資料負責人跟我在約定時間內審完拍板；其他低風險工作照舊由他推進。"
      }
     ],
-    "rewritePrompt": "把甲的「出了問題我負責」改成可立即使用的升級安排。",
+    "rewritePrompt": "把甲的「出了問題我扛」，改成一個當下就能跑起來的升級審查安排。",
     "questions": [
      {
       "id": "verdict",
       "criterion": 1,
-      "prompt": "依目前資料，哪個處理方式站得住腳？",
+      "prompt": "照目前的資料來看，哪個做法站得住腳？",
       "options": [
        {
         "id": "0",
         "text": "甲的提案可以照目前內容採用",
-        "feedback": "甲的做法要同時對得上資源、責任與使用者結果；逐句對照上面的事實。"
+        "feedback": "一句「出事我扛」不能替代該做的資料風險審查，而且這反而會讓若安被迫在沒有足夠資訊下扛著風險硬推跨區。"
        },
        {
         "id": "1",
         "text": "乙的提案可以照目前內容採用",
-        "feedback": "乙的承諾要有現有條件支撐；說法完整之後，仍要檢查誰實際承擔成本。"
+        "feedback": "對，乙針對越界的跨區切換給出有時限的審查通道，同時不打斷其他低風險客群的節奏，這才是升級機制的正確用法。"
        },
        {
         "id": "2",
         "text": "兩份都需要先改一個關鍵承諾",
-        "feedback": "找出兩份提案各自跨過的證據或授權邊界，才能提出可執行的第三個版本。"
+        "feedback": "甲跳過必要審查確實不妥，不過乙已經明訂誰看什麼資料、何時給結論，同時保住其餘授權，可以直接採用。"
        }
       ],
       "answer": "1",
-      "reasoning": "乙讓升級處理一個明確越界決定，其餘授權繼續有效。甲用承擔責任取代原本要求的風險審查。"
+      "reasoning": "乙把升級機制用在「明確越界的那一項決定」上，其他授權照常運作。甲用個人承諾扛責來跳過原本設定好的風險審查，反而讓邊界形同虛設。"
      },
      {
       "id": "evidence",
       "criterion": 1,
-      "prompt": "哪條既有邊界決定了跨區切換的升級方式？",
+      "prompt": "哪一條既有的邊界規定，決定了跨區切換不能省掉審查？",
       "options": [
        {
         "id": "0",
         "text": "若安可決定低風險客群。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這條劃出的是他能自己決定的安全區，但跨區切換不在低風險範圍裡，需要看下面那條審查規則。"
        },
        {
         "id": "1",
         "text": "跨區切換需要資料負責人與你一起審查。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "就是這條。跨區切換本來就超過低風險授權，乙的做法就是為這條紅線提供快速、有時限的審查窗口，而不是直接放行。"
        },
        {
         "id": "2",
         "text": "時程吃緊，客戶希望提早取得功能。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "客戶趕時間說明了為什麼大家想快點過關，但趕時程不代表可以繞過跨區的資料風險審查；真正決定升級方式的是審查邊界。"
        }
       ],
       "answer": "1",
-      "reasoning": "決定性的依據是：跨區切換需要資料負責人與你一起審查。乙讓升級處理一個明確越界決定，其餘授權繼續有效。甲用承擔責任取代原本要求的風險審查。"
+      "reasoning": "決定性的邊界是「跨區切換需要資料負責人與你一起審查」。乙照規則走快速審查、不影響其餘進度；甲則用一句「我負責」直接繞過審查。"
      }
     ]
    }
   ],
   "transfers": [
    {
-    "context": "一位新任評測負責人選擇和你不同的報表工具。他已能重跑所有指標與切片，也保留原始結果；另一隊卻直接請你指定工具。",
-    "recallPrompt": "先憑記憶寫下一個這次仍適用的判斷原則。",
+    "context": "一位新任評測負責人挑了和你不同的報表工具。他已經能重跑所有指標與分群，也保留了原始數據；但另一隊卻直接跑來請你指定統一工具。",
+    "recallPrompt": "先憑記憶寫下一個在這個情境裡依然適用的判斷原則。",
     "reasonPrompt": "寫出你現在會對對方說的話，並點出一個會讓你改變決定的新事實。",
     "question": {
      "id": "transfer",
      "criterion": 2,
-     "prompt": "你會怎麼處理這次詢問？",
+     "prompt": "面對別隊跑來問你，你會怎麼處理？",
      "options": [
       {
        "id": "0",
-       "text": "指定你熟悉的工具，讓各隊保持一致",
-       "feedback": "目前的結果標準已通過；直接指定工具會把已交出的做法決定收回。"
+       "text": "直接指定你最熟的那套工具，讓各隊看起來比較一致",
+       "feedback": "他已經達成「可重跑指標與保留原始數據」的結果標準了；這時候硬指定工具，等於把交出去的做法決定權又搶回來。"
       },
       {
        "id": "1",
-       "text": "把詢問帶回評測負責人，請他解釋結果標準與相容介面，你提供跨隊協調",
-       "feedback": "你維持真正的決策窗口，也讓接班人練習向其他團隊解釋判斷。"
+       "text": "把詢問轉回給評測負責人，請他對外說明結果標準跟相容介面，你在旁邊幫忙做跨隊協調",
+       "feedback": "很好，你守住了他的決策窗口，也讓接班人有機會親自向其他團隊解釋自己的技術判斷。"
       },
       {
        "id": "2",
-       "text": "完全不回應，讓他自己處理所有阻力",
-       "feedback": "交出決策權後，跨隊資源與關係仍是你可以提供的支持。"
+       "text": "完全不回也不插手，讓他自己去扛所有的跨隊阻力",
+       "feedback": "交出決定權不代表撒手不管；幫他疏通跨隊資源跟關係，正是資深工程師還能提供的關鍵支援。"
       }
      ],
      "answer": "1",
-     "reasoning": "獨立決策要同時有權限與支持。驗收通過時，讓對方主持對做法的解釋。"
+     "reasoning": "讓一個人獨立做決定，得同時給他權限跟支援。只要結果驗收過了，做法怎麼選就讓本人出面說明，你幫忙排除跨隊阻力。"
     },
-    "example": "「工具由評測負責人決定，請直接和他確認重跑與介面需求。我會協助兩隊約定交付時間；若需要改共同驗收，再一起討論。」"
+    "example": "「工具由評測負責人決定，重跑跟介面需求請直接找他確認。兩隊之間的交付時間我會幫忙協調；如果是共同驗收標準需要改，我們再一起開會。」"
    },
    {
-    "context": "新任值班負責人第一次自行調整排程，漏掉一個可補救的交接。大家希望之後每次排程都由你核准。",
-    "recallPrompt": "先憑記憶寫下一個這次仍適用的判斷原則。",
+    "context": "新任的值班負責人第一次自己排輪值表，漏掉了一個可以補救的交接欄位。團隊開始希望以後每次排班都由你先核准再發。",
+    "recallPrompt": "先憑記憶寫下一個在這個情境裡依然適用的判斷原則。",
     "reasonPrompt": "寫出你現在會對對方說的話，並點出一個會讓你改變決定的新事實。",
     "question": {
      "id": "transfer",
      "criterion": 2,
-     "prompt": "哪種回應最能改善下一次結果？",
+     "prompt": "哪一種回應最能幫團隊把下一次做好？",
      "options": [
       {
        "id": "0",
-       "text": "補上這次漏掉的交接條件，請負責人說明下一次如何檢查，維持其餘排程決策權",
-       "feedback": "你把失誤轉成可使用的條件，讓負責人繼續練習並承擔結果。"
+       "text": "把這次漏掉的交接條件補進檢核表，請他說明下次怎麼檢查，其餘排班決定權照舊交給他",
+       "feedback": "對，把一次可補救的小疏漏變成具體的檢查條件，既補上洞，又不收回對方的練習空間。"
       },
       {
        "id": "1",
-       "text": "所有排程先由你核准兩個月，再看是否可以交回",
-       "feedback": "全面收回會降低獨立判斷的機會；需要先指出這個失誤為何值得收回所有決定。"
+       "text": "接下來兩個月所有排班都先送你審核，確認沒問題再交回去",
+       "feedback": "一個可補救的小失誤就全面收回權限，接班人只會學會依賴你點頭，沒辦法真正練出判斷力。"
       },
       {
        "id": "2",
-       "text": "公開支持他，不再討論這次交接問題",
-       "feedback": "支持需要帶著具體改進，否則下一輪仍缺少同一個判斷條件。"
+       "text": "公開力挺他很辛苦，這次交接漏掉的事就不要再提了",
+       "feedback": "力挺歸力挺，沒把漏掉的檢查條件補起來，下一輪輪值還是會踩到同一個坑。"
       }
      ],
      "answer": "0",
-     "reasoning": "回饋應指出觀察到的缺口、如何修補與何時再看結果。一次可補救的失誤可以縮小修正範圍。"
+     "reasoning": "給回饋要對準觀察到的缺口、怎麼補救，以及下次怎麼驗收。只要是補得回來的失誤，修正範圍越小越好，不要動輒收回全部授權。"
     },
-    "example": "「這次少了週末的交接人，我們把它加進排程條件。下次請你主持檢查並向團隊說明；一般排程仍由你決定。」"
+    "example": "「這次排班少了週末的交接對口，我們把它加進排班檢查條件裡。下週請你帶大家再核對一次並說明做法；一般排班還是照舊由你決定。」"
    },
    {
-    "context": "你已授權另一位工程師調整服務容量，但永久刪除客戶資料需要額外批准。他在一天內的交付壓力下主動停下來升級。",
-    "recallPrompt": "先憑記憶寫下一個這次仍適用的判斷原則。",
+    "context": "你已經授權另一位工程師調整服務容量，但規定「永久刪除客戶資料」必須額外審批。在只剩一天交付的壓力下，他主動停下來找你升級處理。",
+    "recallPrompt": "先憑記憶寫下一個在這個情境裡依然適用的判斷原則。",
     "reasonPrompt": "寫出你現在會對對方說的話，並點出一個會讓你改變決定的新事實。",
     "question": {
      "id": "transfer",
      "criterion": 2,
-     "prompt": "你會怎麼回應？",
+     "prompt": "這時候你會怎麼回應他？",
      "options": [
       {
        "id": "0",
-       "text": "既然已經授權，就要求他自己決定，避免依賴你",
-       "feedback": "這個決定已超過原授權範圍，要求自行判斷會讓邊界失效。"
+       "text": "告訴他既然都授權了就自己決定，不要什麼事都來依賴你",
+       "feedback": "永久刪除客戶資料本來就在原本劃定的紅線外，逼他自己拍板只會讓升級邊界整個失效。"
       },
       {
        "id": "1",
-       "text": "接回整個專案，確保之後所有決定都由你批准",
-       "feedback": "需要處理的是永久刪除這一個越界決定，其餘容量調整仍有有效授權。"
+       "text": "直接接管整個專案，確保接下來所有決定都經過你批准",
+       "feedback": "他照規矩停下來問是正確的行為；你只需要處理「永久刪除」這一項越界決定，其他容量調整照常讓他跑就好。"
       },
       {
        "id": "2",
-       "text": "承接刪除決定的審查，說明需要的證據與時限，讓他繼續主持其他交付",
-       "feedback": "升級被正確使用；你補齊越界決定所需的責任，保留其餘自主範圍。"
+       "text": "接下永久刪除的審查，講清楚今天需要看哪些證據跟多久給結論，同時讓他繼續推進其他交付",
+       "feedback": "完美示範。你肯定他守住邊界、趕快替他把高風險審查解決掉，其餘空間一點都沒收回。"
       }
      ],
      "answer": "2",
-     "reasoning": "好的授權讓人知道何時可以自行決定，也知道何時應該停下來找對的人。"
+     "reasoning": "好的授權邊界，是讓對方知道什麼時候可以自己衝，也知道碰到哪條紅線必須停下來找對的人。"
     },
-    "example": "「你依約停下來是正確的。永久刪除由資料負責人和我今天審查；請準備保留需求與回復證據。其他容量工作照原授權繼續。」"
+    "example": "「你有照邊界停下來問很正確。永久刪除這件事，資料負責人跟我今天內就會審完；麻煩先幫我們準備好保留年限跟回復測試紀錄。其他容量調整照原授權繼續推。」"
    }
   ]
  },
@@ -9997,30 +9997,30 @@ const soloPractice={
   "challenge": {
    "speaker": "鄭川 · 當班工程師",
    "words": "「我正在止血，每五分鐘就有人要我報告。你如果也進來查，誰決定要不要暫停交易？誰回客戶？」",
-   "replyPrompt": "用一段訊息指名指揮、技術處理與對外溝通，並交代下一個決策點。",
+   "replyPrompt": "用一段訊息切開指揮、技術處理與對外溝通的分工，並講清楚下一個決策時間。",
    "question": {
     "id": "challenge",
     "criterion": 0,
-    "prompt": "現在最需要補齊哪個安排？",
+    "prompt": "這個當下最需要先補齊哪個安排？",
     "options": [
      {
       "id": "0",
-      "text": "請所有人先不要打擾工程師，等找到原因後再更新",
-      "feedback": "保護排查時間有幫助，但客戶更新與暫停交易仍需要有人負責。"
+      "text": "請所有人先別打擾工程師，等查出原因再統一更新",
+      "feedback": "讓當班工程師專心排查是對的，但要不要暫停交易、十五分鐘後怎麼回客戶，還是得立刻有人扛下來。"
      },
      {
       "id": "1",
-      "text": "由你集中回覆每個人的訊息，同時繼續追技術細節",
-      "feedback": "你會同時成為排查與資訊瓶頸，下一個決策點仍可能被訊息淹沒。"
+      "text": "由你一個人同時回所有人訊息，一邊繼續幫忙追技術細節",
+      "feedback": "這樣你會同時卡死技術排查跟對外資訊兩個瓶頸，訊息一多，下一個決策點馬上就會被淹沒。"
      },
      {
       "id": "2",
-      "text": "指名一人主持交易決定、一人帶排查、一人定期整理共同事實對外更新",
-      "feedback": "三種工作可以並行，詢問者也知道應該到哪裡取得相同資訊。"
+      "text": "指定一人拍板交易暫停或恢復、一人專心帶排查、一人定期彙整共同事實對外更新",
+      "feedback": "對，三條線可以同時跑，工程師不用一直被打斷，客服跟主管也知道去哪裡拿同一份最新進度。"
      }
     ],
     "answer": "2",
-    "reasoning": "角色可以由不同人承擔，最熟系統的人也可以專注技術。關鍵在於把決策權、處理與溝通交接清楚。"
+    "reasoning": "重大事故一來，最忌諱大家擠在同一條線上。最懂系統的人專心止血沒問題，前提是誰拍板、誰排查、誰對外更新要先切清楚。"
    }
   },
   "reviews": [
@@ -10040,55 +10040,55 @@ const soloPractice={
       "text": "目前至少確認 18 筆重複扣款，團隊正在限制受影響路徑並核對交易。請先不要重試這批付款；客服會協助確認個別狀態，十五分鐘後更新影響範圍。"
      }
     ],
-    "rewritePrompt": "找出甲兩句超過現有證據的承諾，改成客戶可以依據行動的更新。",
+    "rewritePrompt": "找出甲裡面兩句講太滿、超出證據的承諾，改成客戶看了知道該怎麼做的更新。",
     "questions": [
      {
       "id": "verdict",
       "criterion": 1,
-      "prompt": "依目前資料，哪個處理方式站得住腳？",
+      "prompt": "照目前的資料來看，哪個做法站得住腳？",
       "options": [
        {
         "id": "0",
         "text": "甲的提案可以照目前內容採用",
-        "feedback": "甲的做法要同時對得上資源、責任與使用者結果；逐句對照上面的事實。"
+        "feedback": "甲把「至少 18 筆」講成「僅影響 18 筆」、連可退的版本都還沒找到就喊回退一小時恢復，還叫客戶重試付款，這三件事都會把災情擴大。"
        },
        {
         "id": "1",
         "text": "乙的提案可以照目前內容採用",
-        "feedback": "乙的承諾要有現有條件支撐；說法完整之後，仍要檢查誰實際承擔成本。"
+        "feedback": "對，乙把已知下限、正在止血的動作、請客戶先別重試的操作指引，還有十五分鐘後再更新的時間點都講得很清楚。"
        },
        {
         "id": "2",
         "text": "兩份都需要先改一個關鍵承諾",
-        "feedback": "找出兩份提案各自跨過的證據或授權邊界，才能提出可執行的第三個版本。"
+        "feedback": "甲確實多處超出現有事實，不過乙只講有依據的進度、沒亂開恢復支票，也給了客戶清楚的避險動作，直接就能發出去。"
        }
       ],
       "answer": "1",
-      "reasoning": "乙把已確認下限、正在做的事、客戶行動和更新時間分開。甲把未知總量說成上限，也承諾了尚未確認安全的回退與恢復時間。"
+      "reasoning": "乙把已經確認的下限、團隊正在做的事、客戶現在別重試的操作，以及下次更新時間分開講清楚。甲把還在查的總量講成上限，還保證了沒確認安全的回退跟恢復時間。"
      },
      {
       "id": "evidence",
       "criterion": 1,
-      "prompt": "哪項調查狀態，與甲宣稱「僅影響 18 筆」直接衝突？",
+      "prompt": "哪一項調查狀態，直接打臉甲說的「僅影響 18 筆」？",
       "options": [
        {
         "id": "0",
         "text": "目前確認 18 筆重複扣款，總量仍在調查。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "就是這條。18 筆只是目前已經確認的下限，總影響筆數根本還沒查完，對外講「僅影響 18 筆」等於把下限說成上限。"
        },
        {
         "id": "1",
         "text": "還沒有找到可安全回退的版本。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這條推翻的是甲說「我們會回退版本、一小時內恢復」的承諾；至於直接推翻「僅影響 18 筆」的，是總量還在調查這個事實。"
        },
        {
         "id": "2",
         "text": "客服十五分鐘後要提供下一次更新。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這是對外同步進度的時限，跟影響範圍有幾筆沒有直接關係；真正戳破「僅 18 筆」的，是總量仍在調查。"
        }
       ],
       "answer": "0",
-      "reasoning": "決定性的依據是：目前確認 18 筆重複扣款，總量仍在調查。乙把已確認下限、正在做的事、客戶行動和更新時間分開。甲把未知總量說成上限，也承諾了尚未確認安全的回退與恢復時間。"
+      "reasoning": "關鍵事實在「目前確認 18 筆重複扣款，總量仍在調查」。乙如實講「至少 18 筆」並要客戶先別重試；甲卻把未知總量寫死成上限，還拍胸脯保證沒驗證過的回退時間。"
      }
     ]
    },
@@ -10101,62 +10101,62 @@ const soloPractice={
     "proposals": [
      {
       "label": "甲",
-      "text": "這一定是我批准的遷移造成，我承擔全部責任。先停止所有其他調查，集中回退。"
+      "text": "這一定是我批准的遷移造成的，我負全責。先停掉其他所有調查，集中火力回退。"
      },
      {
       "label": "乙",
-      "text": "舊系統以前就常出問題，這次應該也是舊問題。我們等找到負責的團隊再提出處理方案。"
+      "text": "舊系統以前就常出包，這次應該也是舊問題。我們等查出是哪一隊害的再來提處理方案。"
      }
     ],
-    "rewritePrompt": "寫一段同時承擔自己的決定、保留調查空間的更新。",
+    "rewritePrompt": "寫一段既願意承擔自己當初的批准決定、又保留多線排查空間的更新。",
     "questions": [
      {
       "id": "verdict",
       "criterion": 1,
-      "prompt": "依目前資料，哪個處理方式站得住腳？",
+      "prompt": "照目前的資料來看，哪個做法站得住腳？",
       "options": [
        {
         "id": "0",
         "text": "甲的提案可以照目前內容採用",
-        "feedback": "甲的做法要同時對得上資源、責任與使用者結果；逐句對照上面的事實。"
+        "feedback": "勇於扛責很好，但在根因還沒證實前就停掉其他調查、硬往單一方向回退，萬一真正炸點在別的地方反而延誤止血。"
        },
        {
         "id": "1",
         "text": "乙的提案可以照目前內容採用",
-        "feedback": "乙的承諾要有現有條件支撐；說法完整之後，仍要檢查誰實際承擔成本。"
+        "feedback": "在沒有根因證據前把鍋甩給舊系統、還要等抓到戰犯才提方案，這會直接卡死眼前的止血分工。"
        },
        {
         "id": "2",
         "text": "兩份都需要先改一個關鍵承諾",
-        "feedback": "找出兩份提案各自跨過的證據或授權邊界，才能提出可執行的第三個版本。"
+        "feedback": "沒錯，甲太早認定因果還關掉其他線索，乙太早甩鍋又拖延止血。現在該扛起批准與調查的責任，同時讓有依據的幾條排查線一起跑。"
        }
       ],
       "answer": "2",
-      "reasoning": "甲先承認了尚未證實的因果，乙先把責任推給尚未證實的來源。現在可以承擔已知的批准與調查責任，同時讓多條有依據的排查繼續。"
+      "reasoning": "甲在根因還沒證實前就先認下全責並關掉其他調查，乙則急著把責任推給尚未證實的舊系統。這時候該做的是：承擔自己批准遷移與帶頭排查的責任，同時讓幾條有線索的調查並行。"
      },
      {
       "id": "evidence",
       "criterion": 1,
-      "prompt": "甲乙對根因的宣稱都越過了哪個資訊邊界？",
+      "prompt": "甲和乙對事故原因的斷言，都越過了哪一條資訊邊界？",
       "options": [
        {
         "id": "0",
         "text": "事故發生在你推動的遷移之後。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這只是發生的時間先後順序，正好提醒大家別把「先發生」直接等同於「就是它害的」；真正限制兩邊下定論的是還沒找到根因證據。"
        },
        {
         "id": "1",
         "text": "目前只確認時間先後，還沒有根因證據。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "就是這條。時間在後面不代表因果已經確定，在還沒有根因證據前，不管是甲說「一定是我害的」還是乙說「一定是舊系統」，都超出了手上的事實。"
        },
        {
         "id": "2",
         "text": "主管需要現在決定止血與調查的分工。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這是現在要做的管理決定，說明為什麼不能像乙一樣拖著等找戰犯；但直接讓兩邊對原因的斷言站不住腳的，是「還沒有根因證據」。"
        }
       ],
       "answer": "1",
-      "reasoning": "決定性的依據是：目前只確認時間先後，還沒有根因證據。甲先承認了尚未證實的因果，乙先把責任推給尚未證實的來源。現在可以承擔已知的批准與調查責任，同時讓多條有依據的排查繼續。"
+      "reasoning": "關鍵限制是「目前只確認時間先後，還沒有根因證據」。甲太早把相關當因果、停掉別的線；乙太早推責又不開工，兩份都要改。"
      }
     ]
    },
@@ -10169,156 +10169,156 @@ const soloPractice={
     "proposals": [
      {
       "label": "甲",
-      "text": "先統一成一小時內恢復，保持對外說法一致；若來不及再調整。"
+      "text": "先對外統一說一小時內恢復，這樣口徑一致；到時候來不及再調整。"
      },
      {
       "label": "乙",
-      "text": "立即更正先前不同的恢復承諾，說明已知影響與客戶可採行動，承諾十五分鐘後同步進度；恢復估計有依據時再公布。"
+      "text": "馬上更正先前亂給的恢復時間，說清楚已知影響與客戶現在能做的應變，改為承諾十五分鐘後同步進度；等工程有依據的估計再公布恢復時間。"
      }
     ],
-    "rewritePrompt": "將甲改成銷售和客服現在就能共用的一則訊息。",
+    "rewritePrompt": "把甲改成銷售跟客服現在就能共用的同一則對外訊息。",
     "questions": [
      {
       "id": "verdict",
       "criterion": 1,
-      "prompt": "依目前資料，哪個處理方式站得住腳？",
+      "prompt": "照目前的資料來看，哪個做法站得住腳？",
       "options": [
        {
         "id": "0",
         "text": "甲的提案可以照目前內容採用",
-        "feedback": "甲的做法要同時對得上資源、責任與使用者結果；逐句對照上面的事實。"
+        "feedback": "工程團隊根本還估不出恢復時間，硬湊一個「一小時內」只會讓所有客戶照著假時間表安排作業，一小時後再跳票只會傷得更重。"
        },
        {
         "id": "1",
         "text": "乙的提案可以照目前內容採用",
-        "feedback": "乙的承諾要有現有條件支撐；說法完整之後，仍要檢查誰實際承擔成本。"
+        "feedback": "對，乙先收回已經失準的承諾，告訴客戶現在能怎麼保護自己，並用客服做得到的「每十五分鐘更新」建立可預期的節奏。"
        },
        {
         "id": "2",
         "text": "兩份都需要先改一個關鍵承諾",
-        "feedback": "找出兩份提案各自跨過的證據或授權邊界，才能提出可執行的第三個版本。"
+        "feedback": "甲的「一小時」確實沒有工程依據，但乙已經更正錯的承諾、給了操作建議和十五分鐘更新節奏，照這樣就能對外發。"
        }
       ],
       "answer": "1",
-      "reasoning": "乙修正了已經失準的承諾，又給客戶可用的更新節奏。甲只是把多個未知合成同一個未知，會再次影響客戶安排。"
+      "reasoning": "乙先把已經失準的承諾收回來，並給客戶能立刻採用的應變與固定更新節奏。甲只是把幾種不同說法硬湊成同一個沒依據的數字，一小時後只會再次跳票。"
      },
      {
       "id": "evidence",
       "criterion": 1,
-      "prompt": "哪項事實決定了目前應承諾更新時間？",
+      "prompt": "哪項事實決定了我們現在「只能承諾下次更新時間」，而不能給恢復時間？",
       "options": [
        {
         "id": "0",
         "text": "銷售已向不同客戶承諾不同的恢復時間。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這說明為什麼要先出面更正說法，避免客戶各聽各的；但真正讓你不能隨便喊「一小時恢復」的，是工程團隊根本還沒估出來。"
        },
        {
         "id": "1",
         "text": "工程團隊沒有可信的恢復估計。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "就是這條。既然工程端手邊沒有可信的恢復時間，硬講幾點會好就是在賭運氣，這時最負責任的做法就是改承諾「什麼時候給你下一次進度」。"
        },
        {
         "id": "2",
         "text": "客服可以每十五分鐘同步一次已確認的進度。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這條提供的是「我們能做到什麼替代承諾」，但逼著你不能給恢復時間的前提，是工程團隊目前沒有可信的恢復估計。"
        }
       ],
       "answer": "1",
-      "reasoning": "決定性的依據是：工程團隊沒有可信的恢復估計。乙修正了已經失準的承諾，又給客戶可用的更新節奏。甲只是把多個未知合成同一個未知，會再次影響客戶安排。"
+      "reasoning": "決定性的事實在「工程團隊沒有可信的恢復估計」。乙因此改承諾十五分鐘同步進度並更正舊說法；甲硬喊一小時恢復，只會讓客戶再次措手不及。"
      }
     ]
    }
   ],
   "transfers": [
    {
-    "context": "模型 API 回傳了部分不正確引用。團隊已關閉有問題的檢索索引，但仍在查昨天哪些回答受影響；客戶問現在是否可以把舊回答用於報告。",
-    "recallPrompt": "先憑記憶寫下一個這次仍適用的判斷原則。",
+    "context": "模型 API 回傳了部分錯誤引用。團隊已經關掉有問題的檢索索引，但還在追查昨天有哪些回答受影響；客戶問現在能不能把昨天的舊回答拿去寫報告。",
+    "recallPrompt": "先憑記憶寫下一個在這個情境裡依然適用的判斷原則。",
     "reasonPrompt": "寫出你現在會對對方說的話，並點出一個會讓你改變決定的新事實。",
     "question": {
      "id": "transfer",
      "criterion": 2,
-     "prompt": "你會先傳達哪個區分？",
+     "prompt": "回覆客戶時，你最需要先講清楚哪個區分？",
      "options": [
       {
        "id": "0",
-       "text": "索引已關閉，服務恢復正常，因此昨天的回答可以繼續使用",
-       "feedback": "止血處理的是新的請求，昨天的結果仍在核對。"
+       "text": "有問題的索引已經關掉了、服務恢復正常，所以昨天的回答可以照用",
+       "feedback": "關掉索引只止住了新請求的血，昨天已經產出的回答還在核對，現在說「照用」會讓客戶把錯誤引用帶進報告。"
       },
       {
        "id": "1",
-       "text": "說清新請求的處理狀態與舊回答核對進度，請客戶先核對受影響引用，給下一次更新時間",
-       "feedback": "客戶能依不同狀態決定現在的操作，團隊也沒有把止血當成歷史修復完成。"
+       "text": "分開說明新請求的狀態與昨天回答的核對進度，請客戶先人工查證引用，並約好下一次更新時間",
+       "feedback": "對，這樣客戶清楚手上的舊報告該怎麼處置，團隊也沒有把「剛止血」誤報成「歷史資料都清完了」。"
       },
       {
        "id": "2",
-       "text": "等所有昨天的回答都核對完成，再發任何更新",
-       "feedback": "客戶現在就需要知道舊回答如何使用，等待會讓操作風險持續。"
+       "text": "等昨天所有回答都逐筆核對完畢，再一次發正式更新",
+       "feedback": "客戶現在就要交報告，等全部對完才發通知，等於讓錯誤引用繼續在客戶端擴散。"
       }
      ],
      "answer": "1",
-     "reasoning": "把止血、恢復與歷史修復分成對方可以採取行動的狀態，更新時間則維持可預期。"
+     "reasoning": "把「線上止血」、「服務恢復」和「歷史資料清查」拆成對方看了就能採取行動的狀態，並給固定的更新時間，讓客戶安排自己的動作。"
     },
-    "example": "「新的請求已停用該索引；昨天的引用仍在逐批核對，請先保留人工查證。十五分鐘後提供受影響範圍和可重跑批次。」"
+    "example": "「新請求已經停用該索引，不會再產生錯誤引用；但昨天的回答還在逐批核對，要拿去做報告前請先保留人工複查。我們十五分鐘後會更新受影響範圍跟可重跑的批次清單。」"
    },
    {
-    "context": "跨區故障後，新任務已恢復，兩千個舊任務仍卡在重送佇列。主管希望宣布全面恢復；客戶正在決定是否重送。",
-    "recallPrompt": "先憑記憶寫下一個這次仍適用的判斷原則。",
+    "context": "跨區故障排除後，新任務已經恢復正常，但還有兩千個舊任務卡在重送佇列裡慢慢消化。主管想宣布全面恢復；客戶正在猶豫要不要自己重送。",
+    "recallPrompt": "先憑記憶寫下一個在這個情境裡依然適用的判斷原則。",
     "reasonPrompt": "寫出你現在會對對方說的話，並點出一個會讓你改變決定的新事實。",
     "question": {
      "id": "transfer",
      "criterion": 2,
-     "prompt": "現在最適合公布什麼？",
+     "prompt": "這時候對外公告最適合怎麼寫？",
      "options": [
       {
        "id": "0",
-       "text": "分開公布新任務與舊任務狀態，提供避免重複重送的做法和下一次對帳更新",
-       "feedback": "你把操作風險與各階段進度說清楚，客戶可以避免製造更多重複工作。"
+       "text": "把新任務跟舊任務的狀態分開公告，提醒客戶怎麼避免重複重送，並給下一次對帳更新時間",
+       "feedback": "很精準。你直接對準客戶當下「要不要重送」的決定，避免大家因為不知道進度而狂按重送，把佇列再塞爆一次。"
       },
       {
        "id": "1",
-       "text": "先宣布全面恢復，舊任務會在背景自然消化",
-       "feedback": "舊任務尚未完成，客戶仍可能重送；全面恢復會遮住這個正在發生的影響。"
+       "text": "先宣布全面恢復，讓舊任務在背景慢慢消化就好",
+       "feedback": "舊任務明明還沒跑完，這時候喊全面恢復，客戶看到舊資料沒出現就會自己重送，反而製造更多重複扣款或重複任務。"
       },
       {
        "id": "2",
-       "text": "只公布佇列長度，讓技術客戶自行判斷",
-       "feedback": "數字缺少可採行動、負責窗口與下一次更新時間。"
+       "text": "直接貼出目前佇列的累積長度數字，讓技術客戶自己判斷",
+       "feedback": "只丟一個佇列數字，沒告訴客戶該不該重送、找誰確認、幾點再看進度，對他們當下的操作一點幫助都沒有。"
       }
      ],
      "answer": "0",
-     "reasoning": "恢復訊息需要對應使用者正在做的決定。新請求可用與歷史積壓清完應各自有狀態。"
+     "reasoning": "恢復公告不是寫給系統看的，是寫給正在決定「現在能不能按下一步」的使用者看的。新請求可用跟歷史積壓還沒清完，必須分開標示。"
     },
-    "example": "「新任務已恢復，兩千個舊任務仍在核對重送。請使用既有任務 ID 查詢，先不要重送；我們三十分鐘後更新完成比例與處理失敗清單。」"
+    "example": "「新進任務已經恢復正常；不過還有兩千筆舊任務正在排隊重送核對。請先用原本的任務 ID 查詢狀態，先不要手動重送；我們三十分鐘後會更新消化比例與失敗清單。」"
    },
    {
-    "context": "你批准的權限變更被發現漏掉一個測試，同時一個舊 token 問題放大了影響。團隊有人擔心說出自己的失誤會被追究而停止提供線索。",
-    "recallPrompt": "先憑記憶寫下一個這次仍適用的判斷原則。",
+    "context": "你批准的權限變更被發現漏掉一項測試，同時一個舊的 token 漏洞也放大了這次事故。團隊裡有人開始擔心講出失誤會被追究，乾脆不再提供線索。",
+    "recallPrompt": "先憑記憶寫下一個在這個情境裡依然適用的判斷原則。",
     "reasonPrompt": "寫出你現在會對對方說的話，並點出一個會讓你改變決定的新事實。",
     "question": {
      "id": "transfer",
      "criterion": 2,
-     "prompt": "你會怎麼更新團隊？",
+     "prompt": "這時候你會怎麼對團隊同步與表態？",
      "options": [
       {
        "id": "0",
-       "text": "先找出各自犯錯的人，把責任分清楚後再繼續排查",
-       "feedback": "這會延後取證，也讓提供壞消息變成個人風險。"
+       "text": "先把各自犯錯的人找出來、把責任切乾淨再繼續排查",
+       "feedback": "急著追究誰犯錯只會拖慢排查，大家看到風向不對，更不敢把壞消息跟線索講出來。"
       },
       {
        "id": "1",
-       "text": "因為有舊問題，先不要討論你批准的變更",
-       "feedback": "批准與漏測已是已知事實，可以直接承擔並修補，不必等所有原因都查完。"
+       "text": "既然本來就有舊 token 問題，先別提自己批准變更的那一段",
+       "feedback": "你批准變更與漏測已經是確定事實，這時候拿舊問題當擋箭牌，團隊馬上就看穿了，信任會瞬間歸零。"
       },
       {
        "id": "2",
-       "text": "承擔已知批准與漏測，分派兩條修復線，公開感謝新線索並持續更新影響範圍",
-       "feedback": "你把責任連到修復工作，讓團隊可以繼續提出改變判斷的證據。"
+       "text": "直接扛下已知的批准與漏測責任，拆成兩條修復線並行，公開感謝提出線索的人並持續更新影響範圍",
+       "feedback": "對，你把責任直接連到修復行動，也讓團隊知道講實話不會被清算，大家才敢繼續把關鍵線索丟出來。"
       }
      ],
      "answer": "2",
-     "reasoning": "承擔責任要保留具體決定、當時資訊與可改進條件，讓調查能繼續產生有效行動。"
+     "reasoning": "領導者承擔責任時，要交代自己當時做的決定、手上有的資訊跟該補的條件，讓現場氣氛維持在「快點把真話找出來一起修」。"
     },
-    "example": "「這個變更由我批准，漏掉的窗口測試我負責補入。權限與舊 token 分兩條線修復；請繼續提供反例，我們用它更新影響和恢復條件。」"
+    "example": "「這次變更由我批准，漏掉的測試窗口我來負責補進流程。目前權限跟舊 token 分兩條線同時修；麻煩大家繼續把發現的反例丟出來，我們會用這些線索即時更新影響範圍。」"
    }
   ]
  },
@@ -10331,30 +10331,30 @@ const soloPractice={
   "challenge": {
    "speaker": "柯易 · 贊助主管",
    "words": "「五隊都註冊了，為什麼你還不願意宣布成功？下季這筆人力要帶來什麼改變？」",
-   "replyPrompt": "用已知數字回答主管，再提出一個下一季值得觀察的工作結果。",
+   "replyPrompt": "用已知的數字回答主管，再提出一個下一季值得盯的工作成果指標。",
    "question": {
     "id": "challenge",
     "criterion": 0,
-    "prompt": "哪一組資料最能支持下一季投資決定？",
+    "prompt": "哪一組數據最能支撐下一季的投資決定？",
     "options": [
      {
       "id": "0",
-      "text": "註冊數、教學文件數、參與會議的人次",
-      "feedback": "這些能描述推廣活動；還要看到採用後完成了什麼、花多少支援成本。"
+      "text": "註冊隊數、教學文件篇數、來開過會的人次",
+      "feedback": "這些數字只看得到推廣活動辦得多熱鬧，看不出大家用起來省了多少時間，還是反而多了多少客服工單。"
      },
      {
       "id": "1",
-      "text": "穩定完成任務的團隊、接入與支援工時，以及能自行處理例外的人",
-      "feedback": "這組結果直接連到工作改善、持續成本與組織的獨立能力。"
+      "text": "每週穩定完成任務的團隊數、接入與支援工時，以及能獨立處理例外的負責人數量",
+      "feedback": "對，這組數字直接對到「工作有沒有真的變快」、「維運成本是多少」，以及「拿掉你之後團隊能不能自己轉」。"
      },
      {
       "id": "2",
-      "text": "平台團隊這半年投入的人力與已完成的功能",
-      "feedback": "投入能說明成本，但下一季應根據未來的使用成果與維護負擔做選擇。"
+      "text": "平台團隊這半年已經投入的人力跟做完的功能清單",
+      "feedback": "過去花了多少工時是沉沒成本，不能拿來證明下一季該繼續投；主管要看的是接下來的實際使用成果跟維護負擔。"
      }
     ],
     "answer": "1",
-    "reasoning": "影響評估應能回答「誰現在更容易完成哪件事」以及「還需要誰付出多少工時」。"
+    "reasoning": "評估平台成效，重點是回答「誰現在比較容易完成哪件工作」以及「旁邊要多花多少支援工時」，而不是看註冊帳面數字。"
    }
   },
   "reviews": [
@@ -10367,62 +10367,62 @@ const soloPractice={
     "proposals": [
      {
       "label": "甲",
-      "text": "採用率已達五分之六，下一季把人力集中在最後一隊註冊，並增加成功案例宣傳。"
+      "text": "採用率已經達到六分之五，下一季把人力集中去推最後一隊註冊，同時多寫幾篇成功案例來宣傳。"
      },
      {
       "label": "乙",
-      "text": "下一季先完成兩條代表性工作流程，追蹤接入時間、人工轉接與支援工時；讓採用團隊共同決定何時值得繼續擴張。"
+      "text": "下一季先把兩條代表性的工作流程修順，持續追蹤接入時間、人工轉接跟支援工時；再由採用團隊一起決定什麼時候值得繼續擴張。"
      }
     ],
-    "rewritePrompt": "將甲的成功敘述改成主管能用來分配下一季人力的結果。",
+    "rewritePrompt": "把甲裡面偏向報喜的成功敘述，改寫成主管能拿來分配下一季人力的真實結果。",
     "questions": [
      {
       "id": "verdict",
       "criterion": 1,
-      "prompt": "依目前資料，哪個處理方式站得住腳？",
+      "prompt": "照目前的資料來看，哪個做法站得住腳？",
       "options": [
        {
         "id": "0",
         "text": "甲的提案可以照目前內容採用",
-        "feedback": "甲的做法要同時對得上資源、責任與使用者結果；逐句對照上面的事實。"
+        "feedback": "五隊裡有三隊還得靠人工硬接、支援工單也還在漲，這時候把註冊數當成功並硬推最後一隊，只會把支援負擔越推越大。"
        },
        {
         "id": "1",
         "text": "乙的提案可以照目前內容採用",
-        "feedback": "乙的承諾要有現有條件支撐；說法完整之後，仍要檢查誰實際承擔成本。"
+        "feedback": "對，乙把人力拉回來修已經看得到的工作瓶頸，也把「何時繼續擴張」的判斷權連回採用者的真實工時。"
        },
        {
         "id": "2",
         "text": "兩份都需要先改一個關鍵承諾",
-        "feedback": "找出兩份提案各自跨過的證據或授權邊界，才能提出可執行的第三個版本。"
+        "feedback": "甲確實把註冊數當成任務完成，不過乙已經明確聚焦兩條代表性流程與支援工時追蹤，是對症下藥的調整。"
        }
       ],
       "answer": "1",
-      "reasoning": "乙把投資指向已經觀察到的工作阻力。甲用註冊取代任務完成，會讓同樣的支援成本隨推廣增加。"
+      "reasoning": "乙把下一季人力對準已經觀察到的工作瓶頸。甲拿「註冊數」掩蓋了「任務沒走通、工單變多」的事實，硬推最後一隊只會放大維護成本。"
      },
      {
       "id": "evidence",
       "criterion": 1,
-      "prompt": "哪項使用結果最直接顯示目前仍有工作阻力？",
+      "prompt": "哪一項實際使用結果，最直接顯示目前的導入還卡在半路上？",
       "options": [
        {
         "id": "0",
         "text": "六隊中五隊已註冊。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這只是帳面註冊率，甲就是拿這個數字來報喜；真正戳破「已經成功」的，是後面實際跑任務的人數跟人工轉接比例。"
        },
        {
         "id": "1",
         "text": "只有兩隊每週穩定完成真實任務，另外三隊依靠人工轉接。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "就是這條。五隊註冊裡超過一半還沒真正跑通自動化流程，代表大家只是掛了名、工作還是靠人工硬扛。"
        },
        {
         "id": "2",
         "text": "支援工單比上季增加。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "工單變多的確是一個警訊，代表平台帶來額外維護成本；但最直接說明「導入流程本身還卡住」的，是只有兩隊能穩定完成任務、三隊還在靠人工轉接。"
        }
       ],
       "answer": "1",
-      "reasoning": "決定性的依據是：只有兩隊每週穩定完成真實任務，另外三隊依靠人工轉接。乙把投資指向已經觀察到的工作阻力。甲用註冊取代任務完成，會讓同樣的支援成本隨推廣增加。"
+      "reasoning": "最直接的證據是「只有兩隊每週穩定完成真實任務，另外三隊依靠人工轉接」。乙先修好代表性流程與支援成本；甲卻把註冊數當成採用成功。"
      }
     ]
    },
@@ -10435,62 +10435,62 @@ const soloPractice={
     "proposals": [
      {
       "label": "甲",
-      "text": "先讓最後一隊照標準流程上線，之後再補稽核例外，確保本季達到全面採用。"
+      "text": "先讓最後一隊照標準流程上線，之後有空再補稽核例外，確保本季達成全面採用。"
      },
      {
       "label": "乙",
-      "text": "一起列出必須一致的語意與查核證據，讓團隊提出滿足條件的介面；例外要有維護人、測試與重議時間。"
+      "text": "一起列出必須一致的事件語意與查核證據，讓這隊提出滿足條件的相容介面；例外要有明確維護人、測試跟重議時間。"
      }
     ],
-    "rewritePrompt": "替甲補上一個能讓特殊需求與共同目標同時成立的判準。",
+    "rewritePrompt": "幫甲補上一個能讓特殊客戶需求與共同目標同時成立的判準。",
     "questions": [
      {
       "id": "verdict",
       "criterion": 1,
-      "prompt": "依目前資料，哪個處理方式站得住腳？",
+      "prompt": "照目前的資料來看，哪個做法站得住腳？",
       "options": [
        {
         "id": "0",
         "text": "甲的提案可以照目前內容採用",
-        "feedback": "甲的做法要同時對得上資源、責任與使用者結果；逐句對照上面的事實。"
+        "feedback": "叫人家先照標準流程上線、把已知的客戶稽核需求「之後再補」，等於為了湊齊 100% 註冊率而犧牲掉合規要求。"
        },
        {
         "id": "1",
         "text": "乙的提案可以照目前內容採用",
-        "feedback": "乙的承諾要有現有條件支撐；說法完整之後，仍要檢查誰實際承擔成本。"
+        "feedback": "對，乙把「不能妥協的共同語意與可追查性」跟「可由各隊自行實作的介面」分開，並替例外訂好維護責任跟重談期限。"
        },
        {
         "id": "2",
         "text": "兩份都需要先改一個關鍵承諾",
-        "feedback": "找出兩份提案各自跨過的證據或授權邊界，才能提出可執行的第三個版本。"
+        "feedback": "甲強迫先上線確實有問題，不過乙已經明確要求滿足相容語意、測試與維護人，並設下重議時間，可以直接執行。"
        }
       ],
       "answer": "1",
-      "reasoning": "乙把必須共同遵守的結果與可由地方選擇的做法分開，也替例外指定持續成本。甲要求先放下已知客戶需求。"
+      "reasoning": "乙把必須全公司一致守住的目標，和可以讓各隊自行處理的介面做法拆開來，也幫例外指定了維護成本與期限。甲則是為了衝全面採用，硬叫人家先放下已知的客戶需求。"
      },
      {
       "id": "evidence",
       "criterion": 1,
-      "prompt": "地方例外仍然必須滿足哪個共同結果？",
+      "prompt": "就算開放這隊走例外介面，依然必須滿足哪一個共同目標？",
       "options": [
        {
         "id": "0",
         "text": "最後一隊需要保留特殊客戶的本地稽核流程。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這是最後一隊為什麼需要例外的業務理由，不是所有例外都必須對齊的跨隊共同標準。"
        },
        {
         "id": "1",
         "text": "現有統一流程尚未涵蓋這個需求。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這說明為什麼硬套標準流程會出事，但還沒有定義出「例外方案要做到什麼程度才算合格」。"
        },
        {
         "id": "2",
         "text": "共同目標是相容的事件語意與可追查結果。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "就是這條。只要相容的事件語意跟可追查結果都守住了，介面細節就可以放手讓各隊照特殊需求去接。"
        }
       ],
       "answer": "2",
-      "reasoning": "決定性的依據是：共同目標是相容的事件語意與可追查結果。乙把必須共同遵守的結果與可由地方選擇的做法分開，也替例外指定持續成本。甲要求先放下已知客戶需求。"
+      "reasoning": "核心底線是「共同目標是相容的事件語意與可追查結果」。乙守住這條底線並開放各隊提出相容介面；甲卻要求先無視已知的稽核需求。"
      }
     ]
    },
@@ -10503,156 +10503,156 @@ const soloPractice={
     "proposals": [
      {
       "label": "甲",
-      "text": "讓 tech lead 主持有明確判準的低風險例外，記錄理由與結果；超出邊界的部分再升級，四週後共同修訂判準。"
+      "text": "讓新任 tech lead 依明確判準主持低風險例外的審查，記下決定理由跟結果；超出邊界的再升級找你，四週後兩個人一起修訂判準。"
      },
      {
       "label": "乙",
-      "text": "增設表單讓 tech lead 幫你整理資料，但所有例外仍由你逐筆批准，維持最高品質。"
+      "text": "多開一張表單讓 tech lead 幫你把資料整理好，但為了維持最高品質，所有例外最後還是由你逐筆批准。"
      }
     ],
-    "rewritePrompt": "把乙的整理工作改成一個接手者可以真正做出的決定。",
+    "rewritePrompt": "把乙的「幫忙整理表單」，改成一個接班人能真正自己拍板的決定。",
     "questions": [
      {
       "id": "verdict",
       "criterion": 1,
-      "prompt": "依目前資料，哪個處理方式站得住腳？",
+      "prompt": "照目前的資料來看，哪個做法站得住腳？",
       "options": [
        {
         "id": "0",
         "text": "甲的提案可以照目前內容採用",
-        "feedback": "甲的做法要同時對得上資源、責任與使用者結果；逐句對照上面的事實。"
+        "feedback": "對，甲把低風險例外真的交給 tech lead 拍板，既幫你把每週十二小時的瓶頸拆掉，又靠四週後的回顧把判準越磨越準。"
        },
        {
         "id": "1",
         "text": "乙的提案可以照目前內容採用",
-        "feedback": "乙的承諾要有現有條件支撐；說法完整之後，仍要檢查誰實際承擔成本。"
+        "feedback": "乙只讓 tech lead 幫忙整理表單、最後每一筆還是卡在你身上，表面省了整理時間，組織的決策瓶頸根本沒解開。"
        },
        {
         "id": "2",
         "text": "兩份都需要先改一個關鍵承諾",
-        "feedback": "找出兩份提案各自跨過的證據或授權邊界，才能提出可執行的第三個版本。"
+        "feedback": "乙確實沒交出決定權，不過甲在授權邊界、紀錄要求跟四週後的判準修訂都設得很完整，照著跑就能開始交棒。"
        }
       ],
       "answer": "0",
-      "reasoning": "甲直接改變決策瓶頸並建立回饋機制。乙減少部分整理時間，卻保留所有決定都必須等你的結構。"
+      "reasoning": "甲直接拆掉卡在你身上的決策瓶頸，並靠紀錄跟定期修訂建立回饋循環。乙只是把 tech lead 當秘書用，所有決定依然得排隊等你點頭。"
      },
      {
       "id": "evidence",
       "criterion": 1,
-      "prompt": "哪個工作安排構成現在的決策瓶頸？",
+      "prompt": "哪一個現行的工作安排，就是目前卡住組織速度的決策瓶頸？",
       "options": [
        {
         "id": "0",
         "text": "所有例外都要等你核准。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "就是這條。只要所有例外不分風險高低都要等你簽字，不管前面誰幫你整理表單，瓶頸永遠卡在你這一個人身上。"
        },
        {
         "id": "1",
         "text": "這項工作每週占你十二小時。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "每週花十二小時是這個瓶頸造成的直接代價，但真正構成結構瓶頸的規則是「所有例外都要等你核准」。"
        },
        {
         "id": "2",
         "text": "已有新任 tech lead 願意維護判準與主持討論。",
-        "feedback": "把這項事實連到提案中的一句承諾，再看它是否真的會改變選擇。"
+        "feedback": "這反而是你現在就能開始拆掉瓶頸的有利條件，代表已經有人可以接手；瓶頸本身是所有例外都得等你點頭。"
        }
       ],
       "answer": "0",
-      "reasoning": "決定性的依據是：所有例外都要等你核准。甲直接改變決策瓶頸並建立回饋機制。乙減少部分整理時間，卻保留所有決定都必須等你的結構。"
+      "reasoning": "瓶頸的根源是「所有例外都要等你核准」。甲把低風險決定交給願意接手的 tech lead；乙只是多加一層整理，還是沒解開單點核准的結構。"
      }
     ]
    }
   ],
   "transfers": [
    {
-    "context": "公司 AI 助手已有八成員工註冊。常用者表示寫文件更快，但他們大多也參加了同時推出的寫作課；客服團隊仍每週花六小時修正錯誤引用。",
-    "recallPrompt": "先憑記憶寫下一個這次仍適用的判斷原則。",
+    "context": "公司的 AI 助手已經有八成員工註冊。常用的人說寫文件變快了，不過他們大多也同時上了公司開的寫作課；客服團隊卻依然每週多花六小時在修正錯誤引用。",
+    "recallPrompt": "先憑記憶寫下一個在這個情境裡依然適用的判斷原則。",
     "reasonPrompt": "寫出你現在會對對方說的話，並點出一個會讓你改變決定的新事實。",
     "question": {
      "id": "transfer",
      "criterion": 2,
-     "prompt": "你會如何描述成效並決定下一輪？",
+     "prompt": "你會怎麼交代這份成效，並決定下一輪要投在哪？",
      "options": [
       {
        "id": "0",
-       "text": "以八成註冊率作為主要成果，繼續提高使用頻率",
-       "feedback": "註冊與頻率沒有處理客服的修正負擔，也沒有區分寫作課的影響。"
+       "text": "用八成註冊率當作主要成果，繼續衝高大家的使用頻率",
+       "feedback": "註冊率跟使用次數既沒反映客服每週六小時的擦屁股成本，也把寫作課的貢獻全算到 AI 助手頭上，拿來報功會失真。"
       },
       {
        "id": "1",
-       "text": "把所有時間改善都歸給寫作課，停止 AI 助手",
-       "feedback": "現有資料還無法把改善全歸給其中一個來源，應先釐清特定工作與成本。"
+       "text": "把所有省下來的時間都歸功給寫作課，直接關掉 AI 助手",
+       "feedback": "現在的數據還分不出多少功勞來自寫作課、多少來自助手，就急著砍掉工具太武斷了；得先拆開具體工作流程來量。"
       },
       {
        "id": "2",
-       "text": "分工作流程比較完成時間與修正工時，說明寫作課可能影響，再選一個引用流程改善",
-       "feedback": "你保留可支持的成果，同時用替代解釋與真實負擔決定下一次投入。"
+       "text": "照工作流程分開比較完成時間與修正工時，誠實點出寫作課的共同影響，再挑一條引用流程下去改善",
+       "feedback": "這才是資深工程師該交的報告：站得住腳的成果留著，別人的貢獻說清楚，下一輪人力直接投在最痛的六小時修正負擔上。"
       }
      ],
      "answer": "2",
-     "reasoning": "成效與歸因要連到可比較的工作情境。把其他人的貢獻留下來，下一輪投資才會更準確。"
+     "reasoning": "算成效跟歸因時，一定要對齊可比較的工作場景。把其他訓練或團隊的貢獻誠實留出來，下一輪投資才會投在對的地方。"
     },
-    "example": "「註冊率高，但文件改善可能同時受寫作課影響；客服仍多花六小時修正。我們下一輪先量引用查核的完整時間，並和客服一起改善這條流程。」"
+    "example": "「八成註冊率不錯，但文件變快可能有一部分是寫作課帶來的；同時客服每週還要花六小時修正錯誤引用。下一輪我們先把引用查核的完整工時量出來，並和客服一起把這條流程修順。」"
    },
    {
-    "context": "新程式碼審查流程讓平均等待從三天降到一天，但複雜變更改走另一條未列入報表的人工流程。兩位作者準備把改善寫入升遷資料。",
-    "recallPrompt": "先憑記憶寫下一個這次仍適用的判斷原則。",
+    "context": "新的程式碼審查流程讓平均等待從三天降到一天，但所有複雜變更其實都改走另一條沒進報表的人工通道。兩位作者準備把「降到一天」寫進升遷成果。",
+    "recallPrompt": "先憑記憶寫下一個在這個情境裡依然適用的判斷原則。",
     "reasonPrompt": "寫出你現在會對對方說的話，並點出一個會讓你改變決定的新事實。",
     "question": {
      "id": "transfer",
      "criterion": 2,
-     "prompt": "下一份成果說明應如何修訂？",
+     "prompt": "這份升遷與成果說明應該怎麼修訂才站得住腳？",
      "options": [
       {
        "id": "0",
-       "text": "把複雜變更納回對照，分流程列等待與維護成本，再說明各人的具體貢獻",
-       "feedback": "你讓結果涵蓋被移出的工作，並保留真實改善與公平歸因。"
+       "text": "把複雜變更也拉回來對照，分流程列出等待時間與人工維護成本，再寫清楚各人的貢獻",
+       "feedback": "對，把被移出報表的困難案例補回來，既保留一般變更確實變快的成果，也讓整份成果經得起審視。"
       },
       {
        "id": "1",
-       "text": "維持平均一天的數字，附註複雜變更另外處理即可",
-       "feedback": "關鍵成本被移出主要數字，讀者仍可能以為所有工作都改善。"
+       "text": "保留平均一天的漂亮數字，在最後附註一行「複雜變更另外處理」就好",
+       "feedback": "把最花時間的複雜變更踢出分母再拿平均數報喜，看報告的人一樣會誤以為所有審查都變快三倍，這很容易在審查會被問倒。"
       },
       {
        "id": "2",
-       "text": "因為報表不完整，刪掉所有已觀察到的改善",
-       "feedback": "一般變更的改善可能仍成立；應縮小主張並補足其他流程的結果。"
+       "text": "既然報表沒涵蓋全部，乾脆把已經觀察到的加速成果全部刪掉不寫",
+       "feedback": "一般變更確實變快了，不需要全盤否定；把主張縮小到一般變更、並補上複雜變更的人工成本就夠紮實了。"
       }
      ],
      "answer": "0",
-     "reasoning": "當困難案例退出樣本，平均改善會失去原本的比較條件。修訂主張要保留分群結果與被轉移的成本。"
+     "reasoning": "當困難的案例被踢出樣本時，平均值就會失真。誠實的成果報告會按類型分開列數據，同時交代被轉嫁到人工通道的成本。"
     },
-    "example": "「一般變更等待降到一天；複雜變更仍需人工處理。我們補上兩種流程的量與工時，再決定是否擴張。流程設計與採用者修正各自列出貢獻。」"
+    "example": "「一般變更的審查等待確實從三天降到一天；但複雜變更目前改走人工通道處理。我們會補上這兩種流程的案件量與總工時，再決定要不要推廣，兩位作者跟採用團隊的貢獻也會分開寫清楚。」"
    },
    {
-    "context": "你把一個開源工具交給兩位維護者。他們能自行發布與處理一般問題，但所有功能方向仍私訊問你；你想確認交接是否完成。",
-    "recallPrompt": "先憑記憶寫下一個這次仍適用的判斷原則。",
+    "context": "你把一個開源工具交給兩位新維護者。他們已經能自己發版、解一般 issue，但遇到任何功能方向決定還是私訊問你；你想確認這場交接到底算不算完成。",
+    "recallPrompt": "先憑記憶寫下一個在這個情境裡依然適用的判斷原則。",
     "reasonPrompt": "寫出你現在會對對方說的話，並點出一個會讓你改變決定的新事實。",
     "question": {
      "id": "transfer",
      "criterion": 2,
-     "prompt": "最有用的下一個練習是什麼？",
+     "prompt": "這時候最有效率的下一步練習是什麼？",
      "options": [
       {
        "id": "0",
-       "text": "增加一份更完整的交接文件，先不改決策流程",
-       "feedback": "文件能提供背景，仍需要讓接手者實際主持一個方向決定。"
+       "text": "再多寫一份更詳細的交接手冊，決策流程先不急著改",
+       "feedback": "手冊只能補背景知識，沒辦法代替實戰拍板；他們卡住的是還沒自己做過方向取捨。"
       },
       {
        "id": "1",
-       "text": "請兩位維護者依共同判準主持一次新需求取捨，你提供回饋並把詢問轉回他們",
-       "feedback": "這會直接觀察他們能否使用判準、解釋代價與承擔結果。"
+       "text": "請兩位維護者照共同判準自己主持一次新需求取捨，你在會後給回饋，並把別人來問你的私訊轉回給他們",
+       "feedback": "對，這樣就能直接看到他們能不能用判準解釋代價、做出選擇並對外扛起窗口。"
       },
       {
        "id": "2",
-       "text": "停止回覆所有訊息，讓他們自然形成方向",
-       "feedback": "自主需要可用的判準與支持；突然退出會把尚未交接的資訊留在你身上。"
+       "text": "從今天起完全不回他們私訊，逼他們自然長出自己的方向",
+       "feedback": "沒給判準就突然失聯，只是把你腦中還沒交接清楚的脈絡一起帶走，這不叫放手，叫放生。"
       }
      ],
      "answer": "1",
-     "reasoning": "接班成果要能在新情境中看見。讓接手者做一次真正的選擇，再用結果修訂判準。"
+     "reasoning": "交接有沒有真的完成，要看他們能不能在沒有你的情況下做一次真正的新選擇。讓他們主持一次取捨、再依結果微調判準，才算真正交棒。"
     },
-    "example": "「下個需求由你們主持取捨，說明使用者結果與維護成本。我會在會後提供回饋；其他人來問我時，我會請他們回到你們的決策窗口。」"
+    "example": "「下一個功能需求就由你們兩位主持取捨，對外講清楚使用者效果跟維護成本。我會後再給你們回饋；以後別人私訊問我方向，我都會請他們直接找你們這個窗口。」"
    }
   ]
  }
@@ -10709,26 +10709,26 @@ function outcome(scenario,state){
 }
 function submitChallenge(scenario,state,at=Date.now()){
  requireStage(state,'challenge');if(state.solo.challenge.locked)return copy(state);
- const row=state.solo.challenge,reply=requireText(row.reply,'請先回覆這位利害關係人的追問。');
+ const row=state.solo.challenge,reply=requireText(row.reply,'請先寫下你對這個追問的回覆。');
  feedback(lessonRound(scenario,state).challenge.question,row.answer);
  const next=copy(state);next.solo.challenge.locked={reply,answer:row.answer,at};return next;
 }
-function startCritique(state){requireStage(state,'challenge');if(!state.solo.challenge.locked)throw Error('先送出回覆，再評閱提案。');const next=copy(state);next.solo.stage='critique';return next;}
+function startCritique(state){requireStage(state,'challenge');if(!state.solo.challenge.locked)throw Error('請先送出回覆，再評閱兩份提案。');const next=copy(state);next.solo.stage='critique';return next;}
 function submitCritique(scenario,state,at=Date.now()){
  requireStage(state,'critique');if(state.solo.critique.locked)return copy(state);
- const row=state.solo.critique,note=requireText(row.note,'請先指出並改寫提案中的一個具體承諾。');
+ const row=state.solo.critique,note=requireText(row.note,'請先挑出提案中的一個承諾並改寫。');
  for(const question of lessonRound(scenario,state).review.questions)feedback(question,row[question.id]);
  const next=copy(state);next.solo.critique.locked={note,verdict:row.verdict,evidence:row.evidence,at};return next;
 }
-function startRevision(state){requireStage(state,'critique');if(!state.solo.critique.locked)throw Error('先交出評閱，再處理新變化。');const next=copy(state);next.solo.stage='revision';return next;}
+function startRevision(state){requireStage(state,'critique');if(!state.solo.critique.locked)throw Error('請先交出評閱，再處理新的限制。');const next=copy(state);next.solo.stage='revision';return next;}
 function submitRevision(state,at=Date.now()){
  requireStage(state,'revision');
- const revision=requireText(state.revision,'請寫出掌握新資訊後調整的決定。'),followup=requireText(state.followup,'請補上接下來要觀察的結果與負責人。');
+ const revision=requireText(state.revision,'請寫出拿到新資訊後，你會怎麼調整決定。'),followup=requireText(state.followup,'請補上接下來要觀察什麼結果，以及由誰負責看。');
  const next=copy(state);next.solo.revision={revision,followup,at};next.solo.stage='transfer';return next;
 }
 function submitTransfer(scenario,state,at=Date.now()){
  requireStage(state,'transfer');if(state.solo.transfer.locked)return copy(state);
- const row=state.solo.transfer,recall=requireText(row.recall,'先憑記憶寫下這次要保留的判斷原則。'),reason=requireText(row.reason,'請寫出你會對新情境中的人說的話。');
+ const row=state.solo.transfer,recall=requireText(row.recall,'請先憑記憶寫下這次想帶走的判斷原則。'),reason=requireText(row.reason,'請寫出在這個新情境裡，你會怎麼跟對方說。');
  feedback(lessonRound(scenario,state).transfer.question,row.answer);
  const next=copy(state);next.solo.transfer.locked={recall,answer:row.answer,reason,at};return next;
 }
@@ -10743,12 +10743,12 @@ function responses(scenario,state){
 function finish(scenario,state,at=Date.now()){
  if(state.phase==='done')return copy(state);
  requireStage(state,'transfer');
- if(!state.first||!state.solo.challenge.locked||!state.solo.critique.locked||!state.solo.revision||!state.solo.transfer.locked)throw Error('先完成追問、評閱、修訂與換題練習。');
+ if(!state.first||!state.solo.challenge.locked||!state.solo.critique.locked||!state.solo.revision||!state.solo.transfer.locked)throw Error('請先完成追問、評閱、修訂和換題練習。');
  const next=copy(state);next.phase='done';next.solo.stage='complete';
  const attempt={round:state.round,first:copy(state.first),revision:state.solo.revision.revision,followup:state.solo.revision.followup,usedExample:!!state.usedExample,solo:copy(next.solo),at};
  next.attempts.push(attempt);return next;
 }
-function nextRound(state){if(state.phase!=='done')throw Error('先完成這輪，再換條件。');return {...initial(state.checkpoint,state.round+1),attempts:copy(state.attempts)};}
+function nextRound(state){if(state.phase!=='done')throw Error('請先完成這一輪，再換下一個條件。');return {...initial(state.checkpoint,state.round+1),attempts:copy(state.attempts)};}
 function progress(raw,id){
  const state=restore(raw,id||raw?.checkpoint),scenario=root?.LeadershipData?.scenarios.find(s=>s.id===(id||raw?.checkpoint));
  const completed=state.attempts.filter(a=>a.solo?.stage==='complete'),solo=state.solo;
@@ -10764,10 +10764,10 @@ function artifact(scenario,state){
   const round=lessonRound(scenario,state),challenge=state.solo.challenge.locked,critique=state.solo.critique.locked,transfer=state.solo.transfer.locked;
   lines.push('','## 利害關係人的追問',round.challenge.speaker+'：'+round.challenge.words,challenge.reply);
   if(critique)lines.push('','## 評閱與改寫',...round.review.proposals.map(p=>p.label+'：'+p.text),critique.note);
-  if(transfer)lines.push('','## 換題練習',round.transfer.context,'憑記憶取回的原則：'+transfer.recall,'我的回應：'+transfer.reason);
+  if(transfer)lines.push('','## 換題練習',round.transfer.context,'憑記憶寫下的原則：'+transfer.recall,'我的回應：'+transfer.reason);
   lines.push('','## 首次判斷與案例推理',...responses(scenario,state).flatMap(r=>['','### '+scenario.solo.labels[r.criterion],r.question,'首次選擇：'+r.answer,'案例推理：'+r.reasoning]));
-  lines.push('','練習條件：'+change.label+'；'+(state.usedExample?'演練中曾展開參考處理':'文字回覆時未展開參考處理'));
- }else lines.push('','練習條件：'+change.label+'；'+(state.usedExample?'修訂時參考了範例':'自行完成修訂'));
+  lines.push('','練習條件：'+change.label+'；'+(state.usedExample?'練習時有展開參考說法':'文字回覆時沒有展開參考說法'));
+ }else lines.push('','練習條件：'+change.label+'；'+(state.usedExample?'修訂時有參考範例':'自行完成修訂'));
  return lines.join('\n');
 }
 function exportPractice(project,id,raw){
@@ -10795,11 +10795,11 @@ function mount(host,options){
  }
  function showFeedback(parent,question,answer){
   const result=feedback(question,answer),box=el('section',null,'lead-feedback'),title=el('h5',scenario.solo.labels[result.criterion]);box.dataset.criterion=String(result.criterion);title.tabIndex=-1;
-  box.append(title,el('p',result.matched?'這個判斷符合案例證據。':'回頭檢查這個承諾需要的條件。','lead-feedback-result'),el('p',result.feedback),el('p',result.reasoning));
-  if(!result.matched)box.append(el('p','依這組條件，較有依據的判斷是：'+result.expected,'lead-feedback-answer'));
+  box.append(title,el('p',result.matched?'這個判斷對得上案例裡的證據。':'這個承諾還缺幾個條件，再回頭對一下。','lead-feedback-result'),el('p',result.feedback),el('p',result.reasoning));
+  if(!result.matched)box.append(el('p','照目前的條件來看，較有依據的判斷是：'+result.expected,'lead-feedback-answer'));
   parent.append(box);
  }
- function remembered(){const first=el('details',null,'lead-first');first.append(el('summary','回看我的首次決定'),el('p',outcome(scenario,state).choice),el('p',state.first.message,'lead-preserve'));host.append(first);}
+ function remembered(){const first=el('details',null,'lead-first');first.append(el('summary','回頭看我第一次的決定'),el('p',outcome(scenario,state).choice),el('p',state.first.message,'lead-preserve'));host.append(first);}
  function originalEvent(withTwist){const result=outcome(scenario,state),event=el('section',null,'lead-event');event.append(el('h5',withTwist?'條件改變了':'你的決定之後'),el('p',result.event));const signals=el('dl',null,'lead-signals');for(const [name,value]of result.signals){const row=el('div');row.append(el('dt',name),el('dd',value));signals.append(row);}event.append(signals);if(withTwist)event.append(el('p',result.twist,'lead-twist'),el('p',result.question));host.append(event);}
  function render(focus=false,showResult=false){
   host.replaceChildren();host.className='lead-studio';host.dataset.leadStage=state.solo.stage;
@@ -10823,7 +10823,7 @@ function mount(host,options){
    if(locked){showFeedback(host,round.challenge.question,row.locked.answer);host.append(button('接著評閱兩份提案',()=>change(()=>startCritique(state)),true));}
    else host.append(button('送出回覆',()=>change(()=>submitChallenge(scenario,state),true),true));
   }else if(state.solo.stage==='critique'){
-   host.append(el('h5','兩份提案，哪些承諾有依據？','lead-section-title'));
+   host.append(el('h5','兩份提案裡，哪些承諾真的站得住腳？','lead-section-title'));
    const facts=el('ul',null,'lead-facts');for(const fact of round.review.facts)facts.append(el('li',fact));host.append(facts);
    const proposals=el('div',null,'lead-proposals');for(const proposal of round.review.proposals){const box=el('section');box.append(el('h5','提案 '+proposal.label),el('p',proposal.text));proposals.append(box);}host.append(proposals);
    const row=state.solo.critique,locked=!!row.locked;
@@ -10833,25 +10833,25 @@ function mount(host,options){
    else host.append(button('交出評閱',()=>change(()=>submitCritique(scenario,state),true),true));
   }else if(state.solo.stage==='revision'){
    remembered();originalEvent(true);field(host,scenario.revisionPrompt,'revision',5);field(host,scenario.followupPrompt,'followup',3);
-   host.append(el('p','把會改變的範圍、資源或決策權寫進新承諾，再指定接下來由誰觀察什麼。','lead-revision-guide'));
+   host.append(el('p','把會調整的範圍、資源或決策權寫進新承諾，再寫清楚接下來由誰看什麼結果。','lead-revision-guide'));
    host.append(button('保存修訂，換個場景',()=>change(()=>submitRevision(state)),true));
   }else if(state.solo.stage==='transfer'){
-   host.append(el('h5','換個場景，再用一次','lead-section-title'),el('p',round.transfer.context,'lead-constraint'));
+   host.append(el('h5','換個新場景，再試一次','lead-section-title'),el('p',round.transfer.context,'lead-constraint'));
    const row=state.solo.transfer,locked=!!row.locked;
    field(host,round.transfer.recallPrompt,'solo.transfer.recall',3,locked);
    choices(host,round.transfer.question,locked?row.locked.answer:row.answer,value=>{row.answer=value;},locked);
    field(host,round.transfer.reasonPrompt,'solo.transfer.reason',4,locked);
    if(locked){
     showFeedback(host,round.transfer.question,row.locked.answer);
-    const example=el('details',null,'lead-coach');example.append(el('summary','看一段具體回應'),el('p',round.transfer.example));example.addEventListener('toggle',()=>{if(example.open&&!state.usedExample){state.usedExample=true;save();}});host.append(example);
-    host.append(button('完成這輪，帶回作品',()=>{if(state.phase==='done')return;try{const next=finish(scenario,state);options.applyArtifact(artifact(scenario,next));state=next;save();render(true);status.textContent='這輪獨自練習已完成，首次判斷、修訂和換題回覆都已存進作品。';}catch(error){status.textContent=error.message;status.focus();}},true));
+    const example=el('details',null,'lead-coach');example.append(el('summary','參考一段具體說法'),el('p',round.transfer.example));example.addEventListener('toggle',()=>{if(example.open&&!state.usedExample){state.usedExample=true;save();}});host.append(example);
+    host.append(button('完成這輪，帶回作品',()=>{if(state.phase==='done')return;try{const next=finish(scenario,state);options.applyArtifact(artifact(scenario,next));state=next;save();render(true);status.textContent='這輪獨自練習已完成，首次判斷、修訂和換題回覆都已經存進作品裡了。';}catch(error){status.textContent=error.message;status.focus();}},true));
    }else host.append(button('交出換題回覆',()=>change(()=>submitTransfer(scenario,state),true),true));
   }else{
    const done=el('div',null,'lead-done');done.append(el('h5',summary.currentDone?'這輪獨自練習已完成':'先前的演練已保留'));
    if(summary.currentDone){
-    const criteria=el('ul',null,'lead-criteria-results');for(const row of summary.criteria){const item=el('li');item.append(el('strong',row.label),el('span','首次判斷 '+row.matched+' / '+row.answered+' 項符合案例證據'));criteria.append(item);}done.append(criteria);
-    const retry=summary.criteria.filter(r=>r.matched<r.answered).map(r=>r.label);done.append(el('p',retry.length?'下輪換一組條件，再練：'+retry.join('、')+'。':'下一輪換一組限制，看看同一套判斷會如何改變。'));
-   }else done.append(el('p','原來的首次決定、修訂和歷史仍在。接著可以開始五步獨自練習。'));
+    const criteria=el('ul',null,'lead-criteria-results');for(const row of summary.criteria){const item=el('li');item.append(el('strong',row.label),el('span','首次判斷有 '+row.matched+' / '+row.answered+' 項對得上案例證據'));criteria.append(item);}done.append(criteria);
+    const retry=summary.criteria.filter(r=>r.matched<r.answered).map(r=>r.label);done.append(el('p',retry.length?'下一輪換一組條件，可以特別練：'+retry.join('、')+'。':'下一輪換個限制，看看同一套判斷原則要怎麼跟著調整。'));
+   }else done.append(el('p','你原本的首次決定、修訂和練習紀錄都還在，可以直接從這裡開始五步獨自練習。'));
    const compare=el('details');compare.append(el('summary','比較首次決定與修訂'),el('h6','首次決定'),el('p',state.first.message,'lead-preserve'),el('h6','修訂後'),el('p',state.solo.revision?.revision||state.revision,'lead-preserve'),el('h6','後續觀察'),el('p',state.solo.revision?.followup||state.followup,'lead-preserve'));done.append(compare);
    const actions=el('div',null,'lead-actions');actions.append(button('換個條件再練',()=>change(()=>nextRound(state)),true),button('回到正式作品',()=>{const section=host.closest('[data-eng-checkpoint]');const input=section?.querySelector('textarea:not([data-lead-field])');input?.scrollIntoView({block:'center'});input?.focus();}));done.append(actions);host.append(done);
   }

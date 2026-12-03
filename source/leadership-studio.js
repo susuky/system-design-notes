@@ -45,26 +45,26 @@ function outcome(scenario,state){
 }
 function submitChallenge(scenario,state,at=Date.now()){
  requireStage(state,'challenge');if(state.solo.challenge.locked)return copy(state);
- const row=state.solo.challenge,reply=requireText(row.reply,'請先回覆這位利害關係人的追問。');
+ const row=state.solo.challenge,reply=requireText(row.reply,'請先寫下你對這個追問的回覆。');
  feedback(lessonRound(scenario,state).challenge.question,row.answer);
  const next=copy(state);next.solo.challenge.locked={reply,answer:row.answer,at};return next;
 }
-function startCritique(state){requireStage(state,'challenge');if(!state.solo.challenge.locked)throw Error('先送出回覆，再評閱提案。');const next=copy(state);next.solo.stage='critique';return next;}
+function startCritique(state){requireStage(state,'challenge');if(!state.solo.challenge.locked)throw Error('請先送出回覆，再評閱兩份提案。');const next=copy(state);next.solo.stage='critique';return next;}
 function submitCritique(scenario,state,at=Date.now()){
  requireStage(state,'critique');if(state.solo.critique.locked)return copy(state);
- const row=state.solo.critique,note=requireText(row.note,'請先指出並改寫提案中的一個具體承諾。');
+ const row=state.solo.critique,note=requireText(row.note,'請先挑出提案中的一個承諾並改寫。');
  for(const question of lessonRound(scenario,state).review.questions)feedback(question,row[question.id]);
  const next=copy(state);next.solo.critique.locked={note,verdict:row.verdict,evidence:row.evidence,at};return next;
 }
-function startRevision(state){requireStage(state,'critique');if(!state.solo.critique.locked)throw Error('先交出評閱，再處理新變化。');const next=copy(state);next.solo.stage='revision';return next;}
+function startRevision(state){requireStage(state,'critique');if(!state.solo.critique.locked)throw Error('請先交出評閱，再處理新的限制。');const next=copy(state);next.solo.stage='revision';return next;}
 function submitRevision(state,at=Date.now()){
  requireStage(state,'revision');
- const revision=requireText(state.revision,'請寫出掌握新資訊後調整的決定。'),followup=requireText(state.followup,'請補上接下來要觀察的結果與負責人。');
+ const revision=requireText(state.revision,'請寫出拿到新資訊後，你會怎麼調整決定。'),followup=requireText(state.followup,'請補上接下來要觀察什麼結果，以及由誰負責看。');
  const next=copy(state);next.solo.revision={revision,followup,at};next.solo.stage='transfer';return next;
 }
 function submitTransfer(scenario,state,at=Date.now()){
  requireStage(state,'transfer');if(state.solo.transfer.locked)return copy(state);
- const row=state.solo.transfer,recall=requireText(row.recall,'先憑記憶寫下這次要保留的判斷原則。'),reason=requireText(row.reason,'請寫出你會對新情境中的人說的話。');
+ const row=state.solo.transfer,recall=requireText(row.recall,'請先憑記憶寫下這次想帶走的判斷原則。'),reason=requireText(row.reason,'請寫出在這個新情境裡，你會怎麼跟對方說。');
  feedback(lessonRound(scenario,state).transfer.question,row.answer);
  const next=copy(state);next.solo.transfer.locked={recall,answer:row.answer,reason,at};return next;
 }
@@ -79,12 +79,12 @@ function responses(scenario,state){
 function finish(scenario,state,at=Date.now()){
  if(state.phase==='done')return copy(state);
  requireStage(state,'transfer');
- if(!state.first||!state.solo.challenge.locked||!state.solo.critique.locked||!state.solo.revision||!state.solo.transfer.locked)throw Error('先完成追問、評閱、修訂與換題練習。');
+ if(!state.first||!state.solo.challenge.locked||!state.solo.critique.locked||!state.solo.revision||!state.solo.transfer.locked)throw Error('請先完成追問、評閱、修訂和換題練習。');
  const next=copy(state);next.phase='done';next.solo.stage='complete';
  const attempt={round:state.round,first:copy(state.first),revision:state.solo.revision.revision,followup:state.solo.revision.followup,usedExample:!!state.usedExample,solo:copy(next.solo),at};
  next.attempts.push(attempt);return next;
 }
-function nextRound(state){if(state.phase!=='done')throw Error('先完成這輪，再換條件。');return {...initial(state.checkpoint,state.round+1),attempts:copy(state.attempts)};}
+function nextRound(state){if(state.phase!=='done')throw Error('請先完成這一輪，再換下一個條件。');return {...initial(state.checkpoint,state.round+1),attempts:copy(state.attempts)};}
 function progress(raw,id){
  const state=restore(raw,id||raw?.checkpoint),scenario=root?.LeadershipData?.scenarios.find(s=>s.id===(id||raw?.checkpoint));
  const completed=state.attempts.filter(a=>a.solo?.stage==='complete'),solo=state.solo;
@@ -100,10 +100,10 @@ function artifact(scenario,state){
   const round=lessonRound(scenario,state),challenge=state.solo.challenge.locked,critique=state.solo.critique.locked,transfer=state.solo.transfer.locked;
   lines.push('','## 利害關係人的追問',round.challenge.speaker+'：'+round.challenge.words,challenge.reply);
   if(critique)lines.push('','## 評閱與改寫',...round.review.proposals.map(p=>p.label+'：'+p.text),critique.note);
-  if(transfer)lines.push('','## 換題練習',round.transfer.context,'憑記憶取回的原則：'+transfer.recall,'我的回應：'+transfer.reason);
+  if(transfer)lines.push('','## 換題練習',round.transfer.context,'憑記憶寫下的原則：'+transfer.recall,'我的回應：'+transfer.reason);
   lines.push('','## 首次判斷與案例推理',...responses(scenario,state).flatMap(r=>['','### '+scenario.solo.labels[r.criterion],r.question,'首次選擇：'+r.answer,'案例推理：'+r.reasoning]));
-  lines.push('','練習條件：'+change.label+'；'+(state.usedExample?'演練中曾展開參考處理':'文字回覆時未展開參考處理'));
- }else lines.push('','練習條件：'+change.label+'；'+(state.usedExample?'修訂時參考了範例':'自行完成修訂'));
+  lines.push('','練習條件：'+change.label+'；'+(state.usedExample?'練習時有展開參考說法':'文字回覆時沒有展開參考說法'));
+ }else lines.push('','練習條件：'+change.label+'；'+(state.usedExample?'修訂時有參考範例':'自行完成修訂'));
  return lines.join('\n');
 }
 function exportPractice(project,id,raw){
@@ -131,11 +131,11 @@ function mount(host,options){
  }
  function showFeedback(parent,question,answer){
   const result=feedback(question,answer),box=el('section',null,'lead-feedback'),title=el('h5',scenario.solo.labels[result.criterion]);box.dataset.criterion=String(result.criterion);title.tabIndex=-1;
-  box.append(title,el('p',result.matched?'這個判斷符合案例證據。':'回頭檢查這個承諾需要的條件。','lead-feedback-result'),el('p',result.feedback),el('p',result.reasoning));
-  if(!result.matched)box.append(el('p','依這組條件，較有依據的判斷是：'+result.expected,'lead-feedback-answer'));
+  box.append(title,el('p',result.matched?'這個判斷對得上案例裡的證據。':'這個承諾還缺幾個條件，再回頭對一下。','lead-feedback-result'),el('p',result.feedback),el('p',result.reasoning));
+  if(!result.matched)box.append(el('p','照目前的條件來看，較有依據的判斷是：'+result.expected,'lead-feedback-answer'));
   parent.append(box);
  }
- function remembered(){const first=el('details',null,'lead-first');first.append(el('summary','回看我的首次決定'),el('p',outcome(scenario,state).choice),el('p',state.first.message,'lead-preserve'));host.append(first);}
+ function remembered(){const first=el('details',null,'lead-first');first.append(el('summary','回頭看我第一次的決定'),el('p',outcome(scenario,state).choice),el('p',state.first.message,'lead-preserve'));host.append(first);}
  function originalEvent(withTwist){const result=outcome(scenario,state),event=el('section',null,'lead-event');event.append(el('h5',withTwist?'條件改變了':'你的決定之後'),el('p',result.event));const signals=el('dl',null,'lead-signals');for(const [name,value]of result.signals){const row=el('div');row.append(el('dt',name),el('dd',value));signals.append(row);}event.append(signals);if(withTwist)event.append(el('p',result.twist,'lead-twist'),el('p',result.question));host.append(event);}
  function render(focus=false,showResult=false){
   host.replaceChildren();host.className='lead-studio';host.dataset.leadStage=state.solo.stage;
@@ -159,7 +159,7 @@ function mount(host,options){
    if(locked){showFeedback(host,round.challenge.question,row.locked.answer);host.append(button('接著評閱兩份提案',()=>change(()=>startCritique(state)),true));}
    else host.append(button('送出回覆',()=>change(()=>submitChallenge(scenario,state),true),true));
   }else if(state.solo.stage==='critique'){
-   host.append(el('h5','兩份提案，哪些承諾有依據？','lead-section-title'));
+   host.append(el('h5','兩份提案裡，哪些承諾真的站得住腳？','lead-section-title'));
    const facts=el('ul',null,'lead-facts');for(const fact of round.review.facts)facts.append(el('li',fact));host.append(facts);
    const proposals=el('div',null,'lead-proposals');for(const proposal of round.review.proposals){const box=el('section');box.append(el('h5','提案 '+proposal.label),el('p',proposal.text));proposals.append(box);}host.append(proposals);
    const row=state.solo.critique,locked=!!row.locked;
@@ -169,25 +169,25 @@ function mount(host,options){
    else host.append(button('交出評閱',()=>change(()=>submitCritique(scenario,state),true),true));
   }else if(state.solo.stage==='revision'){
    remembered();originalEvent(true);field(host,scenario.revisionPrompt,'revision',5);field(host,scenario.followupPrompt,'followup',3);
-   host.append(el('p','把會改變的範圍、資源或決策權寫進新承諾，再指定接下來由誰觀察什麼。','lead-revision-guide'));
+   host.append(el('p','把會調整的範圍、資源或決策權寫進新承諾，再寫清楚接下來由誰看什麼結果。','lead-revision-guide'));
    host.append(button('保存修訂，換個場景',()=>change(()=>submitRevision(state)),true));
   }else if(state.solo.stage==='transfer'){
-   host.append(el('h5','換個場景，再用一次','lead-section-title'),el('p',round.transfer.context,'lead-constraint'));
+   host.append(el('h5','換個新場景，再試一次','lead-section-title'),el('p',round.transfer.context,'lead-constraint'));
    const row=state.solo.transfer,locked=!!row.locked;
    field(host,round.transfer.recallPrompt,'solo.transfer.recall',3,locked);
    choices(host,round.transfer.question,locked?row.locked.answer:row.answer,value=>{row.answer=value;},locked);
    field(host,round.transfer.reasonPrompt,'solo.transfer.reason',4,locked);
    if(locked){
     showFeedback(host,round.transfer.question,row.locked.answer);
-    const example=el('details',null,'lead-coach');example.append(el('summary','看一段具體回應'),el('p',round.transfer.example));example.addEventListener('toggle',()=>{if(example.open&&!state.usedExample){state.usedExample=true;save();}});host.append(example);
-    host.append(button('完成這輪，帶回作品',()=>{if(state.phase==='done')return;try{const next=finish(scenario,state);options.applyArtifact(artifact(scenario,next));state=next;save();render(true);status.textContent='這輪獨自練習已完成，首次判斷、修訂和換題回覆都已存進作品。';}catch(error){status.textContent=error.message;status.focus();}},true));
+    const example=el('details',null,'lead-coach');example.append(el('summary','參考一段具體說法'),el('p',round.transfer.example));example.addEventListener('toggle',()=>{if(example.open&&!state.usedExample){state.usedExample=true;save();}});host.append(example);
+    host.append(button('完成這輪，帶回作品',()=>{if(state.phase==='done')return;try{const next=finish(scenario,state);options.applyArtifact(artifact(scenario,next));state=next;save();render(true);status.textContent='這輪獨自練習已完成，首次判斷、修訂和換題回覆都已經存進作品裡了。';}catch(error){status.textContent=error.message;status.focus();}},true));
    }else host.append(button('交出換題回覆',()=>change(()=>submitTransfer(scenario,state),true),true));
   }else{
    const done=el('div',null,'lead-done');done.append(el('h5',summary.currentDone?'這輪獨自練習已完成':'先前的演練已保留'));
    if(summary.currentDone){
-    const criteria=el('ul',null,'lead-criteria-results');for(const row of summary.criteria){const item=el('li');item.append(el('strong',row.label),el('span','首次判斷 '+row.matched+' / '+row.answered+' 項符合案例證據'));criteria.append(item);}done.append(criteria);
-    const retry=summary.criteria.filter(r=>r.matched<r.answered).map(r=>r.label);done.append(el('p',retry.length?'下輪換一組條件，再練：'+retry.join('、')+'。':'下一輪換一組限制，看看同一套判斷會如何改變。'));
-   }else done.append(el('p','原來的首次決定、修訂和歷史仍在。接著可以開始五步獨自練習。'));
+    const criteria=el('ul',null,'lead-criteria-results');for(const row of summary.criteria){const item=el('li');item.append(el('strong',row.label),el('span','首次判斷有 '+row.matched+' / '+row.answered+' 項對得上案例證據'));criteria.append(item);}done.append(criteria);
+    const retry=summary.criteria.filter(r=>r.matched<r.answered).map(r=>r.label);done.append(el('p',retry.length?'下一輪換一組條件，可以特別練：'+retry.join('、')+'。':'下一輪換個限制，看看同一套判斷原則要怎麼跟著調整。'));
+   }else done.append(el('p','你原本的首次決定、修訂和練習紀錄都還在，可以直接從這裡開始五步獨自練習。'));
    const compare=el('details');compare.append(el('summary','比較首次決定與修訂'),el('h6','首次決定'),el('p',state.first.message,'lead-preserve'),el('h6','修訂後'),el('p',state.solo.revision?.revision||state.revision,'lead-preserve'),el('h6','後續觀察'),el('p',state.solo.revision?.followup||state.followup,'lead-preserve'));done.append(compare);
    const actions=el('div',null,'lead-actions');actions.append(button('換個條件再練',()=>change(()=>nextRound(state)),true),button('回到正式作品',()=>{const section=host.closest('[data-eng-checkpoint]');const input=section?.querySelector('textarea:not([data-lead-field])');input?.scrollIntoView({block:'center'});input?.focus();}));done.append(actions);host.append(done);
   }

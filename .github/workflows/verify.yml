@@ -89,6 +89,7 @@ jobs:
           node tests/test_leadership_browser.js
           node tests/test_ux_review_browser.js
           node tests/test_browser.js
+          python tests/test_search_ranking_browser.py
           node tests/test_home_navigation_browser.js
           node tests/test_package_browser.js
           for edition in index.html offline.html; do

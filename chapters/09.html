@@ -98,13 +98,19 @@ COMMIT;</code></pre>
 </section>
 <footer class="references"><h4 id="ch09-sources">來源與延伸閱讀</h4><ol class="sources"><li><a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/">AWS Builders’ Library：Timeouts, retries, and backoff with jitter</a>，逾時覆蓋範圍及重試放大問題。</li><li><a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">AWS Builders’ Library：Making retries safe with idempotent APIs</a>，請求意圖與冪等識別。</li><li><a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2">RFC 9110 §9.2.2</a>，HTTP 冪等方法及自動重試語義。</li><li><a href="https://kafka.apache.org/41/design/design/#message-delivery-semantics">Apache Kafka 4.1 Design：Message Delivery Semantics</a>，producer 冪等性及交易邊界。</li><li><a href="https://kafka.apache.org/41/javadoc/org/apache/kafka/clients/consumer/KafkaConsumer.html">KafkaConsumer API</a>，進度管理及外部 offset 與結果原子保存。</li><li><a href="https://docs.cloud.google.com/pubsub/docs/exactly-once-delivery">Google Cloud Pub/Sub：Exactly-once delivery</a>，區域、訂閱模式及確認保證的適用範圍。</li></ol></footer>
 
-<section class="lesson-unit" data-lesson="c09-consensus-quorum"><h3 id="c09-consensus-quorum">Raft 與 Paxos：網路分成兩半，誰可以提交</h3>
+<section class="lesson-unit" data-lesson="c09-consensus-quorum"><h3 id="c09-consensus-quorum">Raft、Paxos 與 CAP／PACELC：網路分成兩半，誰可以提交</h3>
 <p>前置知識是 <a href="#ch09-delivery-guarantees">持久化與交付</a>。共識把一組節點上的命令排成同一份順序。五個投票節點需要三票；分成三個與兩個的網路後，三個那側可以繼續，兩個那側必須停止承諾新的提交。</p>
 <p>Raft 用 term 區分選舉世代。投票者每個 term 最多投一票，還要拒絕日誌落後的候選者。Leader 複寫目前 term 的項目到多數後才推進提交位置。舊 leader 恢復連線後，只要遇到較高的 term 就會退位，而它之前收到但尚未提交的尾端日誌也可能會被覆寫。</p>
 <p>Paxos 對單一值使用 Prepare／Promise 與 Accept／Accepted。新的提案編號必須先取得多數承諾，並沿用回覆中編號最高的已接受值，這個規則讓後續多數能保留先前選定的值。Multi-Paxos 把同樣的原理用於一整串槽位，只要 leader 維持穩定就能減少重複發送 Prepare。</p>
 <table><caption>設計協調服務時要回答的問題</caption><thead><tr><th>問題</th><th>推導</th></tr></thead><tbody><tr><td>五台能停幾台？</td><td>最多兩台，剩三台仍構成多數。</td></tr><tr><td>讀取舊 leader 的快取可否當最新？</td><td>必須先確認 leader 身分及已提交讀取位置（例如 ReadIndex），否則讀到的本地舊值可能已經落後。</td></tr><tr><td>一次把五台全部換掉？</td><td>使用協定的成員變更流程，過渡期維持舊、新配置的多數交集。</td></tr></tbody></table>
 <div class="exercise"><p>A、B、C 已提交第 12 筆，D、E 只有第 11 筆。D 想與 C、E 組成新多數，C 能直接把票投給日誌較舊的 D 嗎？</p><details><summary>看推導</summary><p>Raft 的新舊比較包含最後一筆日誌的 term 與 index。D 若較落後，C 拒絕投票；這讓已提交項目留在未來 leader 的歷史中。</p></details></div>
 <p class="lesson-sources"><a href="https://raft.github.io/raft.pdf">Raft 原論文，章節 5–6</a> · <a href="https://www.microsoft.com/en-us/research/publication/paxos-made-simple/">Lamport：Paxos Made Simple</a></p>
+<h4>CAP 與 PACELC：故障時的承諾，正常時的延遲</h4>
+<p>CAP 定理中的 C 指線性一致性（linearizability），A 指每個送到未故障節點的合法請求最終都能得到符合規格的回應，P 指節點間訊息可能被網路分割而無法送達。在網路分割期間，無法同時保證 C 與 A。以五台 Raft 節點分成 3 台和 2 台為例，多數側可在成功選出 leader 並達成多數複寫後提交；少數側必須拒絕、等待或轉送需要線性一致性的操作，因而放棄該側的可用性承諾。</p>
+<p>PACELC 把正常運作的成本也納入：發生分割（P）時取捨可用性（A）與一致性（C）；其餘情況（E）則取捨延遲（L）與一致性（C）。跨區域同步複寫可能讓寫入的確認時間增加一次跨區網路往返；非同步複寫可提早確認，但遠端副本可能尚未看到剛才的寫入。</p>
+<table><caption>依操作選擇承諾，而非替整個產品貼標籤</caption><thead><tr><th>操作</th><th>分割時的選擇</th><th>正常時的選擇</th></tr></thead><tbody><tr><td>扣款、庫存保留</td><td>等待權威分區確認；無法確認就不承諾成功</td><td>同步協調，承擔延遲</td></tr><tr><td>商品瀏覽、公開熱門榜</td><td>允許讀取本地舊副本，標示資料時間</td><td>本地讀取優先，訂出可接受的資料延遲</td></tr></tbody></table>
+<div class="exercise"><p>兩個區域 A、B 往返延遲 80 ms。A 的使用者剛把庫存由 1 改為 0，B 隨後收到購買請求。若 A、B 斷線，B 應立即接受購買嗎？連線正常時，若每次寫入都要等 B 確認，最少額外等待多久？</p><details><summary>看推導</summary><p>若要禁止超賣，B 必須取得權威庫存的確認，無法取得時就等待或拒絕。正常時假設一次同步確認往返、忽略其他處理時間，額外約 80 ms；非同步確認則可降低延遲，但 B 可能暫時讀到舊值。商品展示可以允許舊值，購買提交仍要遵守庫存不變量。實務上還要測量 p99、故障期間成功率及複寫落後時間。</p></details></div>
+<p class="lesson-sources"><a href="https://doi.org/10.1145/564585.564601">Gilbert 與 Lynch：CAP 定理（2002）</a> · <a href="https://doi.org/10.1109/MC.2012.33">Abadi：PACELC（2012）</a></p>
 </section>
 
 <section class="lesson-unit" data-lesson="c09-vector-clocks"><h3 id="c09-vector-clocks">兩個離線編輯，誰先誰後</h3>
