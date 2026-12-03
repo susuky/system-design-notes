@@ -1,0 +1,35 @@
+/* Worked examples stay readable before the optional controls are used. */
+.cv-scene{margin:1.5rem 0 1.8rem;padding:0;max-width:100%;color:inherit}
+.cv-scene>h4,.cv-scene>h5{margin:0 0 .65rem;font-size:1.06rem;line-height:1.55}
+.cv-scene>p{margin:.6rem 0;max-width:72ch}
+.cv-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1.25rem;align-items:start}
+.cv-scene figure{margin:.6rem 0 1rem;padding:0;border:0;background:transparent;min-width:0}
+.cv-scene svg{display:block;width:100%;min-width:0;max-width:25rem;height:auto;margin:0 auto;background:#fff;border:1px solid #cbd5e1;border-radius:8px;color:#172554;font-family:system-ui,sans-serif;font-size:16px}
+.cv-scene svg text{fill:#172554;font-family:system-ui,sans-serif;font-size:16px}
+.cv-scene svg .cv-small{font-size:14px}
+.cv-scene svg .cv-em{font-weight:700;fill:#1d4ed8}
+.cv-scene svg .cv-muted{fill:#475569}
+.cv-scene svg .cv-warn{fill:#9a3412}
+.cv-scene svg .cv-line{fill:none;stroke:#64748b;stroke-width:2}
+.cv-scene svg .cv-edge{fill:none;stroke:#2563eb;stroke-width:2}
+.cv-scene svg .cv-box{fill:#eff6ff;stroke:#2563eb;stroke-width:1.5}
+.cv-scene svg .cv-neutral{fill:#f1f5f9;stroke:#94a3b8;stroke-width:1}
+.cv-scene svg .cv-filled{fill:#dbeafe;stroke:#2563eb;stroke-width:1.5}
+.cv-scene svg .cv-alert{fill:#fff7ed;stroke:#c2410c;stroke-width:1.5}
+.cv-scene svg .cv-dark{fill:#2563eb;stroke:#1d4ed8;stroke-width:1}
+.cv-scene svg .cv-white{fill:#fff}
+.cv-scene figcaption{font-size:.95rem;line-height:1.65;margin:.7rem 0 0;color:inherit;text-align:left}
+.cv-controls{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;margin:.8rem 0;max-width:34rem}
+.cv-controls label{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;min-height:44px;font-weight:600;line-height:1.5}
+.cv-controls input[type=range]{width:10rem;max-width:100%;min-height:44px;accent-color:#2563eb;margin:0}
+.cv-controls input[type=checkbox]{width:20px;height:20px;accent-color:#2563eb}
+.cv-controls select,.cv-controls button{font:inherit;min-height:44px;min-width:44px;border:1px solid #64748b;border-radius:5px;padding:.45rem .7rem;background:var(--surface,#fff);color:var(--text,#172554);cursor:pointer}
+.cv-controls :focus-visible,.cv-reveal>summary:focus-visible{outline:3px solid #2563eb;outline-offset:3px}
+.cv-controls button:disabled{cursor:default;opacity:.5}
+.cv-result{display:block;font-variant-numeric:tabular-nums;font-size:1rem;line-height:1.8;margin:.5rem 0;overflow-wrap:anywhere}
+.cv-reveal{margin:.85rem 0;border:0;border-top:1px solid #cbd5e1;padding:0;border-radius:0;background:transparent}
+.cv-reveal>summary{cursor:pointer;min-height:44px;padding:.7rem 0;font-weight:650;line-height:1.6}
+.cv-reveal>p{margin:.4rem 0 .8rem;line-height:1.8}
+.cv-scene .cv-equation{font-family:ui-monospace,monospace;overflow-wrap:anywhere;line-height:1.9}
+@media(max-width:420px){.cv-controls{gap:.5rem}.cv-controls label{width:100%;justify-content:space-between}.cv-controls input[type=range]{flex:1;min-width:7rem}.cv-scene svg{max-width:100%}.cv-scene{margin:1.2rem 0}}
+@media print{.cv-controls{display:none}.cv-scene figure{break-inside:avoid}.cv-reveal{display:block}}
