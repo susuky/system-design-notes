@@ -1,14 +1,14 @@
 # 系統設計
 
-[工程實戰與再審驗收 · 2026-12-02](docs/engineering-upgrade-2026-12-02.md) · [完整升級與驗收 · 2026-12-02](docs/principal-upgrade-2026-12-02.md) · [先前升級紀錄 · 2026-12-02](docs/product-upgrade-2026-12-02.md)
+[閱讀與後半課程改版 · 2026-12-03](docs/review-upgrade-2026-12-03.md) · [工程實戰與再審驗收 · 2026-12-02](docs/engineering-upgrade-2026-12-02.md) · [完整升級與驗收 · 2026-12-02](docs/principal-upgrade-2026-12-02.md) · [先前升級紀錄 · 2026-12-02](docs/product-upgrade-2026-12-02.md)
 
-[線上閱讀](https://susuky.github.io/system-design-notes/) · [學習路徑](index.html#learning-path) · [設計工作室](index.html#engineering-workshop) · [工程實戰](index.html#engineering-path) · [單檔 HTML](index.html) · [原始碼 ZIP](system-design-notes-source.zip)
+[線上閱讀](https://susuky.github.io/system-design-notes/) · [學習路徑](index.html#learning-path) · [設計工作室](index.html#engineering-workshop) · [工程實戰](index.html#engineering-path) · [單檔離線版](offline.html) · [原始碼 ZIP](system-design-notes-source.zip)
 
 這套筆記共有 **24 章、122 個閱讀單元、134 道練習題，以及 20 個可編輯的架構專題**。內容從流量估算、快取、佇列、儲存引擎，一路講到重試與冪等、分散式交易、授權、多區域復原，以及大型 AI／LLM 服務，並保留了原課綱的 81 個主題與 24 個 AI／LLM 延伸主題。
 
 整套筆記都圍繞著同一個場景展開：使用者上傳一份 PDF 後，系統怎麼接收、處理、保存，最後讓有權限的人拿到結果？每個單元都會從實際會踩到的問題切入，像是舊讀取為什麼會把剛刪掉的快取填回來、加開了 Worker 卻還是消化不完佇列，或是三層重試怎麼把一次請求放大成 27 次查詢。正文、狀態圖、推算過程和練習題，都共用同一組案件數據。
 
-直接打開 `index.html` 就能離線閱讀、寫題目和操作所有實驗。手機跟電腦看的是同一份教材，有網路時也能直接開線上版。
+日常開啟 `index.html`；要帶走一個檔案時下載 `offline.html`，即可離線閱讀、作答、操作實驗及下載專題。手機與桌面使用相同的課程內容。
 
 ## 工程實戰：讓設計經過程序、網路與 GPU
 
@@ -23,14 +23,16 @@
 | [可靠工作佇列](practice/capstones/reliable-worker/README.md) | 實作交易、租約與 fencing，並實際測試程序中止、重啟、HTTP 呼叫與多程序競爭。 |
 | [完整訓練系統](practice/capstones/research-stack/README.md) | 一路從 tokenizer、causal attention、optimizer 做到訓練續跑、DDP 與 GPU kernel。 |
 
-工程實戰共有 10 個專案、48 個作品交付階段和 70 道開放推理題。做完作品並通過條件自我檢查後，可以下載包含該版本內容的評審 HTML 檔；評審離線填完會產生 JSON 檔，作者再把它匯回系統就好。要是之後修改了作品，系統會要求重新自我檢查，而前一版的評語則會留在歷史紀錄裡。計時面試功能會把草稿、提示使用情況跟每一輪結果都存起來，七天後還會提醒你回來檢視已經交付的作品。
+工程實戰共有 12 個專案、59 個作品交付階段和 86 道開放推理題。做完作品並通過條件自我檢查後，可以下載包含該版本內容的評審 HTML 檔；評審離線填完會產生 JSON 檔，作者再把它匯回系統就好。要是之後修改了作品，系統會要求重新自我檢查，而前一版的評語則會留在歷史紀錄裡。計時面試功能會把草稿、提示使用情況跟每一輪結果都存起來，七天後還會提醒你回來檢視已經交付的作品。
 
 工程進度會同步到「今天」和「我的進展」，也能使用全站搜尋和 JSON／Markdown 匯出；課文另外有靜態閱讀和列印入口。做完工程量測後，還可以接著進入 [Principal](index.html#principal-lab)，把結果寫進 RFC、事故決策、研究投資和跨團隊採用計畫。
 
 
 ## Principal：帶人做出更好的決定
 
-[開始領導情境](index.html?project=capstone-principal-leadership&projectTab=build&projectStep=listen#engineering-path)：練習聆聽、主持分歧、向上溝通、授權與教練、事故溝通，以及組織採用。這六個主題各有三組限制條件，你得先拿出決策方案，接著應對突發的新事件，最後把首次提案、修訂紀錄跟交接細節帶回作品裡。
+[開始領導情境](index.html?project=capstone-principal-leadership&projectTab=build&projectStep=listen#engineering-path)：練習聆聽、主持分歧、向上溝通、授權與教練、事故溝通，以及組織採用。六個主題各有三組限制條件，每輪依序完成自己的決定、利害關係人的追問、兩份提案評閱、條件變更後的修訂，以及新情境遷移。判斷回饋會指出案例依據，首次作答與後續修訂都會留下來，方便回看自己改變了什麼。
+
+每輪都能獨自完成；重新開啟會接回原本的步驟，「我的進展」會記錄獨練完成數，「今天」也會在七天後安排回顧。正式作品另有逐項評審與修訂紀錄。
 
 評審頁有逐項的四級量表、具體證據欄位、變更條件答辯跟採用情境。收到回饋後可以先針對問題修訂；每次修改都會保留舊版評語，並針對最新版作品重新審閱。演練草稿、過去的決定跟正式作品，都會跟著學習進度一起存下來。
 
@@ -243,7 +245,7 @@ python tools/build_principal_assets.py
 python build.py
 ```
 
-建置器會檢查章序、重複 ID、內部連結與離線資源，確認無誤後才產生 `index.html`，也可以用 `--output` 指定輸出路徑。產出的 HTML 內含教材所需的樣式、腳本與圖解，直接打開就能離線閱讀。修改 SVG 時，記得一併更新章節內嵌圖與獨立圖稿。
+建置器會檢查章序、重複 ID、內部連結與離線資源，同時產生 `index.html`（搭配 `assets/`、`downloads/`）及完整的 `offline.html`。只需要單檔時執行 `python build.py --standalone --output my-course.html`。修改 SVG 時，一併更新圖中的推導、文字說明與互動案例。
 
 | 路徑 | 內容 |
 |---|---|
@@ -273,7 +275,7 @@ python build.py
 ```sh
 python build.py
 python -m unittest discover -s tests -p "test_build.py"
-python tests/test_content.py --html index.html
+python tests/test_content.py --html offline.html
 node --check source/reader.js
 node --check source/scenes.js
 node --check source/simulations.js
@@ -298,7 +300,7 @@ node tests/test_architecture_workbench.js
 
 內容測試會核對全部 122 個單元、134 題與教材入口。模型測試涵蓋原有六個逐步實驗、16 個章內情境、六個即時模擬、AI 工作台，以及設計工作室的容量、成本與故障計算。架構測試另外檢查連線、共用容量、斷開路徑、故障域、重送、排隊恢復、契約與評分；進度測試則用來核對草稿、作答、提示紀錄與合併結果。
 
-新的進階專案測試會解壓縮當次建置 HTML 內的真實下載檔，再從頭執行學員流程，因此跑之前請先執行 python build.py。其中自動微分使用 NumPy，訓練、推論及研究實驗使用 PyTorch，套件需求與執行方式都列在各專案 README 裡。
+新的進階專案測試會解壓縮當次建置教材的真實下載檔，再從頭執行學員流程，因此跑之前請先執行 python build.py。其中自動微分使用 NumPy，訓練、推論及研究實驗使用 PyTorch，套件需求與執行方式都列在各專案 README 裡。
 
 ### 真實瀏覽器
 
@@ -336,7 +338,7 @@ node tests/test_engineering_storage_browser.js
 
 瀏覽器測試包含桌面版與 390px／320px 手機版面。設定 `COURSE_SCREENSHOTS` 可保存支援該選項的測試截圖，學習動線測試則會另外保存到 `docs/review/upgrade-20261202/`。
 
-提交時記得一併更新 `index.html`。GitHub Actions 會跑完建置、內容、模型、設計、進度與瀏覽器回歸測試，最後以 `git diff --exit-code -- index.html` 檢查產出的教材與提交內容一致。
+提交時一併更新兩種 HTML、assets、downloads 與原始碼 ZIP。GitHub Actions 會重建教材、測試學習流程，並實際解壓原始碼 ZIP 在獨立目錄重新建置。
 
 ## 參考
 
@@ -353,3 +355,8 @@ node tests/test_engineering_storage_browser.js
 
 - [使用方式與驗收標準](docs/growth-path.md)
 - [新實作專案課程](docs/capstone-curriculum.md)
+
+
+## 共用程式與發佈
+
+兩課共用來源統一在系統設計 repo 編輯，使用 `python tools/sync_shared.py` 同步。入口、原始碼打包與提交步驟見 [維護兩課教材](docs/maintaining-courses.md)。

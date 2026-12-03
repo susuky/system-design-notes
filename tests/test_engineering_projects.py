@@ -7,6 +7,7 @@ from html.parser import HTMLParser
 import io
 import json
 from pathlib import Path
+from download_support import course_path, download_bytes
 import re
 import subprocess
 import sys
@@ -63,7 +64,7 @@ class EngineeringDownloadsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         parser = DownloadLinks()
-        parser.feed((ROOT / "index.html").read_text(encoding="utf-8"))
+        parser.feed(course_path(ROOT).read_text(encoding="utf-8"))
         cls.downloads = parser.links
 
     @contextmanager
@@ -71,8 +72,8 @@ class EngineeringDownloadsTests(unittest.TestCase):
         """Run only files extracted from the actual anchor, never source-tree imports."""
         links = self.downloads.get(identifier, [])
         self.assertEqual(len(links), 1, "Expected one download for " + identifier)
-        self.assertTrue(links[0].startswith(ZIP_PREFIX), identifier)
-        data = base64.b64decode(links[0][len(ZIP_PREFIX):])
+        self.assertTrue(links[0].startswith((ZIP_PREFIX, 'downloads/projects/')), identifier)
+        data = download_bytes(links[0])
         with tempfile.TemporaryDirectory(prefix="engineering-download-") as temporary:
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 archive.extractall(temporary)
@@ -114,7 +115,7 @@ class EngineeringDownloadsTests(unittest.TestCase):
         for identifier, links in self.downloads.items():
             with self.subTest(project=identifier):
                 self.assertEqual(len(links), 1)
-                with zipfile.ZipFile(io.BytesIO(base64.b64decode(links[0].split(",", 1)[1]))) as archive:
+                with zipfile.ZipFile(io.BytesIO(download_bytes(links[0]))) as archive:
                     metadata = json.loads(archive.read(identifier + "/metadata.json"))
                     lesson = archive.read(identifier + "/lesson.html").decode("utf-8")
                 self.assertTrue(lesson.lower().startswith("<!doctype html>"))
@@ -134,7 +135,7 @@ class EngineeringDownloadsTests(unittest.TestCase):
                 )
                 try:
                     for identifier, links in self.downloads.items():
-                        with zipfile.ZipFile(io.BytesIO(base64.b64decode(links[0].split(",", 1)[1]))) as archive:
+                        with zipfile.ZipFile(io.BytesIO(download_bytes(links[0]))) as archive:
                             archive.extractall(directory)
                         project = Path(directory) / identifier
                         metadata = json.loads((project / "metadata.json").read_text(encoding="utf-8"))

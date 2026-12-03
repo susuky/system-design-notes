@@ -2,6 +2,7 @@
 import base64,io,json,shutil,subprocess,sys,tempfile,unittest,zipfile
 from html.parser import HTMLParser
 from pathlib import Path
+from download_support import course_path, download_bytes
 ROOT=Path(__file__).resolve().parents[1]
 
 class Links(HTMLParser):
@@ -12,9 +13,9 @@ class Links(HTMLParser):
 
 class PrincipalDownload(unittest.TestCase):
     def test_learner_workflow_from_download(self):
-        parser=Links();parser.feed((ROOT/'index.html').read_text(encoding='utf-8'));self.assertIsNotNone(parser.href)
+        parser=Links();parser.feed(course_path(ROOT).read_text(encoding='utf-8'));self.assertIsNotNone(parser.href)
         with tempfile.TemporaryDirectory() as directory:
-            with zipfile.ZipFile(io.BytesIO(base64.b64decode(parser.href.split(',',1)[1])))as archive:archive.extractall(directory)
+            with zipfile.ZipFile(io.BytesIO(download_bytes(parser.href)))as archive:archive.extractall(directory)
             project=Path(directory)/'capstone-principal-strategy'
             for name in ['lesson.html','rfc-example.md','review-rubric.json','case.json','migration_drill.py']:self.assertTrue((project/name).is_file(),name)
             def run(*args,expected=0):

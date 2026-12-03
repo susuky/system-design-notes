@@ -379,6 +379,11 @@
     let projectProgress=$('learning-engineering-progress');
     if(!projectProgress){projectProgress=el('p',null,'training-small');projectProgress.id='learning-engineering-progress';advanced.after(projectProgress);}
     if(engineering){projectProgress.replaceChildren(document.createTextNode('工程作品：'+engineering.completed+' / '+engineering.total+' 項自我檢查完成 · '+engineering.reviewed+' 項有本版回饋 · '+engineering.due+' 項到期回顧。 '),link('繼續工程實戰','engineering-path'));}
+    let soloProgress=$('learning-leadership-progress');
+    if(engineering?.soloTotal){
+      if(!soloProgress){soloProgress=el('p',null,'training-small');soloProgress.id='learning-leadership-progress';projectProgress.after(soloProgress);}
+      soloProgress.textContent='領導力獨練：'+engineering.soloCompleted+' / '+engineering.soloTotal+' 題完成 · '+engineering.soloRounds+' 輪練習。';
+    }
     const work = Object.values(state.work).sort((a, b) => b.last - a.last);
     $('training-work-progress').replaceChildren(...(work.length ? work.map(item => {
       const row = el('div', null, 'training-work-row');

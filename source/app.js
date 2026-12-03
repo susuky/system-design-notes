@@ -1,6 +1,13 @@
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
+  const offlineDownload = $('offline-download');
+  if (location.protocol === 'file:' && offlineDownload) {
+    if (offlineDownload.getAttribute('href')) {
+      offlineDownload.textContent = '開啟單檔離線版';
+      offlineDownload.removeAttribute('download');
+    } else offlineDownload.closest('[data-offline-download]').hidden = true;
+  }
   const meta = JSON.parse($('course-meta').textContent);
   const validChapters = new Set(meta.map(ch => ch.id));
   const validUnits = new Set(meta.flatMap(ch => ch.topics.map(t => t.id)));

@@ -36,7 +36,7 @@
 <header class="topbar">
 <button class="icon-button menu-button js-only" id="menu-button" type="button" aria-label="開啟章節目錄" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
 <a class="brand" href="#course-home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/></svg><span>系統設計</span></a>
-<nav class="course-switch" aria-label="切換課程"><a href="../system-design-notes/index.html" aria-current="page">系統設計</a><a href="../data-structures-algorithms-notes/index.html">演算法</a></nav>
+<nav class="course-switch" aria-label="切換課程"><a href="#course-home" aria-current="page">系統設計</a><a href="../data-structures-algorithms-notes/index.html">演算法</a></nav>
 <div class="topbar-actions js-only">
 <button class="search-trigger" id="search-button" type="button" aria-label="搜尋全書"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><span>搜尋</span><kbd>/</kbd></button>
 <label class="theme-control" for="theme-select"><span class="sr-only">顯示主題</span><select id="theme-select" aria-label="顯示主題"><option value="system">跟隨系統</option><option value="light">淺色</option><option value="dark">深色</option></select></label>
@@ -105,7 +105,7 @@
   </nav>
   {{LABS}}
 </section>
-<section class="home-section editorial-note" data-home-overview aria-labelledby="editorial-title"><h2 id="editorial-title">來源與下載</h2><p>各單元皆附上原始文件與參考課程來源。<a href="https://github.com/susuky/system-design-notes">原始碼</a> · <a href="index.html" download="system-design.html">下載離線教材</a> · <a href="system-design-notes-source.zip">教材原始碼</a></p></section>
+<section class="home-section editorial-note" data-home-overview aria-labelledby="editorial-title"><h2 id="editorial-title">來源與下載</h2><p>各單元皆附上原始文件與參考課程來源。<a href="https://github.com/susuky/system-design-notes">原始碼</a><span data-offline-download> · <a id="offline-download" href="{{OFFLINE_DOWNLOAD}}" download="system-design.html">下載單檔離線版</a></span> · <a id="source-download" href="{{SOURCE_DOWNLOAD}}">{{SOURCE_DOWNLOAD_LABEL}}</a></p></section>
 </section>
 <div class="reader" id="reader">
 <div class="reader-tools js-only"><div class="reader-location"><a href="#course-home" class="back-to-map">課程</a><span class="reader-position" id="reader-position"></span><span id="reader-context"></span></div><div class="reader-tool-buttons"><div class="reading-view" role="group" aria-label="閱讀方式"><button type="button" data-reading-view="unit" aria-pressed="true">單元</button><button type="button" data-reading-view="chapter" aria-pressed="false">全章</button></div><button class="small-button" id="bookmark-button" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>加入書籤</span></button><button class="small-button" id="complete-button" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span>標記讀完</span></button></div></div>
@@ -122,6 +122,7 @@
 <dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title"><div class="search-header"><h2 id="search-title">搜尋</h2><button class="icon-button" id="close-search" type="button" aria-label="關閉搜尋"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="search-field"><label class="sr-only" for="search-input">搜尋關鍵字</label><input id="search-input" type="search" placeholder="快取、重試、容量估算…" autocomplete="off"><kbd>Esc</kbd></div><p class="search-status" id="search-status" role="status" aria-live="polite"></p><ol class="search-results" id="search-results"></ol></dialog>
 <dialog class="bookmark-dialog" id="bookmark-dialog" aria-labelledby="bookmark-title"><div class="search-header"><h2 id="bookmark-title">書籤</h2><button class="icon-button" id="close-bookmarks" type="button" aria-label="關閉書籤"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><p class="empty-bookmarks" id="empty-bookmarks">尚無書籤</p><ol class="bookmark-list" id="bookmark-list"></ol></dialog>
 <div id="toast" role="status" hidden></div>
+{{CAREER_GUIDE}}
 <script id="course-meta" type="application/json">{{CHAPTER_META}}</script>
 <script>{{HIGHLIGHT_JS}}</script>
 <script>{{LABS_JS}}</script>

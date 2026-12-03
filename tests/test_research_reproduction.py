@@ -3,6 +3,7 @@ import base64
 from html.parser import HTMLParser
 import io,json,os,shutil,subprocess,sys,tempfile,unittest,zipfile
 from pathlib import Path
+from download_support import course_path, download_bytes
 ROOT=Path(__file__).resolve().parents[1]
 PROJECT='research-reproduction'
 
@@ -14,11 +15,11 @@ class Download(HTMLParser):
 
 class DownloadTests(unittest.TestCase):
     def test_actual_download_and_learner_reports(self):
-        parser=Download();parser.feed((ROOT/'index.html').read_text(encoding='utf-8'))
+        parser=Download();parser.feed(course_path(ROOT).read_text(encoding='utf-8'))
         prefix='data:application/zip;base64,'
-        self.assertTrue(parser.href and parser.href.startswith(prefix),'Rebuild index.html before testing downloads')
+        self.assertTrue(parser.href and parser.href.startswith((prefix, 'downloads/projects/')),'Rebuild index.html before testing downloads')
         with tempfile.TemporaryDirectory() as directory:
-            with zipfile.ZipFile(io.BytesIO(base64.b64decode(parser.href[len(prefix):]))) as package:package.extractall(directory)
+            with zipfile.ZipFile(io.BytesIO(download_bytes(parser.href))) as package:package.extractall(directory)
             project=Path(directory)/('capstone-'+PROJECT)
             def run(*args,expected=0):
                 result=subprocess.run([sys.executable,'-B',*args],cwd=project,env=dict(os.environ,PYTHONUTF8='1'),capture_output=True,text=True,encoding='utf-8',timeout=120)

@@ -1,0 +1,33 @@
+{
+  "files": [
+    "source/course-sync.js",
+    "source/engineering-path.css",
+    "source/engineering-path.js",
+    "source/growth-data.js",
+    "source/growth-path.css",
+    "source/growth-path.js",
+    "source/learning-extensions.js",
+    "source/learning-path.css",
+    "source/learning-path.js",
+    "source/progress-transfer.js",
+    "source/recall-practice.js",
+    "source/training.css",
+    "source/home-navigation.css",
+    "source/capstone-visuals.css",
+    "source/capstone-visuals.js",
+    "docs/advanced-curriculum.md",
+    "docs/growth-path.md",
+    "docs/maintaining-courses.md",
+    "tools/course_assets.py",
+    "tests/test_home_navigation_browser.js",
+    "tests/test_capstone_visuals.js",
+    "tests/download_support.py",
+    "tests/test_solo_progress.js",
+    "tests/test_capstone_visuals_browser.js",
+    "tests/test_capstone_visuals_download_browser.js",
+    "tests/test_package_browser.js",
+    "tools/package_source.py",
+    "tests/test_source_package.py",
+    "tests/test_packaging_portability.py"
+  ]
+}

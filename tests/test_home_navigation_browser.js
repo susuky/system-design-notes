@@ -1,6 +1,7 @@
 /* Regression for the first-visit reading path and the practice directory. */
 const assert = require('node:assert/strict');
-const {pathToFileURL} = require('node:url');
+const fs = require('node:fs');
+const {pathToFileURL,fileURLToPath} = require('node:url');
 const path = require('node:path');
 const {chromium} = require('playwright');
 (async()=>{
@@ -24,12 +25,37 @@ const {chromium} = require('playwright');
    await page.locator('.chapter-directory a[href="#practice-library"]').click();
    await page.locator('#practice-library:visible').waitFor();
    assert.equal(await page.locator('.training-nav a').count(),4);
-   const targets=await page.locator('.practice-catalogue a').evaluateAll(xs=>xs.map(x=>x.hash));
+   const targets=await page.locator('.practice-catalogue a[href^="#"]').evaluateAll(xs=>xs.map(x=>x.hash));
    for(const target of targets){
     await page.locator('.practice-catalogue a[href="'+target+'"]').click();
     await page.waitForFunction(id=>!!document.querySelector(id)&&document.querySelector(id).getClientRects().length, target);
     await page.goto(url+'#practice-library');
    }
+   const leadership=page.locator('.practice-catalogue [data-leadership-practice]');
+   assert.equal(await leadership.count(),1,'One direct leadership entry is enough.');
+   assert.equal(await leadership.locator('xpath=ancestor::section[1]/h3').innerText(),'進階');
+   assert.match(await leadership.innerText(),/^領導力獨練/);
+   const leadershipURL=new URL(await leadership.getAttribute('href'),page.url());
+   assert.equal(leadershipURL.searchParams.get('project'),'capstone-principal-leadership');
+   assert.equal(leadershipURL.searchParams.get('projectTab'),'build');
+   assert.equal(leadershipURL.searchParams.get('projectStep'),'listen');
+   assert.equal(leadershipURL.hash,'#engineering-path');
+   assert.equal(leadershipURL.pathname,new URL(course==='dsa'?'../system-design-notes/index.html':url,url).pathname);
+   if(course==='dsa'&&!fs.existsSync(fileURLToPath(leadershipURL))){
+    console.log('SKIP DSA → SD rendered destination: this checkout does not include the sibling SD course.');
+   }else{
+    await leadership.click();
+    await page.locator('[data-eng-checkpoint="listen"] .lead-studio').waitFor({state:'visible'});
+    assert.equal(await page.locator('body').getAttribute('data-course'),'sd');
+    const field=page.locator('[data-eng-checkpoint="listen"] [data-lead-field="message"]');
+    assert.ok(await field.isVisible(),'The direct link opens the first solo exercise.');
+    await field.fill('先請對方說明上次採用平台時付出了哪些維運成本。');
+    await page.reload();
+    assert.equal(await field.inputValue(),'先請對方說明上次採用平台時付出了哪些維運成本。');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    console.log(course+' '+width+'px: direct leadership entry and saved draft passed');
+   }
+   await page.goto(url+'#practice-library');
    await page.locator('.training-nav a[href="#learning-hub"]').click();
    await page.locator('#training-minutes').selectOption('5');
    await page.locator('#training-start').click();

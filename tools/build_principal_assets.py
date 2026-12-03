@@ -32,10 +32,12 @@ def main():
         with zipfile.ZipFile(archive,"w",compression=zipfile.ZIP_DEFLATED) as packed:
             for item in project["files"]:
                 entry=zipfile.ZipInfo(project["id"]+"/"+item["name"],(2020,1,1,0,0,0))
+                entry.create_system=3
                 entry.compress_type=zipfile.ZIP_DEFLATED
                 packed.writestr(entry,item["content"].encode("utf-8"))
         project["download"]={"filename":project["id"]+".zip","mime":"application/zip","base64":base64.b64encode(archive.getvalue()).decode("ascii")}
-    DATA.write_text(PREFIX+json.dumps(data,ensure_ascii=False,indent=2)+SUFFIX,encoding="utf-8",newline="\n")
+    with DATA.open("w",encoding="utf-8",newline="\n") as stream:
+        stream.write(PREFIX+json.dumps(data,ensure_ascii=False,indent=2)+SUFFIX)
     out=['<section class="principal-reading" id="principal-reading"><h2>Principal Engineer</h2>',
          '<p>從問題定義、實驗與系統交付，練到跨團隊決策。情境數值為教材自設，計算與參考產出可離線閱讀。</p>']
     for module in data["modules"]:
@@ -74,7 +76,8 @@ def main():
                     '<p><a download="'+escape(download["filename"])+'" href="data:application/zip;base64,'+download["base64"]+'">下載 '+escape(download["filename"])+"</a></p>",
                     "<ol>"+"".join("<li>"+escape(step)+"</li>" for step in project["steps"])+"</ol><pre><code>"+escape(project["command"])+"</code></pre></article>"])
     out.append("</section>")
-    (ROOT/"source"/"principal-reading.html").write_text("\n".join(out)+"\n",encoding="utf-8",newline="\n")
+    with (ROOT/"source"/"principal-reading.html").open("w",encoding="utf-8",newline="\n") as stream:
+        stream.write("\n".join(out)+"\n")
     print(json.dumps({"modules":len(data["modules"]),"cases":len(data["cases"]),"stages":sum(len(case["stages"]) for case in data["cases"]),"projects":[{"id":p["id"],"files":len(p["files"])} for p in data["projects"]]},ensure_ascii=False))
 
 if __name__=="__main__":

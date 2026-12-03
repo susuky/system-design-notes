@@ -3,6 +3,7 @@
 """Build the standalone Traditional Chinese system-design reader (stdlib only)."""
 from __future__ import annotations
 import argparse
+import runpy
 import html
 import json
 import os
@@ -204,93 +205,13 @@ class ChapterParser(HTMLParser):
             self.in_style = False
 
 
-def standalone_lesson(title, fragment):
-    """Keep exported lessons readable when opened directly outside the reader."""
-    title = html.escape(title)
-    return (
-        '<!doctype html>\n<html lang="zh-Hant"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        '<title>' + title + '</title><style>\n'
-        ':root{color-scheme:light dark;--paper:#fbfaf7;--ink:#24322f;--muted:#53655f;'
-        '--line:#d7dfd8;--tint:#edf2ed;--link:#17685d;'
-        'font-family:system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif}\n'
-        '*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);'
-        'font-size:18px;line-height:1.85;overflow-wrap:anywhere}'
-        'main{max-width:900px;margin:0 auto;padding:48px 28px 80px}'
-        'h1,h2,h3,h4{line-height:1.45;color:var(--ink);scroll-margin-top:24px}'
-        'h1{font-size:clamp(1.9rem,5vw,2.6rem);margin:0 0 32px}'
-        'h2{margin:48px 0 22px;font-size:1.6rem}h3{margin-top:38px;font-size:1.3rem}'
-        'h4{margin-top:28px;font-size:1.08rem}p,ul,ol{margin:0 0 22px}'
-        'li{margin:10px 0}a{color:var(--link);text-underline-offset:3px}'
-        'a:focus-visible,summary:focus-visible{outline:3px solid var(--link);outline-offset:4px}'
-        'code{font:0.9em/1.7 Consolas,monospace;background:var(--tint);padding:2px 5px;'
-        'border-radius:4px;overflow-wrap:anywhere}'
-        'pre{max-width:100%;overflow:auto;padding:18px;background:var(--tint);'
-        'border:1px solid var(--line);border-radius:6px;line-height:1.65}'
-        'pre code{padding:0;background:none;overflow-wrap:normal;word-break:normal}'
-        'table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;'
-        'margin:26px 0;font-size:0.93rem}'
-        'th,td{min-width:8rem;padding:12px 16px;text-align:left;vertical-align:top;'
-        'border:1px solid var(--line)}th{background:var(--tint)}'
-        'details{margin:24px 0;padding:16px 20px;border:1px solid var(--line);border-radius:6px}'
-        'summary{cursor:pointer;font-weight:600}details[open]>summary{margin-bottom:16px}'
-        'blockquote{margin:24px 0;padding:12px 20px;border-left:3px solid var(--link);'
-        'color:var(--muted)}img,svg,video{max-width:100%;height:auto}'
-        '@media(max-width:600px){body{font-size:17px}main{padding:28px 20px 56px}'
-        'h2{font-size:1.4rem}th,td{min-width:6rem;padding:10px 12px}'
-        'ul,ol{padding-left:24px}pre{padding:14px}}'
-        '@media(prefers-color-scheme:dark){:root{--paper:#17211e;--ink:#e4eee7;'
-        '--muted:#b5c6bd;--line:#3b5046;--tint:#223229;--link:#91d6bb}}'
-        '@media print{body{background:white;color:black;font-size:11pt}'
-        'main{max-width:none;padding:0}pre,table{overflow:visible}a{color:inherit}}\n'
-        '</style></head><body><main><h1>' + title + '</h1>\n'
-        + fragment + '\n</main></body></html>\n'
-    )
+_assets = runpy.run_path(str(ROOT / 'tools' / 'course_assets.py'))
+standalone_lesson = _assets['standalone_lesson']
+engineering_assets = _assets['engineering_assets']
+externalize_page = _assets['externalize_page']
+career_guide_template = _assets['career_guide_template']
 
-
-def engineering_assets(root, course):
-    """Embed project lessons and source downloads in the offline reader."""
-    import base64
-    import io
-    import zipfile
-    base = root / 'practice' / 'engineering'
-    order = {'runtime': 0, 'codebase': 1, 'raft_kv': 0, 'production_service': 1, 'ml_systems': 2, 'career': 10}
-    paths = sorted([*base.glob('*/metadata.json'), *(root / 'practice' / 'capstones').glob('*/metadata.json')], key=lambda p: (order.get(p.parent.name, 9), p.parent.name))
-    modules, sections, links = [], [], []
-    for path in paths:
-        item = json.loads(path.read_text(encoding='utf-8'))
-        identifier = item['id']
-        if any(m['id'] == identifier for m in modules):
-            raise ValueError('工程專題 id 重複: ' + identifier)
-        lesson = (path.parent / 'lesson.html').read_text(encoding='utf-8')
-        prefix = 'eng-content-' + identifier + '-'
-        lesson = re.sub(r'\bid="([^"]+)"', lambda m: 'id="' + prefix + m.group(1) + '"', lesson)
-        lesson = re.sub(r'href="#([^"]+)"', lambda m: 'href="#' + prefix + m.group(1) + '"', lesson)
-        archive = io.BytesIO()
-        with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED) as bundle:
-            for file in sorted(path.parent.rglob('*')):
-                if not file.is_file() or any(part in ('__pycache__', '.venv', 'outputs', 'runs', 'logs') for part in file.relative_to(path.parent).parts):
-                    continue
-                if file.suffix.lower() not in ('.py', '.md', '.json', '.html', '.toml', '.yaml', '.yml', '.txt', '.sh', '.ps1', '.csv', '.cu', '.cuh') and file.name not in ('Dockerfile', 'Makefile'):
-                    continue
-                info = zipfile.ZipInfo(str(Path(identifier) / file.relative_to(path.parent)).replace('\\', '/'), (2026, 1, 1, 0, 0, 0))
-                info.compress_type = zipfile.ZIP_DEFLATED
-                content = (standalone_lesson(item['title'], file.read_text(encoding='utf-8')).encode('utf-8')
-                           if file == path.parent / 'lesson.html' else file.read_bytes())
-                bundle.writestr(info, content)
-        encoded = base64.b64encode(archive.getvalue()).decode('ascii')
-        title = html.escape(item['title'])
-        links.append('<li><a href="#eng-reading-' + identifier + '">' + title + '</a></li>')
-        sections.append('<section class="eng-reading-unit" id="eng-reading-' + identifier + '"><h2>' + title + '</h2>'
-            '<div class="eng-reading-actions"><a href="#engineering-path" class="js-only">回工程實戰</a>'
-            '<a id="eng-download-' + identifier + '" href="data:application/zip;base64,' + encoded + '" download="' + identifier + '.zip">下載專案 ZIP</a></div>'
-            '<div class="eng-lesson" id="eng-lesson-' + identifier + '">' + lesson + '</div></section>')
-        modules.append(item)
-    reading = '<section id="engineering-reading" class="engineering-reading"><h2>工程實戰教學</h2><nav aria-label="工程實戰教材"><ul>' + ''.join(links) + '</ul></nav>' + ''.join(sections) + '</section>'
-    data = json.dumps({'course': course, 'modules': modules}, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
-    return reading, 'window.EngineeringData=' + data + ';\n'
-
-def build(root: Path = ROOT, output: Path | None = None):
+def build(root: Path = ROOT, output: Path | None = None, standalone=True):
     root = Path(root)
     output = Path(output) if output else root / 'index.html'
     required = ['outline.json'] + [f'chapters/{i:02}.html' for i in range(1, len(CHAPTERS) + 1)] + [f'source/{name}' for name in ['shell.html', 'styles.css', 'app.js', 'labs.html', 'labs.css', 'labs.js', 'visuals.js', 'legacy-visuals.css', 'highlight.css', 'highlight.js', 'reader.css', 'reader.js', 'scenes.css', 'scenes.js', 'simulations.css', 'simulations.js', 'ai-labs.css', 'ai-labs.js']]
@@ -361,13 +282,17 @@ def build(root: Path = ROOT, output: Path | None = None):
     replacements.update({
         'PRINCIPAL_READING': (source / 'principal-reading.html').read_text(encoding='utf-8'),
         'TRAINING_HTML': (source / 'training.html').read_text(encoding='utf-8').replace('<!-- ADVANCED_PANE -->', (source / 'principal-lab.html').read_text(encoding='utf-8')),
-        'TRAINING_JS': chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training-core.js', 'practice-data.js', 'recall-practice.js', 'progress-transfer.js', 'learning-path.js', 'course-sync.js', 'design-scenarios.js', 'architecture-workbench.js', 'design-studio.js', 'principal-data.js', 'principal-lab.js', 'leadership-data.js', 'leadership-studio.js', 'engineering-path.js', 'growth-data.js', 'growth-path.js', 'learning-extensions.js', 'training-ui.js']),
+        'TRAINING_JS': chr(10).join((source / name).read_text(encoding='utf-8') for name in ['capstone-visuals.js', 'advanced-visuals.js', 'training-core.js', 'practice-data.js', 'recall-practice.js', 'progress-transfer.js', 'learning-path.js', 'course-sync.js', 'design-scenarios.js', 'architecture-workbench.js', 'design-studio.js', 'principal-data.js', 'principal-lab.js', 'leadership-data.js', 'leadership-studio.js', 'engineering-path.js', 'growth-data.js', 'growth-path.js', 'learning-extensions.js', 'training-ui.js']),
     })
-    replacements['STYLES'] += chr(10) + chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training.css', 'home-navigation.css', 'growth-path.css', 'engineering-path.css', 'recall-practice.css', 'principal-lab.css', 'leadership-studio.css', 'learning-path.css', 'architecture-workbench.css', 'design-studio.css'])
-    engineering_reading, engineering_data = engineering_assets(root, 'sd')
+    replacements['STYLES'] += chr(10) + chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training.css', 'capstone-visuals.css', 'advanced-visuals.css', 'home-navigation.css', 'growth-path.css', 'engineering-path.css', 'recall-practice.css', 'principal-lab.css', 'leadership-studio.css', 'learning-path.css', 'architecture-workbench.css', 'design-studio.css'])
+    engineering_reading, engineering_data = engineering_assets(root, 'sd', None if standalone else output.parent / 'downloads' / 'projects')
     replacements['ENGINEERING_READING'] = engineering_reading
-    replacements['TRAINING_JS'] = engineering_data + replacements['TRAINING_JS']
+    replacements['TRAINING_JS'] = engineering_data + replacements['TRAINING_JS'] + '\nAdvancedVisuals.mount(document);'
     rendered = (source / 'shell.html').read_text(encoding='utf-8')
+    replacements['OFFLINE_DOWNLOAD'] = '' if standalone else 'offline.html'
+    replacements['CAREER_GUIDE'] = career_guide_template(root)
+    replacements['SOURCE_DOWNLOAD'] = 'https://susuky.github.io/system-design-notes/system-design-notes-source.zip' if standalone else 'system-design-notes-source.zip'
+    replacements['SOURCE_DOWNLOAD_LABEL'] = '教材原始碼（線上）' if standalone else '教材原始碼'
     for key, value in replacements.items():
         rendered = rendered.replace('{{' + key + '}}', value)
     if re.search(r'\{\{[A-Z_]+\}\}', rendered):
@@ -390,6 +315,8 @@ def build(root: Path = ROOT, output: Path | None = None):
         raise ValueError('無效的內部連結: ' + ', '.join(broken))
     if final.resources:
         raise ValueError('必須完整離線，不可載入外部檔案')
+    if not standalone:
+        rendered = externalize_page(rendered, output)
     write_atomic(output, rendered)
     return {'chapters': len(meta), 'topics': topic_count, 'headings': sum(len(ch['topics']) for ch in meta), 'bytes': output.stat().st_size, 'path': str(output)}
 
@@ -397,9 +324,14 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--root', type=Path, default=ROOT)
     cli.add_argument('--output', type=Path)
+    cli.add_argument('--standalone', action='store_true', help='Build one self-contained HTML file')
     args = cli.parse_args()
     try:
-        result = build(args.root.resolve(), args.output)
+        root = args.root.resolve()
+        output = args.output or root / ('offline.html' if args.standalone else 'index.html')
+        result = build(root, output, standalone=args.standalone)
+        if not args.standalone:
+            result['offline'] = build(root, output.with_name('offline.html'), standalone=True)
     except (ValueError, OSError, KeyError) as error:
         cli.exit(1, str(error) + '\n')
     print(json.dumps(result, ensure_ascii=False))

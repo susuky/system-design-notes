@@ -21,6 +21,8 @@ class BuildTests(unittest.TestCase):
         for directory in ['source', 'chapters']:
             shutil.copytree(ROOT / directory, self.root / directory)
         shutil.copyfile(ROOT / 'outline.json', self.root / 'outline.json')
+        (self.root / 'docs').mkdir(exist_ok=True)
+        shutil.copyfile(ROOT / 'docs' / 'career-specializations.html', self.root / 'docs' / 'career-specializations.html')
     def tearDown(self):
         self.temp.cleanup()
     def modify(self, chapter, before, after):
@@ -30,7 +32,7 @@ class BuildTests(unittest.TestCase):
         info = builder.build(self.root)
         output = (self.root / 'index.html').read_text()
         self.assertEqual(info['chapters'], 24)
-        self.assertEqual(info['topics'], 113)
+        self.assertEqual(info['topics'], 122)  # Actual readable sections, including reference units.
         self.assertGreaterEqual(info['headings'], info['chapters'])
         for chapter in (self.root / 'chapters').glob('*.html'):
             self.assertIn(chapter.read_text(), output)

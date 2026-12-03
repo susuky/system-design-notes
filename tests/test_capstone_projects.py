@@ -4,6 +4,7 @@ from html.parser import HTMLParser
 import io
 import json
 from pathlib import Path
+from download_support import course_path, download_bytes
 import shutil
 import subprocess
 import sys
@@ -25,11 +26,11 @@ class Links(HTMLParser):
 class CapstoneProjects(unittest.TestCase):
     def extract(self,name,directory):
         parser=Links()
-        parser.feed((ROOT/"index.html").read_text(encoding="utf-8"))
+        parser.feed(course_path(ROOT).read_text(encoding="utf-8"))
         link=parser.links[name]
         prefix="data:application/zip;base64,"
-        self.assertTrue(link.startswith(prefix))
-        with zipfile.ZipFile(io.BytesIO(base64.b64decode(link[len(prefix):]))) as archive:
+        self.assertTrue(link.startswith((prefix, 'downloads/projects/')))
+        with zipfile.ZipFile(io.BytesIO(download_bytes(link))) as archive:
             archive.extractall(directory)
         project=Path(directory)/("capstone-"+name)
         self.assertTrue((project/"metadata.json").exists())

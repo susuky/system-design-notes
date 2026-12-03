@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+from download_support import course_path, download_bytes
 import shutil
 import subprocess
 import sys
@@ -35,11 +36,11 @@ class PostTrainingDownloadTests(unittest.TestCase):
 
     def test_download_learner_and_full_cpu_study(self):
         parser = Download()
-        parser.feed((ROOT / 'index.html').read_text(encoding='utf-8'))
+        parser.feed(course_path(ROOT).read_text(encoding='utf-8'))
         prefix = 'data:application/zip;base64,'
-        self.assertTrue(parser.href and parser.href.startswith(prefix), 'Rebuild index.html before testing downloads')
+        self.assertTrue(parser.href and parser.href.startswith((prefix, 'downloads/projects/')), 'Rebuild index.html before testing downloads')
         with tempfile.TemporaryDirectory() as directory:
-            with zipfile.ZipFile(io.BytesIO(base64.b64decode(parser.href[len(prefix):]))) as package:
+            with zipfile.ZipFile(io.BytesIO(download_bytes(parser.href))) as package:
                 package.extractall(directory)
             project = Path(directory) / 'capstone-post-training'
             def run(*args, expected=0):
