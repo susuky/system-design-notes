@@ -110,7 +110,7 @@ COMMIT;</code></pre>
 <p>PACELC 把正常運作的成本也納入：發生分割（P）時取捨可用性（A）與一致性（C）；其餘情況（E）則取捨延遲（L）與一致性（C）。跨區域同步複寫可能讓寫入的確認時間增加一次跨區網路往返；非同步複寫可提早確認，但遠端副本可能尚未看到剛才的寫入。</p>
 <table><caption>依操作選擇承諾，而非替整個產品貼標籤</caption><thead><tr><th>操作</th><th>分割時的選擇</th><th>正常時的選擇</th></tr></thead><tbody><tr><td>扣款、庫存保留</td><td>等待權威分區確認；無法確認就不承諾成功</td><td>同步協調，承擔延遲</td></tr><tr><td>商品瀏覽、公開熱門榜</td><td>允許讀取本地舊副本，標示資料時間</td><td>本地讀取優先，訂出可接受的資料延遲</td></tr></tbody></table>
 <div class="exercise"><p>兩個區域 A、B 往返延遲 80 ms。A 的使用者剛把庫存由 1 改為 0，B 隨後收到購買請求。若 A、B 斷線，B 應立即接受購買嗎？連線正常時，若每次寫入都要等 B 確認，最少額外等待多久？</p><details><summary>看推導</summary><p>若要禁止超賣，B 必須取得權威庫存的確認，無法取得時就等待或拒絕。正常時假設一次同步確認往返、忽略其他處理時間，額外約 80 ms；非同步確認則可降低延遲，但 B 可能暫時讀到舊值。商品展示可以允許舊值，購買提交仍要遵守庫存不變量。實務上還要測量 p99、故障期間成功率及複寫落後時間。</p></details></div>
-<p class="lesson-sources"><a href="https://doi.org/10.1145/564585.564601">Gilbert 與 Lynch：CAP 定理（2002）</a> · <a href="https://doi.org/10.1109/MC.2012.33">Abadi：PACELC（2012）</a></p>
+<p class="lesson-sources"><a href="https://groups.csail.mit.edu/tds/papers/Gilbert/Brewer6.pdf">Gilbert 與 Lynch：CAP 原文 PDF</a>（<a href="https://doi.org/10.1145/564585.564601">2002 DOI</a>） · <a href="https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf">Abadi：PACELC 作者 PDF</a>（<a href="https://doi.org/10.1109/MC.2012.33">2012 DOI</a>）</p>
 </section>
 
 <section class="lesson-unit" data-lesson="c09-vector-clocks"><h3 id="c09-vector-clocks">兩個離線編輯，誰先誰後</h3>

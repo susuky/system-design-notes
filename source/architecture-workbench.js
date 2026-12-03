@@ -47,7 +47,7 @@ function validate(state){
  for(const n of state.nodes){
   if(!n.id||ids.has(n.id))return'節點 ID 必須唯一。';ids.add(n.id);
   if(!types[n.type])return'請選擇有效的節點種類。';
-  for(const key of ['capacity','replicas','domains','latency'])if(!Number.isFinite(Number(n[key]))||Number(n[key])< (key==='latency'?0:1))return n.label+' 的 '+key+' 需填有效正數。';
+  for(const key of ['capacity','replicas','domains','latency'])if(!Number.isFinite(Number(n[key]))||(key==='capacity'?Number(n[key])<=0:Number(n[key])<(key==='latency'?0:1)))return n.label+' 的 '+key+' 需填有效正數。';
   if(n.capacity>10000000||n.replicas>2048||n.domains>64||n.latency>10000)return n.label+' 的數值超出工作台範圍。';
   if(!Number.isInteger(Number(n.replicas))||!Number.isInteger(Number(n.domains))||n.domains>n.replicas)return n.label+' 的副本數與故障域數量都必須是整數，而且故障域不能多於副本數。';
  }
@@ -178,20 +178,79 @@ function analyze(state,id){
  return{valid:true,rateUnit:s.unit,quantityUnit:quantity(id),passed:checks.every(c=>c.pass),score:checks.filter(c=>c.pass).length/checks.length,checks,run,capacity:throughput(state,id),lesson:s.lesson};
 }
 
+
+const challengeCount=12;
+function challengeFor(id,round=0){
+ if(!specs[id])throw new Error('未知的設計情境。');
+ const index=Number.isInteger(Number(round))&&Number(round)>=0?Number(round)%challengeCount:0,level=Math.floor(index/3),kind=index%3,s=spec(id);
+ const demand=1.25+level*.25,capacity=.9-level*.1,duration=20+level*10;
+ const templates=[
+  {kind:'growth',title:'流量增加 '+Math.round((demand-1)*100)+'%',demandFactor:demand,capacityFactor:1,duration:0,brief:'產品把同時服務的工作量提高 '+Math.round((demand-1)*100)+'%。正常與尖峰流量都增加，原有完成率、等待時間與資料正確性門檻維持不變。',question:'新增流量會先壓滿哪個節點？比較擴副本、減少單次工作量或改變產品承諾的代價。'},
+  {kind:'capacity',title:types[s.sink]+' 容量降至 '+Math.round(capacity*100)+'%',demandFactor:1,capacityFactor:capacity,duration:0,brief:'新工作負載的量測顯示，每個 '+types[s.sink]+' 副本只能達到原估算的 '+Math.round(capacity*100)+'%。到達率與故障條件不變，請用這個量測結果重算設計。',question:'哪個量測推翻了原先的容量假設？寫出最小修改、比較基準與下一次量測方法。'},
+  {kind:'recovery',title:'區域故障延長至 '+duration+' 秒',demandFactor:1,capacityFactor:1,duration,brief:'尖峰期間，第 60 秒起有一個區域失效，持續 '+duration+' 秒。剩下的資源須承受完整尖峰，所有已接受工作都要在第 120 秒前處理完。',question:'故障時間拉長後，拒絕、排隊與恢復各付出什麼代價？提出放量及回退門檻。'}
+ ];
+ return Object.assign({id:id+'-'+index,round:index,total:challengeCount},templates[kind]);
+}
+function architectureCopy(state){
+ return clone({nodes:state.nodes,edges:state.edges,policies:state.policies,contracts:state.contracts,decisions:state.decisions||'',queueLimit:state.queueLimit,rps:state.rps,events:state.events,workloadVersion:2,assisted:!!state.assisted,assistedOn:state.assistedOn||null});
+}
+function compactResult(r){
+ if(!r.valid)return {valid:false,error:r.error,passed:false,score:0};
+ return {valid:true,passed:r.passed,score:r.score,completed:r.run.completed,offered:r.run.offered,rejected:r.run.rejected,lost:r.run.lost,duplicates:r.run.duplicates,oldest:r.run.oldest,remaining:r.run.remaining,peakBacklog:r.run.peakBacklog,failures:r.checks.filter(c=>!c.pass).map(c=>({id:c.id,label:c.label,detail:c.detail,fix:c.fix}))};
+}
+function assessChallenge(state,id,round=0){
+ const variant=challengeFor(id,round),base=architectureCopy(state);
+ base.rps=spec(id).rps;base.events=defaultEvents(id);
+ const baseline=analyze(base,id),changed=clone(base);
+ if(!baseline.valid)return {valid:false,error:baseline.error,passed:false,score:0,assessment:'transfer',variant};
+ changed.rps*=variant.demandFactor;
+ for(const n of changed.nodes){
+  if(n.type==='client')n.capacity=Math.max(Number(n.capacity),changed.rps*spec(id).peak*2);
+  if(n.type===spec(id).sink)n.capacity*=variant.capacityFactor;
+ }
+ if(variant.kind==='recovery'){
+  changed.events=changed.events.filter(e=>e.type!=='region'&&!(e.type==='peak'&&e.time>=60));
+  changed.events.push({time:60,duration:variant.duration,type:'region',target:spec(id).faultTarget||''});
+  if(spec(id).peak>1)changed.events.push({time:60,duration:variant.duration,type:'peak',target:''});
+ }
+ const evaluation=analyze(changed,id);
+ if(!evaluation.valid)return Object.assign({},evaluation,{assessment:'transfer',variant});
+ const first=evaluation.run.frames.find((f,i)=>f.lost>(i?evaluation.run.frames[i-1].lost:0)||f.rejected>(i?evaluation.run.frames[i-1].rejected:0)||f.duplicates>(i?evaluation.run.frames[i-1].duplicates:0)||f.oldest>10);
+ return Object.assign({},evaluation,{assessment:'transfer',variant,baseline:compactResult(baseline),changed:compactResult(evaluation),firstFailure:first?{time:first.time,events:first.events.slice(),incoming:first.incoming,capacity:first.capacity,backlog:first.backlog,oldest:first.oldest}:null,newFailures:evaluation.checks.filter(c=>!c.pass&&baseline.checks.some(b=>b.id===c.id&&b.pass)).map(c=>c.id)});
+}
+function challengeProgress(state){
+ const attempts=Array.isArray(state&&state.challengeHistory)?state.challengeHistory:[];
+ return {total:challengeCount,attempted:attempts.length,passed:attempts.filter(x=>x.changed&&x.changed.passed).length,independent:attempts.filter(x=>x.changed&&x.changed.passed&&!x.assisted).length,withRationale:attempts.filter(x=>x.answers&&String(x.answers.decision||'').trim()&&String(x.answers.evidence||'').trim()).length,latest:attempts.reduce((n,x)=>Math.max(n,x.at||0),0),attempts:attempts.map(x=>({id:x.variant.id,round:x.variant.round,kind:x.variant.kind,passed:!!x.changed.passed,assisted:!!x.assisted,at:x.at}))};
+}
+function exportChallenge(state,id){
+ const c=state.challenge||{},r=c.result;
+ let text='# '+spec(id).title+'：需求變動評審\n\n'+challengeFor(id,c.round).brief+'\n\n';
+ if(r){text+='## 同一設計的兩次驗收\n\n| 指標 | 原題 | 新需求 |\n|---|---:|---:|\n';
+ for(const [key,label] of [['completed','完成工作'],['offered','到達工作'],['rejected','明確拒絕'],['lost','遺失'],['oldest','最老等待（秒）'],['remaining','未完成']])text+='| '+label+' | '+rate(r.baseline[key])+' | '+rate(r.changed[key])+' |\n';
+ text+='\n本輪：'+(r.changed.passed?'數值通過':'需修改')+'；'+(r.assisted?'曾看參考架構':'自行設計')+'。\n';
+ if(r.firstFailure)text+='\n第一個反例在第 '+r.firstFailure.time+' 秒：到達 '+rate(r.firstFailure.incoming)+'，容量 '+rate(r.firstFailure.capacity)+' '+spec(id).unit+'。\n';
+ text+='\n'+r.changed.failures.map(f=>'- '+f.label+'：'+f.detail+'。'+f.fix).join('\n')+'\n';}
+ for(const [key,label] of [['decision','改動與取捨'],['evidence','實測、放量與回退']])text+='\n## '+label+'\n\n'+String((c.answers||{})[key]||'尚未填寫。')+'\n';
+ const fence=String.fromCharCode(96).repeat(3);
+ text+='\n## 可重現設計\n\n'+fence+'json\n'+JSON.stringify({scenario:id,variant:challengeFor(id,c.round),architecture:architectureCopy(state)},null,2)+'\n'+fence+'\n';
+ return text;
+}
+
 function mount(container,options={}){
  const doc=container.ownerDocument,win=doc.defaultView,id=options.scenario||'redirect';let state=options.state&&Array.isArray(options.state.nodes)?clone(options.state):initial(id),tab='graph',result=null,frame=0,timer=null;
  const migrated=state.workloadVersion!==2;if(migrated){state.rps=spec(id).rps;state.workloadVersion=2;state.rateUnit=spec(id).unit;state.quantityUnit=quantity(id);state.updatedAt=Date.now();delete state.result;if(options.onChange)options.onChange(clone(state));}
  for(const n of state.nodes)n.capacityUnit=nodeUnit(n,id);state.rateUnit=spec(id).unit;state.quantityUnit=quantity(id);
  state.policies=Object.assign({durable:false,idempotent:false,backpressure:false,authorization:false,quorum:false},state.policies);state.contracts=Object.assign({api:'{}',data:'{}'},state.contracts);
+ state.challenge=state.challenge||{round:0,answers:{}};state.challenge.round=challengeFor(id,state.challenge.round).round;state.challenge.answers=state.challenge.answers||{};
  state.reviews=state.reviews||{};state.events=state.events||initial(id).events;if(state.result)result=analyze(state,id);
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const opts=(dict,value)=>Object.entries(dict).map(([k,v])=>'<option value="'+esc(k)+'"'+(k===value?' selected':'')+'>'+esc(v)+'</option>').join('');
- function save(invalidate=true){for(const n of state.nodes)n.capacityUnit=nodeUnit(n,id);state.updatedAt=Date.now();if(invalidate){result=null;delete state.result;}if(options.onChange)options.onChange(clone(state));const el=container.querySelector('[data-aw-save]');if(el)el.textContent='草稿已更新';}
+ function save(invalidate=true){for(const n of state.nodes)n.capacityUnit=nodeUnit(n,id);state.updatedAt=Date.now();if(invalidate){result=null;delete state.result;state.challenge.result=null;renderChallenge();}if(options.onChange)options.onChange(clone(state));const el=container.querySelector('[data-aw-save]');if(el)el.textContent='草稿已更新';}
  function stop(){if(timer)win.clearInterval(timer);timer=null;}
  function render(){
   stop();container.className='architecture-workbench';
   container.innerHTML='<div class="aw-heading"><div><h3>自己畫架構，讓故障走一遍</h3><p>'+esc(spec(id).title)+' · 題面 '+rate(spec(id).rps)+' → '+rate(spec(id).rps*spec(id).peak)+' '+esc(spec(id).unit)+'</p></div><span data-aw-save role="status">草稿已保存</span></div>'+
-   '<nav class="aw-tabs" aria-label="架構工作台"><button type="button" data-aw-tab="graph">架構</button><button type="button" data-aw-tab="contract">API 與資料</button><button type="button" data-aw-tab="run">故障演練</button></nav>'+
+   '<nav class="aw-tabs" aria-label="架構工作台"><button type="button" data-aw-tab="graph">架構</button><button type="button" data-aw-tab="contract">API 與資料</button><button type="button" data-aw-tab="run">故障演練</button><button type="button" data-aw-tab="challenge">需求變動</button></nav>'+
    '<section data-aw-pane="graph"><details class="aw-diagram-wrap" open><summary>目前資料流</summary><div class="aw-diagram"></div></details>'+
    '<div class="aw-node-list">'+state.nodes.map(n=>'<details class="aw-node"><summary>'+esc(n.label)+' <span>'+esc(n.id)+' · '+n.replicas+' 副本 / '+n.domains+' 故障域</span></summary><div class="aw-fields">'+
    '<label>名稱<input data-aw-node="'+esc(n.id)+'" data-field="label" value="'+esc(n.label)+'" maxlength="60"></label>'+
@@ -216,9 +275,22 @@ function mount(container,options={}){
    '<details><summary>演練怎麼計算</summary><p>系統每秒會依事件動態調整各副本的可用容量，再沿著你畫的有向圖分配流量。每份工作都必須經過所有必要服務，而節點的總容量會由所有進入路徑共同分享。佇列採用先進先出（FIFO）處理；一旦滿載，就會依照背壓設定選擇直接拒絕或遺失。沒有經過佇列的路徑，則直接使用當秒剩餘容量。如果是暫存佇列，工作會平均分散在各副本記憶體裡，當某個副本停機就會弄丟它手上的那一份；換成持久佇列才能確保已接受的工作可恢復。</p><p>每個節點代表一組同類副本，所有副本會平均分散在不同故障域。發生「區域失效」或「網路隔離」事件時，會直接少掉最大的一個單一故障域；「單一副本停止」只會減少一個副本；「消費者延遲」事件則會把 worker、檢索或模型節點的容量降為 '+Math.round((spec(id).lagFactor||.2)*100)+'%。「尖峰流量」事件會套用題面規定的 '+spec(id).peak+' 倍負載。「重送」事件會讓 10% 的操作重新送達，實際進佇列排隊並消耗處理容量；只有在操作具備寫入副作用卻沒做去重時，才會計入重複效果。圖上的容量預設值都可以直接替換成你的實測數據。</p></details>'+
    '<h4>事件序列 · 120 秒</h4><div class="aw-events">'+state.events.map((e,i)=>'<div class="aw-event"><label>第幾秒<input aria-label="事件 '+(i+1)+' 開始秒數" type="number" min="0" max="119" data-aw-event="'+i+'" data-field="time" value="'+e.time+'"></label><label>持續秒數<input type="number" min="1" max="120" data-aw-event="'+i+'" data-field="duration" value="'+e.duration+'"></label><label>事件<select data-aw-event="'+i+'" data-field="type">'+opts(faults,e.type)+'</select></label><label>影響節點<select data-aw-event="'+i+'" data-field="target"><option value="">依事件影響整體</option>'+state.nodes.map(n=>'<option value="'+esc(n.id)+'"'+(e.target===n.id?' selected':'')+'>'+esc(n.label)+'</option>').join('')+'</select></label><button type="button" data-aw-remove-event="'+i+'" aria-label="移除事件 '+(i+1)+'">移除</button></div>').join('')+'</div><button type="button" data-aw-add-event>新增事件</button>'+
    '<div class="aw-run-actions"><button type="button" class="button" data-aw-run>執行 120 秒演練</button><button type="button" data-aw-export>匯出架構與結果</button></div><div data-aw-results aria-live="polite"></div></section>'+
+
+   '<section data-aw-pane="challenge" hidden><label class="aw-challenge-picker">需求變動<select data-aw-challenge-index>'+Array.from({length:challengeCount},(_,round)=>{const v=challengeFor(id,round);return '<option value="'+round+'"'+(round===state.challenge.round?' selected':'')+'>'+(round+1)+' / '+challengeCount+' · '+esc(v.title)+'</option>';}).join('')+'</select></label><p class="aw-challenge-brief">'+esc(challengeFor(id,state.challenge.round).brief)+'</p><div class="aw-run-actions"><button type="button" class="button" data-aw-challenge-run>測試新需求</button><button type="button" data-aw-challenge-export>匯出這輪評審</button></div><div data-aw-challenge-results aria-live="polite"></div><details class="aw-challenge-review"><summary>回答評審追問</summary><p>'+esc(challengeFor(id,state.challenge.round).question)+'</p><label>改動與取捨<textarea data-aw-challenge-answer="decision" rows="3" placeholder="比較兩個可行方案，說明選擇與放棄的條件。">'+esc(state.challenge.answers.decision||'')+'</textarea></label><label>實測、放量與回退<textarea data-aw-challenge-answer="evidence" rows="3" placeholder="寫出負載、指標、成功門檻、負責人與回退步驟。">'+esc(state.challenge.answers.evidence||'')+'</textarea></label></details></section>'+
+
    '<button type="button" data-aw-reset>重設架構</button><details class="aw-reference"><summary>參考架構</summary><p>先猜看看哪個節點會在故障時成為瓶頸，再把你的設計拿來跟這份具備容錯能力的參考架構比較。</p><button type="button" data-aw-reference>套用參考架構</button></details>';
-  bind();show(tab);diagram();if(result)renderResult();
+  bind();show(tab);diagram();if(result)renderResult();renderChallenge();
  }
+
+ function renderChallenge(){
+  const host=container.querySelector('[data-aw-challenge-results]'),r=state.challenge.result;
+  if(!host)return;
+  if(!r){host.innerHTML='<p class="aw-challenge-pending">沿用目前架構與契約，用固定的流量和故障事件比較原題與新需求。</p>';return;}
+  host.innerHTML='<div class="aw-verdict '+(r.changed.passed?'is-pass':'is-revise')+'"><strong>'+(r.changed.passed?'新需求數值通過':'新需求需要修改')+'</strong><span>'+(r.assisted?'曾看參考架構':'自行設計')+'</span></div><div class="aw-challenge-table"><table><caption>同一設計的兩次驗收</caption><thead><tr><th>指標</th><th>原題</th><th>新需求</th></tr></thead><tbody>'+[['completed','完成工作'],['offered','到達工作'],['rejected','明確拒絕'],['lost','遺失'],['oldest','最老等待（秒）'],['remaining','未完成']].map(([key,label])=>'<tr><th scope="row">'+label+'</th><td>'+rate(r.baseline[key])+'</td><td>'+rate(r.changed[key])+'</td></tr>').join('')+'</tbody></table></div>'+
+   (r.firstFailure?'<p class="aw-counterexample">第 '+r.firstFailure.time+' 秒出現反例：'+esc(r.firstFailure.events.join('、')||'持續負載')+'。到達 '+rate(r.firstFailure.incoming)+'、容量 '+rate(r.firstFailure.capacity)+' '+esc(spec(id).unit)+'，積壓 '+rate(r.firstFailure.backlog)+' '+quantity(id)+'。</p>':'')+
+   (r.changed.failures.length?'<ul class="aw-checks">'+r.changed.failures.map(f=>'<li class="is-revise"><strong>'+esc(f.label)+'</strong><p>'+esc(f.detail)+'</p><p>'+esc(f.fix)+'</p></li>').join('')+'</ul>':'<p>目前配置已通過這個變式；打開評審追問，說明為了這份餘裕付出的成本。</p>');
+ }
+
  function show(next){tab=next;container.querySelectorAll('[data-aw-pane]').forEach(p=>p.hidden=p.dataset.awPane!==tab);container.querySelectorAll('[data-aw-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.awTab===tab)));}
  function diagram(){
   const host=container.querySelector('.aw-diagram');if(!host)return;
@@ -260,6 +332,16 @@ function mount(container,options={}){
  }
  function invalidated(){stop();save();const host=container.querySelector('[data-aw-results]');if(host)host.innerHTML='<p role="status">設計已更新，請重新執行演練查看最新結果。</p>';}
  function bind(){
+  container.querySelector('[data-aw-challenge-index]').onchange=e=>{state.challenge={round:Number(e.target.value),answers:{}};save(false);render();};
+  container.querySelectorAll('[data-aw-challenge-answer]').forEach(el=>el.oninput=()=>{state.challenge.answers[el.dataset.awChallengeAnswer]=el.value;if(state.challenge.result){state.challenge.result.answers=clone(state.challenge.answers);for(const item of state.challengeHistory||[])if(item.variant.round===state.challenge.round)item.answers=clone(state.challenge.answers);}save(false);});
+  container.querySelector('[data-aw-challenge-run]').onclick=()=>{
+   const evaluation=assessChallenge(state,id,state.challenge.round),host=container.querySelector('[data-aw-challenge-results]');
+   if(!evaluation.valid){state.challenge.result=null;save(false);host.innerHTML='<p role="alert">'+esc(evaluation.error)+'</p>';return;}
+   const record={variant:evaluation.variant,at:Date.now(),assisted:!!state.assisted,baseline:evaluation.baseline,changed:evaluation.changed,firstFailure:evaluation.firstFailure,newFailures:evaluation.newFailures,design:architectureCopy(state),answers:clone(state.challenge.answers)};
+   state.challenge.result=record;state.challengeHistory=(state.challengeHistory||[]).filter(x=>x.variant.round!==record.variant.round);state.challengeHistory.push(record);save(false);renderChallenge();if(options.onAttempt)options.onAttempt(evaluation,state);
+  };
+  container.querySelector('[data-aw-challenge-export]').onclick=()=>{const blob=new win.Blob([exportChallenge(state,id)],{type:'text/markdown;charset=utf-8'}),url=win.URL.createObjectURL(blob),a=doc.createElement('a');a.href=url;a.download='architecture-review-'+id+'-'+(state.challenge.round+1)+'.md';a.click();win.setTimeout(()=>win.URL.revokeObjectURL(url),1000);};
+
   container.querySelectorAll('[data-aw-tab]').forEach(b=>b.onclick=()=>show(b.dataset.awTab));
   container.querySelectorAll('[data-aw-node]').forEach(el=>el.addEventListener('change',()=>{const n=state.nodes.find(n=>n.id===el.dataset.awNode),key=el.dataset.field;n[key]=['label','type'].includes(key)?el.value:Number(el.value);invalidated();diagram();}));
   container.querySelectorAll('[data-aw-remove-node]').forEach(b=>b.onclick=()=>{state.nodes=state.nodes.filter(n=>n.id!==b.dataset.awRemoveNode);state.edges=state.edges.filter(e=>e.from!==b.dataset.awRemoveNode&&e.to!==b.dataset.awRemoveNode);state.events.forEach(e=>{if(e.target===b.dataset.awRemoveNode)e.target='';});save();render();});
@@ -275,12 +357,12 @@ function mount(container,options={}){
   container.querySelectorAll('[data-aw-remove-event]').forEach(b=>b.onclick=()=>{state.events.splice(Number(b.dataset.awRemoveEvent),1);save();render();});
   container.querySelector('[data-aw-add-event]').onclick=()=>{if(state.events.length>=20)return;state.events.push({time:10,duration:10,type:'peak',target:''});save();render();};
   container.querySelector('[data-aw-run]').onclick=()=>{stop();result=analyze(state,id);frame=0;state.result=result.valid?{passed:result.passed,score:result.score,checks:result.checks,summary:{completed:result.run.completed,offered:result.run.offered,lost:result.run.lost,duplicates:result.run.duplicates},at:Date.now()}:null;save(false);renderResult();if(options.onAttempt)options.onAttempt(result,state);};
-  container.querySelector('[data-aw-reset]').onclick=()=>{const assisted=state.assisted&&state.assistedOn===day();state=initial(id);state.assisted=assisted;state.assistedOn=assisted?day():null;result=null;save();render();};
-  container.querySelector('[data-aw-reference]').onclick=()=>{state=initial(id,true);result=null;save();render();};
+  container.querySelector('[data-aw-reset]').onclick=()=>{const assisted=state.assisted&&state.assistedOn===day();const history=state.challengeHistory||[];state=initial(id);state.challenge={round:0,answers:{}};state.challengeHistory=history;state.assisted=assisted;state.assistedOn=assisted?day():null;result=null;save();render();};
+  container.querySelector('[data-aw-reference]').onclick=()=>{const history=state.challengeHistory||[];state=initial(id,true);state.challenge={round:0,answers:{}};state.challengeHistory=history;result=null;save();render();};
   container.querySelector('[data-aw-export]').onclick=()=>{const report={scenario:id,workload:{rateUnit:spec(id).unit,quantityUnit:quantity(id),normal:spec(id).rps,peak:spec(id).rps*spec(id).peak,current:state.rps,basis:spec(id).basis},architecture:state,evaluation:analyze(state,id)},blob=new win.Blob([JSON.stringify(report,null,2)],{type:'application/json'}),url=win.URL.createObjectURL(blob),a=doc.createElement('a');a.href=url;a.download='architecture-'+id+'.json';a.click();win.setTimeout(()=>win.URL.revokeObjectURL(url),1000);};
  }
  render();win.addEventListener('resize',diagram);
  return{snapshot:()=>clone(state),destroy(){stop();win.removeEventListener('resize',diagram);}};
 }
-return{types,faults,specs,initial,validate,reachable,capacityAt,throughput,simulate,analyze,mount};
+return{types,faults,specs,initial,validate,reachable,capacityAt,throughput,simulate,analyze,mount,challengeCount,challengeFor,assessChallenge,challengeProgress,exportChallenge};
 });

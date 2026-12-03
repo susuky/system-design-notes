@@ -19,7 +19,8 @@
     "python evaluate.py --module learner --seed 17 --report result.json",
     "python train.py --module learner --steps 60 --output runs/first",
     "python distributed.py --module learner --world 2 --report runs/ddp.json",
-    "python test_cuda.py"
+    "python test_cuda.py",
+    "python gpu_benchmark.py --device cpu --module eager --trace runs/cpu-trace.json --report runs/cpu-profile.json"
   ],
   "references": [
     {
@@ -45,6 +46,26 @@
     {
       "title": "NVIDIA NVRTC",
       "url": "https://docs.nvidia.com/cuda/nvrtc/index.html"
+    },
+    {
+      "title": "PyTorch Benchmark",
+      "url": "https://docs.pytorch.org/tutorials/recipes/recipes/benchmark.html"
+    },
+    {
+      "title": "PyTorch Profiler",
+      "url": "https://docs.pytorch.org/tutorials/recipes/recipes/profiler_recipe.html"
+    },
+    {
+      "title": "Stanford CS336 Systems",
+      "url": "https://cs336.stanford.edu/"
+    },
+    {
+      "title": "PyTorch CUDA events",
+      "url": "https://docs.pytorch.org/docs/stable/generated/torch.cuda.Event.html"
+    },
+    {
+      "title": "NVIDIA Nsight Systems",
+      "url": "https://docs.nvidia.com/nsight-systems/UserGuide/index.html"
     }
   ],
   "exercises": [
@@ -160,11 +181,12 @@
     {
       "id": "gpu",
       "title": "量 GPU 路徑的收益",
-      "deliverable": "kernel.py、數值測試與 latency 報告",
+      "deliverable": "kernel_cuda_learner.py 或 kernel_learner.py、數值測試、latency 與 trace 分析",
       "criteria": [
         "strided 記憶體佈局、非 2 的次方寬度與極端大 logits 全數通過測試",
-        "固定 shape、dtype 與硬體環境比較中位數耗時",
-        "明確點出加速收益在什麼樣的負載條件下會消失"
+        "固定 shape、stride、dtype 與硬體，比較中位數、IQR 與測量次數",
+        "明確點出加速收益在什麼樣的負載條件下會消失",
+        "記錄實際捕獲的事件類型，用 candidate／native 區段與 CUDA event 解釋一次效能差異"
       ],
       "reviewChallenges": [
         {

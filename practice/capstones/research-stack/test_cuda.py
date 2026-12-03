@@ -8,7 +8,9 @@ class CudaKernelTests(unittest.TestCase):
         torch.manual_seed(23)
         for columns in (1,31,129,1003,4096):
             for scale in (0.,1.,100.):
-                x=torch.randn(7,columns*2,device="cuda")[:,::2]*scale
+                x=torch.randn(7,columns*2,device="cuda").mul_(scale)[:,::2]
+                self.assertEqual(x.stride(-1),2)
+                self.assertFalse(x.is_contiguous())
                 actual=run_kernel(x,"softmax_reference.cu")
                 torch.testing.assert_close(actual,x.softmax(dim=-1),atol=3e-6,rtol=2e-5)
                 torch.testing.assert_close(actual.sum(-1),torch.ones(7,device="cuda"),atol=3e-6,rtol=2e-5)

@@ -107,7 +107,7 @@ python train.py --module learner --steps 30 --device cuda --output runs/cuda
 python gpu_benchmark.py --module eager --report runs/eager.json
 ```
 
-eager 版本只用 `max`、`exp`、`sum` 與除法組出 softmax，拿來跟 `torch.softmax` 比較在不規則形狀、strided tensor 與超大 logits 輸入下的表現。GPU event 計時會先把 warm up 跑過一遍，最後報告中位數耗時與加速比（speedup）。
+eager 版本只用 `max`、`exp`、`sum` 與除法組出 softmax，拿來跟 `torch.softmax` 比較在不規則形狀、strided tensor 與超大 logits 輸入下的表現。同步計時會先暖機，再比較三組 shape 的中位數耗時、IQR 與加速比（speedup）。
 
 在 Windows 環境上，可以直接透過 PyTorch CUDA 或 CUDA Toolkit 內附的 NVRTC 現場編譯本專案的 CUDA C 原始碼：
 
@@ -130,6 +130,47 @@ python gpu_benchmark.py --module kernel_reference --report runs/reference-kernel
 ```
 
 先確保 `columns = 1, 31, 129, 1003` 的數值驗算全部過關，再去跑 `2048 × 1003` 的速度比較。一旦列長超過晶片上高速暫存的工作集容量，就得考慮切塊處理，或是乾脆改回框架內建實作。要採用哪條路徑，結論一定要連著 shape、dtype、硬體型號與實際 latency 一起交代。背景觀念可看 [Triton fused softmax](https://triton-lang.org/main/getting-started/tutorials/02-fused-softmax.html)。
+
+### 8.1．用 trace 找到下一個值得改的地方
+
+先在 CPU 跑通量測流程，接著把同一組輸入搬到 GPU：
+
+```powershell
+python gpu_benchmark.py --device cpu --module eager --shapes 17x31 17x1003 2048x1003 --trace runs/cpu-trace.json --report runs/cpu-profile.json
+python gpu_benchmark.py --device cuda --module eager --trace runs/eager-trace.json --report runs/eager.json
+python gpu_benchmark.py --device cuda --module kernel_cuda --layout strided --trace runs/cuda-trace.json --report runs/cuda-profile.json
+python test_gpu_benchmark.py
+```
+
+數值檢查先覆蓋 1、31、129、1003 欄的均勻、小幅與極端 logits，再驗證這次指定的每一組 benchmark shape。strided 案例保留欄 stride=2，讓 kernel 真正讀取隔一格的資料。錯誤實作會停在數值回饋，修好後才比較速度。
+
+報告的 `metrics.cases` 列出每個 shape 的中位數、四分位距（IQR）、測量次數與每個測量區塊的呼叫數。PyTorch `Timer.blocked_autorange` 會暖機，固定執行緒數，同步完成整個區塊後再除以呼叫次數；時間包含 Python 提交成本。測量少於四次時，IQR 為 `null`；把 `--min-run-time` 提高到 1 秒再看變異。切換 `--layout strided`、`--shapes` 或 `--threads`，檢查採用條件。
+
+CUDA 報告另有 `cuda_events`：在目前 stream 前後各記一個 event，同步完成後取 20 次中位數與 IQR。這段時間包含運算及兩個 event 之間的等待空檔；要拆出每個 kernel 的執行與主機提交延遲，再看 GPU 時間線。
+
+將 trace JSON 載入 `chrome://tracing`，搜尋 `candidate/17x31/contiguous` 和 `native/17x31/contiguous`。每組各跑三次；strided 輸入的標籤尾端也會改。旁邊的同名 TXT 提供依 shape 分組的運算子表。先看報告的 `profile.activities` 與 `cuda_kernel_events`：前者列出實際捕獲的類型，後者是 GPU kernel 事件數；`requested_activities` 保留此次要求的設定。
+
+| 從 trace 看什麼 | 要回答的問題 | 下一個實驗 |
+| --- | --- | --- |
+| CPU 的 candidate／native 區段與子運算 | eager 是否依序呼叫 max、sub、exp、sum、div？ | 同一輸入比較 fused kernel 的呼叫與中間 tensor |
+| GPU 時間線上的 kernel 與空檔 | GPU 在計算、等待 launch，還是等待同步？ | 小矩陣和大矩陣各跑一輪 |
+| `aten::contiguous`、`clone`、`copy_` | strided 輸入在哪條路徑多出拷貝？ | 同樣 shape 比較 contiguous／strided |
+| 中位數、IQR 與測量次數 | 改善是否大於測量變異？主要流量是否受益？ | 換 seed 重跑，依實際 shape 分布選路徑 |
+
+若 `cuda_kernel_events=0`，先用 CPU 區段找出呼叫與拷貝，再用 Nsight Systems 收集 GPU 時間線。Windows 在系統管理員 PowerShell 執行下列命令；`python` 使用已安裝 CUDA 版 PyTorch 的環境：
+
+```powershell
+$nsys = (Get-ChildItem "C:\Program Files\NVIDIA Corporation\Nsight Systems*\target-windows-x64\nsys.exe" | Select-Object -Last 1).FullName
+& $nsys profile --trace=cuda,nvtx --sample=none --output=runs/softmax-nsys python gpu_benchmark.py --device cuda --module kernel_cuda --layout strided --report runs/nsys-run.json
+```
+
+Linux 可直接以 `nsys profile` 開頭使用相同參數。用 Nsight Systems 開啟 `runs/softmax-nsys.nsys-rep`，在 NVTX 列搜尋 candidate／native 與 shape，展開 CUDA API 和 GPU stream，將一次 launch 對到它發出的 kernel。這些 NVTX 區段涵蓋該組 benchmark 的暖機、校準與量測。效能決策引用前面獨立執行的 benchmark；profiler run 用來追蹤時間花在哪裡。
+
+**先預測：** 大矩陣的 fused softmax 較快，小矩陣卻較慢。你會先改 reduction，還是先看 launch／Python 開銷？把理由寫進 `report.md`，再用兩組 shape 找證據。GPU 時間線若主要是運算之間的空檔，下一輪比較減少呼叫；若單個 kernel 長時間占住 GPU，再研究記憶體訪問與 reduction。記錄觀察到的欄位、數字與下一個單變因實驗。
+
+CPU 練習輸出 `stage=profiling`；CUDA 實測輸出 `stage=kernel`。參考實作保留 `implementation=reference`；自己的 kernel 以 `kernel_cuda_learner` 或 `kernel_learner` 執行，產生學員實作報告。
+
+量測方法可對照 [PyTorch Benchmark](https://docs.pytorch.org/tutorials/recipes/recipes/benchmark.html) 與 [CUDA events](https://docs.pytorch.org/docs/stable/generated/torch.cuda.Event.html)；trace 的標籤與運算子見 [PyTorch Profiler](https://docs.pytorch.org/tutorials/recipes/recipes/profiler_recipe.html)，GPU 時間線與 CLI 見 [Nsight Systems](https://docs.nvidia.com/nsight-systems/UserGuide/index.html)。[Stanford CS336 的 Systems 作業](https://cs336.stanford.edu/)將 profiling、kernel 實作與分散式訓練放在同一條研究實作路徑。
 
 ## 交付
 

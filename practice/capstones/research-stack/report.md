@@ -16,6 +16,10 @@
 
 每個 seed 都要如實回報，就算沒改善的 run 也不能拿掉。整理出 loss 曲線、失敗切片、吞吐量、peak memory 與 KV cache 誤差的比較，並以同 seed 配對差值來評估改動效果——至少點出一個讓這個改善收益消失的條件。
 
+## 效能證據
+
+附上 benchmark JSON 與 trace 路徑。選兩組大小不同的 shape，列出裝置、dtype、stride、中位數、IQR 與測量次數；CUDA 另列 event interval。記錄 profile.activities 與 cuda_kernel_events，從實際捕獲的 candidate／native 區段指出呼叫、中間 tensor、layout 拷貝或等待。需要分析單個 kernel 時，附上 GPU 時間線與對應區段。說明下一次只改哪一個變因，以及什麼結果會讓你改用另一條路徑。
+
 ## 系統決策
 
 根據實測數據挑出一個確定保留的改動，並交代它帶來的延遲、計算成本與後續維護負擔。如果發現分散式效率掉下來，也要從 token imbalance、通訊開銷與 kernel 啟動成本裡，指認出哪一項最吻合你的量測數據。

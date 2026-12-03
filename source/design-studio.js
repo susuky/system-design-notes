@@ -74,7 +74,7 @@
     {
       id:'rag',title:'為企業文件建立可信 RAG',chapter:'chapter-20',lesson:'c20-rag-security-eval',skill:'檢索與排序',minutes:25,
       brief:'每道問題都需要 4 份關鍵證據，它們在原始檢索結果的順位分別是第 1、4、9、15 名。平常流量 20 queries/s，尖峰會翻倍；系統回答必須完整引用這四份證據，且不同租戶的資料絕對不能互相外洩。',
-      assumptions:'每個檢索副本可服務 30 queries/s；輸入 token 單價為每百萬 $2，重排（rerank）每題另計 $0.002，固定系統 prompt 佔用 500 tokens。每千題總成本上限為 $8。',
+      assumptions:'每個檢索副本可服務 30 queries/s；輸入 token 單價為每百萬 $2，重排（rerank）每題另計 $0.002，固定系統 prompt 佔用 500 tokens。檢索副本每台每月 $120，依平均 20 queries/s、每日 86,400 秒、每月 30 天攤入每千題成本。每千題總成本上限為 $8。',
       fields:[field('replicas','檢索副本',2,1,12),field('k','檢索候選數',12,4,64),field('chunk','每份證據 tokens',350,100,1000,50),field('context','可用 context tokens',4096,1024,16384,512),select('rerank','重排',0,[[0,'保留原始順位'],[1,'把相關證據移到最前']]),select('acl','權限過濾',0,[[0,'不過濾'],[1,'只在顯示答案時隱藏'],[2,'檢索時與組裝 context 時查目前 ACL']]),field('lag','更新／刪除延遲（秒）',60,1,300)],
       reference:{replicas:3,k:16,chunk:250,context:2048,rerank:1,acl:2,lag:10},
       architecture:v=>['使用者／租戶',v.acl===2?'目前 ACL 過濾':'檢索入口','Top '+v.k+' 候選',v.rerank?'證據重排':'原始排序','Context 預算 '+v.context,'附引用答案'],
@@ -91,7 +91,7 @@
             check('evidence','必要證據完整',evidence===4,evidence+' / 4','4 / 4','候選數至少要撈到第 15 名的證據，再靠重排或開大 context 預算把四份關鍵內容都塞進去。','c20-rag-retrieval'),
             check('acl','租戶隔離',v.acl===2,v.acl===2?'模型前已過濾':'未授權資料可能進入模型','檢索與 context 都確認 ACL','權限過濾必須在把內容丟給模型之前就先執行，租戶專屬的快取也要守住同一條隔離邊界。','c20-rag-security-eval'),
             check('fresh','文件撤銷時效',v.lag<=30,v.lag+' 秒','≤ 30 秒','壓低索引更新與刪除的端到端延遲，並在組裝回答前即時檢查最新的 ACL。','c20-rag-index'),
-            check('budget','每千題預算',cost<=8,'$'+fmt(cost),'≤ $8','別把沒關聯的 context 一起餵給模型；算算看多花一點重排費用能不能省下更多輸入 tokens。','c22-llm-economics')
+            check('budget','每千題預算',cost<=8,'$'+money(cost),'≤ $8','別把沒關聯的 context 一起餵給模型；算算看多花一點重排費用能不能省下更多輸入 tokens。','c22-llm-economics')
           ],formula:'證據以完整 chunk 放入 context。重排模式挑選已召回的相關證據；本題固定這四份的相關性標記。'
         };
       }
@@ -196,7 +196,7 @@
     return scenarios.filter(s=>state.drafts&&state.drafts[s.id]).map(s=>{
       const d=state.drafts[s.id],reasoning=Object.assign({},d.reasoning||{});
       if(!reasoning.decisions&&d.notes)reasoning.decisions=d.notes;
-      return {id:s.id,title:s.title,chapter:s.chapter,relatedChapters:s.relatedChapters.slice(),values:Object.assign({},d.values||{}),results:JSON.parse(JSON.stringify(d.results||{})),notes:d.notes||'',reasoning,reasoningReviews:JSON.parse(JSON.stringify(d.reasoningReviews||{})),assisted:!!d.assisted,updatedAt:d.updatedAt||0};
+      return {id:s.id,title:s.title,chapter:s.chapter,relatedChapters:s.relatedChapters.slice(),values:Object.assign({},d.values||{}),results:JSON.parse(JSON.stringify(d.results||{})),notes:d.notes||'',reasoning,reasoningReviews:JSON.parse(JSON.stringify(d.reasoningReviews||{})),assisted:!!d.assisted,architecture:d.architecture?JSON.parse(JSON.stringify(d.architecture)):null,updatedAt:d.updatedAt||0};
     });
   }
   function reviewLevel(value){return typeof value==='number'&&Number.isInteger(value)&&value>=0&&value<=3?value:typeof value==='string'&&/^[0-3]$/.test(value)?Number(value):-1;}
@@ -208,6 +208,7 @@
     return {tested:tested.length,totalStages:stages.length,failed,missing:reasoningFields.filter(f=>!String(reasoning[f.key]||'').trim()).map(f=>({key:f.key,label:f.label,prompt:f.prompt})),reasoningReview,readyForDiscussion:tested.length===stages.length&&failed.length===0&&reasoningReview.ready,prompts:s.notes.slice(),sources:(s.sources||[]).map(x=>({...x}))};
   }
   function fmt(n){return Number.isFinite(n)?Number(n.toFixed(2)).toLocaleString('en-US',{maximumFractionDigits:2}):'無法追平';}
+  function money(n){return Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:Math.abs(n)<10?4:2,maximumFractionDigits:Math.abs(n)<10?4:2}):'無法追平';}
   function percent(n){return Number.isFinite(n)?fmt(n*100)+'%':'容量不足';}
   function metric(label,value,unit){return {label,value,unit};}
   function check(id,label,pass,actual,target,fix,lesson){return {id,label,pass:!!pass,actual,target,fix,lesson};}
@@ -277,7 +278,7 @@
         '<details class="ds-reasoning"><summary>需求、估算與故障推演</summary><div class="ds-reasoning-fields">'+reasoningFields.filter(f=>f.key!=='decisions').map(f=>'<label for="ds-reasoning-'+f.key+'">'+esc(f.label)+'<textarea id="ds-reasoning-'+f.key+'" data-ds-reasoning="'+f.key+'" rows="3" placeholder="'+esc(f.prompt)+'">'+esc(d.reasoning[f.key]||'')+'</textarea></label>').join('')+'</div></details><details class="ds-rubric"><summary>理由自評與佐證資料</summary>'+reasoningFields.map(f=>{const r=d.reasoningReviews[f.key]||{};return '<fieldset><legend>'+esc(f.label)+'</legend><ol start="0">'+f.levels.map(level=>'<li>'+esc(level)+'</li>').join('')+'</ol><label for="ds-review-level-'+f.key+'">目前做到哪一步<select id="ds-review-level-'+f.key+'" data-ds-review-level="'+f.key+'"><option value="">選擇自評</option>'+f.levels.map((level,i)=>'<option value="'+i+'"'+(reviewLevel(r.level)===i?' selected':'')+'>'+i+' · '+['尚未處理','提出方向','有理由與證據','能應對反例'][i]+'</option>').join('')+'</select></label><label for="ds-review-evidence-'+f.key+'">能佐證這項自評的段落、算式或實驗結果<textarea id="ds-review-evidence-'+f.key+'" data-ds-review-evidence="'+f.key+'" rows="2">'+esc(r.evidence||'')+'</textarea></label></fieldset>';}).join('')+'</details><button type="button" class="ds-review-button" data-ds-action="critique">檢視設計與追問</button><div class="ds-critique" aria-live="polite"></div>'+
         '<div class="ds-actions"><button type="button" data-ds-action="export">匯出設計與測試結果</button><button type="button" data-ds-action="baseline">設為比較基準</button></div><details class="ds-reference"><summary>參考設計與取捨</summary><p>將範例帶入三個階段，觀察每一項門檻。</p><dl>'+s.fields.map(f=>{const val=s.reference[f.key],opt=f.options&&f.options.find(o=>o.value===val);return '<div><dt>'+esc(f.label)+'</dt><dd>'+esc(opt?opt.label:val)+'</dd></div>';}).join('')+'</dl><button type="button" data-ds-action="reference">套用參考設計</button></details></section>';
       const architectureHost=doc.createElement('section');architectureHost.id='ds-open-architecture';container.append(architectureHost);
-      if(win.ArchitectureWorkbench)architectureInstance=win.ArchitectureWorkbench.mount(architectureHost,{state:d.architecture,scenario:current,onChange:value=>{d.architecture=value;save();},onAttempt:(evaluation,value)=>{if(evaluation.valid)win.dispatchEvent(new win.CustomEvent('course:attempt',{detail:{id:'architecture-'+current,skill:find(current).skill,chapter:find(current).chapter,score:evaluation.score,passed:evaluation.passed,kind:'design',assisted:!!value.assisted}}));}});
+      if(win.ArchitectureWorkbench)architectureInstance=win.ArchitectureWorkbench.mount(architectureHost,{state:d.architecture,scenario:current,onChange:value=>{d.architecture=value;save();},onAttempt:(evaluation,value)=>{if(evaluation.valid)win.dispatchEvent(new win.CustomEvent('course:attempt',{detail:{id:'architecture-'+current+(evaluation.assessment==='transfer'?'-variant-'+evaluation.variant.round:''),skill:find(current).skill,chapter:find(current).chapter,score:evaluation.score,passed:evaluation.passed,kind:'design',assisted:!!value.assisted,assessment:evaluation.assessment||'simulation',variant:evaluation.variant?evaluation.variant.id:null}}));}});
       bind();renderResult();save(false);
     }
     function renderResult(message){
@@ -289,7 +290,7 @@
       const complete=stages.every(st=>d.results[st.id]&&d.results[st.id].passed);
       const baseline=evaluate(current,d.baseline||defaults(current),d.stage);
       body.innerHTML='<div role="status" aria-live="polite" class="ds-verdict '+(result.passed?'is-pass':'is-revise')+'"><strong>'+(complete?'三階段數值通過':result.passed?'本階段通過':'繼續調整')+'</strong><span>'+result.checks.filter(c=>c.pass).length+' / '+result.checks.length+' 條件通過</span></div>'+
-        '<div class="ds-metrics">'+result.metrics.map(m=>'<div><span>'+esc(m.label)+'</span><strong>'+fmt(m.value)+' <small>'+esc(m.unit)+'</small></strong></div>').join('')+'</div>'+
+        '<div class="ds-metrics">'+result.metrics.map(m=>'<div><span>'+esc(m.label)+'</span><strong>'+(m.unit==='USD'?money(m.value):fmt(m.value))+' <small>'+esc(m.unit)+'</small></strong></div>').join('')+'</div>'+
         '<ul class="ds-checks">'+result.checks.map(c=>'<li class="'+(c.pass?'is-pass':'is-revise')+'"><div><span class="ds-check-mark" aria-label="'+(c.pass?'通過':'需修改')+'">'+(c.pass?'✓':'!')+'</span><strong>'+esc(c.label)+'</strong></div><p>'+esc(c.actual)+' <span class="ds-target">目標 '+esc(c.target)+'</span></p>'+(c.pass?'':'<p>'+esc(c.fix)+' <a href="#'+c.lesson+'">回到原理</a></p>')+'</li>').join('')+'</ul>'+
         '<details class="ds-comparison"><summary>與起始配置比較</summary><div class="ds-table-wrap"><table><caption>'+esc(stageLabel(current,d.stage))+'</caption><thead><tr><th scope="col">指標</th><th scope="col">基準</th><th scope="col">目前</th></tr></thead><tbody>'+result.metrics.map((m,i)=>'<tr><th scope="row">'+esc(m.label)+'</th><td>'+(baseline.valid?fmt(baseline.metrics[i].value):'—')+'</td><td>'+fmt(m.value)+' '+esc(m.unit)+'</td></tr>').join('')+'</tbody></table></div></details>'+
         '<details><summary>計算方式</summary><p>'+esc(result.formula)+'</p></details>'+

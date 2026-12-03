@@ -70,7 +70,7 @@ torchrun --standalone --nproc_per_node=2 distributed.py --module learner --devic
 python train.py --module learner --steps 30 --device cuda --output runs/cuda
 python gpu_benchmark.py --module eager --report runs/eager.json
 </code></pre>
-<p>eager 版本用 max、exp、sum 和除法組成 softmax；與 torch.softmax 比較不規則、strided 和大 logits 輸入。GPU event 計時包含 warm up，報中位數和 speedup。</p>
+<p>eager 版本用 max、exp、sum 和除法組成 softmax；與 torch.softmax 比較不規則、strided 和大 logits 輸入。同步計時先暖機，再比較三組 shape 的中位數、IQR 與 speedup。</p>
 <p>Windows 上可直接使用隨 PyTorch CUDA 或 CUDA Toolkit 安裝的 NVRTC，編譯本專案的 CUDA C：</p>
 <pre><code>
 Copy-Item softmax_starter.cu softmax_learner.cu
@@ -86,6 +86,21 @@ python gpu_benchmark.py --module kernel_learner --report runs/learner-kernel.jso
 python gpu_benchmark.py --module kernel_reference --report runs/reference-kernel.json
 </code></pre>
 <p>先通過 columns=1、31、129、1003 的數值測試，再比較 2048×1003 的速度。row 長到放不進合適的片上工作集時，選分塊或直接用框架實作。選擇必須跟 shape、dtype、硬體和 latency 一起呈現。設計背景：<a href="https://triton-lang.org/main/getting-started/tutorials/02-fused-softmax.html">Triton fused softmax</a>。</p>
+
+<h4>8.1．用 trace 找到下一個值得改的地方</h4>
+<p>CPU 先跑通量測流程，再把相同輸入搬到 GPU。數值檢查覆蓋極端 logits、非規則欄寬與每個指定 shape；strided 輸入保留欄 stride=2。</p>
+<pre><code>python gpu_benchmark.py --device cpu --module eager --shapes 17x31 17x1003 2048x1003 --trace runs/cpu-trace.json --report runs/cpu-profile.json
+python gpu_benchmark.py --device cuda --module eager --trace runs/eager-trace.json --report runs/eager.json
+python gpu_benchmark.py --device cuda --module kernel_cuda --layout strided --trace runs/cuda-trace.json --report runs/cuda-profile.json
+python test_gpu_benchmark.py</code></pre>
+<p>metrics.cases 列出每組 shape 的中位數、IQR、測量次數與區塊內呼叫數。PyTorch Timer 暖機並同步完成整個區塊，再除以呼叫次數；時間包含 Python 提交成本。少於四次測量時 IQR 為 null，可提高 --min-run-time 重跑。CUDA 的 cuda_events 另量目前 stream 前後兩個 event 的間隔，包含其中的運算與等待。</p>
+<p>把 trace JSON 載入 chrome://tracing，搜尋 candidate/17x31/contiguous 與 native/17x31/contiguous；每組各跑三次，strided 時標籤也會改。同名 TXT 是依 shape 分組的運算子表。profile.activities 列出實際捕獲類型；cuda_kernel_events 是 GPU kernel 事件數。</p>
+<table><caption>讓時間線指出下一個實驗</caption><thead><tr><th>觀察</th><th>追問</th><th>對照</th></tr></thead><tbody><tr><td>CPU 的 max、sub、exp、sum、div</td><td>主機提交了哪些運算與中間 tensor？</td><td>同輸入的 fused kernel</td></tr><tr><td>GPU stream 的 kernel 與空檔</td><td>GPU 忙著算，還是在等 launch？</td><td>17×31 與 2048×1003</td></tr><tr><td>contiguous、clone、copy_</td><td>哪條路徑為了 layout 多拷貝一次？</td><td>相同 shape 的兩種 stride</td></tr><tr><td>中位數、IQR 與測量次數</td><td>改善是否大於變異？</td><td>提高量測時間、換 seed 重跑</td></tr></tbody></table>
+<p>若 cuda_kernel_events=0，先沿 CPU 區段找呼叫與拷貝，再用下載專題 README 的 Nsight Systems 指令收集 GPU 時間線。Windows 從系統管理員 PowerShell 執行。開啟 nsys-rep 後，依 candidate／native 的 NVTX 標記對照 CUDA API 與 GPU kernel。正式 latency 取獨立執行的 benchmark。</p>
+<div class="exercise"><p>先預測：fused softmax 在大矩陣較快，小矩陣較慢。下一輪該改 reduction，還是減少 launch／Python 開銷？</p><details><summary>用時間線判斷</summary><p>若 GPU 時間線主要是 kernel 之間的空檔，先比較減少呼叫；若單個 kernel 長時間占住 GPU，再檢查記憶體訪問與 reduction。記錄實際捕獲的欄位、兩組 shape 的數字與下一個單變因實驗，讓結果決定採用範圍。</p></details></div>
+<p>CPU 練習為 stage=profiling，CUDA 實測為 stage=kernel。使用 kernel_cuda_learner 或 kernel_learner 產生自己的實作成果；參考解維持 implementation=reference。完整指令與分析題在下載專題的 README 與 report.md。</p>
+<p class="lesson-sources"><a href="https://docs.pytorch.org/tutorials/recipes/recipes/benchmark.html">PyTorch Benchmark</a> · <a href="https://docs.pytorch.org/docs/stable/generated/torch.cuda.Event.html">CUDA events</a> · <a href="https://docs.pytorch.org/tutorials/recipes/recipes/profiler_recipe.html">PyTorch Profiler</a> · <a href="https://docs.nvidia.com/nsight-systems/UserGuide/index.html">Nsight Systems</a> · <a href="https://cs336.stanford.edu/">Stanford CS336：Systems 作業</a></p>
+
 <h3>交付</h3>
 <p>提交 learner.py、實際使用的資料規則、primitive／training／distributed／kernel 四種階段報告，以及 report.md。每份 JSON 的 stage 清楚標出這次測到的範圍。讓 reviewer 拿未見過的資料、不同 padding 比例和另一個 batch shape，重跑後提出一個需要改變架構的條件。</p>
 </section>
