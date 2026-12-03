@@ -78,8 +78,8 @@
 .scene-controls, .scene-timeline { display: flex; gap: .4rem; flex-wrap: wrap; padding: .75rem 1rem .1rem; }
 .scene-timeline { padding-block: .35rem .65rem; }
 .scene-controls button, .scene-timeline button {
-  min-block-size: 42px;
-  min-inline-size: 42px;
+  min-block-size: 44px;
+  min-inline-size: 44px;
   border: 1px solid var(--line);
   background: var(--surface);
   border-radius: 6px;
@@ -143,4 +143,13 @@ html[data-theme="dark"] .scene-controls button[data-scene-action="next"] { color
   .scene-visual { background: #fff; }
   .scene-box, .scene-glyph-bg { fill: #eef3f1 !important; }
   .scene-glyph { stroke: #1b5454 !important; }
+}
+
+/* Playback and direct step selection share the same desktop task row. */
+@media (min-width: 901px) {
+  .sd-scene { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+  .scene-heading, .scene-stage, .scene-metrics, .scene-inputs { grid-column:1 / -1; }
+  .scene-controls, .scene-timeline { align-items:center; padding-block:.75rem; }
+  .scene-controls { padding-inline-end:.5rem; }
+  .scene-timeline { justify-content:flex-end; padding-inline-start:.5rem; }
 }
