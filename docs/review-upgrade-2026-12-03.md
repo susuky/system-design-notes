@@ -79,6 +79,7 @@
 | 目標排程與匯入 | 兩課 15 種職涯目標路線、未完成草稿、到期回想、錯題遷移、舊護照與正式作品保留 |
 | 打包可攜性 | Windows Python 3.9／3.12 與 Linux 3.12 共 27 次測試執行；producer 輸出直接比較一致 |
 | 搬移與改名 | 兩課目錄版、HTTP 真實下載與陌生目錄中的改名單檔；六節領域指南、320px 表格鍵盤操作、本課專題與返回入口全部通過 |
+| 原始碼下載包 | 兩課 ZIP 各自解壓到無兄弟 repo 的陌生目錄，獨立重建 index、offline、assets 與專題下載；DSA 同時驗證 Python runtime |
 
 日誌保留在教材父目錄的 `.validation-dec3`、`.validation-navigation`、`.validation-packaging-remaining`、`.validation-advanced-visuals`、`.validation-teaching` 與 `.verification-python`。
 
