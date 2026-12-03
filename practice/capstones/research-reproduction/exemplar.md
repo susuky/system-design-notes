@@ -2,9 +2,9 @@
 
 ## 結論與採用條件
 
-本次 20 個 runs 中，pre-constant 的平均 validation loss 最低，因此依事先寫好的規則選它做保留測試。五個配對 seeds 的平均優勢是 0.012620，percentile bootstrap 區間為 [−0.016703, 0.041944]。下一步會擴大獨立 seeds 並改變 depth；目前的數據支持它作為這份小型任務的候選配置，尚未形成跨 seed 一致的品質優勢。
+在這次執行的 20 個 runs 中，`pre-constant` 拿到最低的平均 validation loss，因此依照事先凍結的規則選它送進保留測試。五個配對 seeds 算下來的平均優勢是 0.012620，percentile bootstrap 區間為 `[−0.016703, 0.041944]`。下一步實驗會擴大獨立 seeds 並拉深 depth；就目前數據來看，它適合作為這份小型任務的候選配置，但跨 seed 的品質優勢還不夠穩定。
 
-本報告的數字來自附帶 example-results.json。這次實驗在 Windows、PyTorch 2.0、CPU 單執行緒完成，沒有下載外部語料。原始命令如下。
+本報告所有數據皆來自附帶的 `example-results.json`。這輪實驗在 Windows、PyTorch 2.0、CPU 單執行緒環境跑完，沒有額外下載外部語料。完整重現指令如下：
 
 ```powershell
 python study.py --module reference --seeds 11 23 37 53 71 --steps 60 --output runs/study-a
@@ -13,13 +13,13 @@ python finalize.py --study runs/study-a --report runs/study-a/heldout.json
 
 ## 要重現的機制
 
-原論文是 Xiong et al., ICML 2020，研究 LayerNorm 在 residual 路徑中的位置如何影響初始化梯度與 warmup。這裡的實作直接比較 x+F(LN(x)) 與 LN(x+F(x))，其餘參數結構相同。
+這項實驗參考 Xiong 等人在 ICML 2020 發表的論文，研究 LayerNorm 放在 residual 路徑的不同位置時，會怎麼改變初始化梯度以及對 warmup 的依賴。這裡的實作直接拿 `x + F(LN(x))` 對比 `LN(x + F(x))`，其餘參數與架構完全一致。
 
-原文涵蓋語言建模、翻譯等任務；本實驗的任務是 16-token 合成因果序列，度量 next-token cross entropy。模型寬度 16、深度 4、序列長度 12、AdamW、learning rate=0.008、weight decay=0.01。warmup 使用前 15 steps 線性升高；每個 run 訓練 60 steps、8,640 tokens。
+原論文涵蓋了語言建模與機器翻譯等大型任務；我們這裡的基準任務是 16-token 合成因果序列，量測的是 next-token cross entropy。模型設定為寬度 16、深度 4、序列長度 12，優化器採用 AdamW（`learning rate=0.008`、`weight decay=0.01`）。warmup 組會用前 15 steps 線性拉升學習率，每個 run 固定訓練 60 steps、合計 8,640 tokens。
 
 ## 比較條件
 
-每個 seed 在四個配置中使用相同初始參數。獨立 sampler generator 保持每步 batch 一致。60 個 source groups 各有三個版本，按整組分為 108／36／36 筆 train／validation／test。這次先比較 validation，再固定配置開啟 test。
+同一個 seed 下，四種配置全部從同一組初始參數起跑，靠獨立的 sampler generator 確保每一步抓到的 batch 完全一致。60 個 source groups 各包含三個版本，按整組切分成 108／36／36 筆 train／validation／test。這輪嚴格遵守先比對 validation、拍板選定配置後才打開 test 的順序。
 
 | Seed | pre-constant | pre-warmup | post-constant | post-warmup |
 |---:|---:|---:|---:|---:|

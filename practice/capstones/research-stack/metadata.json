@@ -5,14 +5,14 @@
   "level": "Senior → Staff / Research Engineer",
   "minutes": 480,
   "prerequisites": [
-    "已完成 ML systems 實驗",
-    "Python、矩陣與反向傳播",
-    "PyTorch 2.0 以上"
+    "已完成 ML systems 基礎實驗",
+    "熟悉 Python、矩陣運算與反向傳播",
+    "安裝 PyTorch 2.0 以上"
   ],
   "outcomes": [
-    "獨立寫出 BPE、資料分組、LayerNorm、因果注意力及 AdamW",
-    "驗證 cache、gradient、續跑和不等長 token 的 DDP 一致性",
-    "完成有可反駁假設的 GPU／資料實驗"
+    "獨立實作 BPE、資料分組、LayerNorm、因果注意力與 AdamW",
+    "驗證 KV cache、梯度、斷點續跑與不等長 token DDP 的數值一致性",
+    "完成附帶可反駁假設的 GPU／資料消融實驗"
   ],
   "commands": [
     "Copy-Item starter.py learner.py",
@@ -51,60 +51,60 @@
     {
       "id": "token-boundary",
       "title": "BPE 可以跨文件嗎",
-      "prompt": "訓練資料只有兩份 ab。第一次 merge 之後還能合併兩份文件的邊界嗎？",
-      "hint": "計數器逐文件看 zip(tokens,tokens[1:])。",
-      "answer": "只能得到 (97,98)→256。每份剩一個 token 後沒有相鄰 pair，應停止；把兩份文件串起來會學到假的邊界。"
+      "prompt": "假如訓練語料只有兩份內容都是 ab 的文件，第一次 merge 之後還能接著合併跨文件的邊界嗎？",
+      "hint": "計數器必須逐份文件單獨看 zip(tokens, tokens[1:])。",
+      "answer": "只能得出 (97, 98)→256 這一筆合併。每份文件各剩一個 token 之後就沒有相鄰 pair 了，應該直接停下來；硬把兩份文件串起來會學到假的跨文件邊界。"
     },
     {
       "id": "kv-offset",
       "title": "第十個 token 的遮罩",
-      "prompt": "query 長度為 1、key 長度為 10 時，cache offset 應是多少，可見哪些 key？",
-      "hint": "完整序列中的 query index 是多少？",
-      "answer": "offset=9，這次 query 可見 key 0 到 9。若用左上角 1×10 causal mask，只會看 key 0。"
+      "prompt": "當 query 長度為 1、cache 裡的 key 長度累積到 10 時，cache offset 該設多少？又看得到哪些 key？",
+      "hint": "想想目前這個 query 在完整序列裡的 index 是多少？",
+      "answer": "offset=9，這個 query 能看見 key 0 到 9。要是誤用左上角的 1×10 causal mask，就只會看到 key 0。"
     },
     {
       "id": "ddp-tokens",
       "title": "25 與 34 個 tokens",
-      "prompt": "兩個 ranks 各算 local mean loss，有效 tokens 為 25 與 34。各乘多少？",
-      "hint": "DDP 平均兩個梯度，讓每個 token 的最後權重都是 1/59。",
-      "answer": "分別乘 50/59 與 68/59。總梯度為 (Σ25個梯度+Σ34個梯度)/59。"
+      "prompt": "兩個 ranks 各自算出 local mean loss，兩邊的有效 tokens 分別為 25 與 34，各自該乘上多少權重？",
+      "hint": "因為 DDP 會直接平均兩個梯度，所以要讓每個 token 最後拿到的權重剛好都是 1/59。",
+      "answer": "分別乘上 50/59 與 68/59，這樣合併後的總梯度剛好等於 (Σ25個梯度 + Σ34個梯度) / 59。"
     },
     {
       "id": "adamw",
       "title": "把 decay 加進梯度會如何",
-      "prompt": "AdamW 的 weight decay 如果先加到 gradient 再更新 m、v，哪一項性質改變？",
-      "hint": "decay 是否進入了動量與 variance？",
-      "answer": "衰減會進入一階與二階動量，更新方向受到自適應縮放。AdamW 直接縮小參數，loss gradient 的動量保持獨立。"
+      "prompt": "實作 AdamW 時如果先把 weight decay 加進 gradient 裡再去更新 m 與 v，哪一項演算法性質會變調？",
+      "hint": "想想看 decay 是不是順便混進了動量與 variance 估計？",
+      "answer": "衰減項會一起進入一階與二階動量，導致更新方向受到自適應縮放干擾。標準 AdamW 會直接對參數本身做衰減，讓 loss gradient 的動量保持乾淨獨立。"
     },
     {
       "id": "kernel-decision",
       "title": "自製 kernel 什麼時候採用",
-      "prompt": "你寫的 softmax 在 2048×1003 快 15%，在 17×31 慢 40%。應怎麼選路徑？",
-      "hint": "看產品實際 shape 分布、呼叫比例與維護成本。",
-      "answer": "把效能結果按 shape/dtype/硬體分段，針對實際主要負載選擇；小列或罕見 shape 可沿用框架。先確保數值和梯度契約，再比較端到端收益。"
+      "prompt": "你自己寫的 softmax kernel 在 2048×1003 比框架快 15%，但在 17×31 卻慢了 40%，這時該怎麼選擇執行路徑？",
+      "hint": "評估產品真實流量的 shape 分布、呼叫比例與後續維護成本。",
+      "answer": "把效能實測結果依 shape、dtype 與硬體分段列出來，針對主要負載挑選路徑；像小列或罕見 shape 就可以退回框架內建實作。永遠先確保數值與梯度契約正確，再來比對端到端的實際收益。"
     }
   ],
   "checkpoints": [
     {
       "id": "primitives",
       "title": "完成九個核心介面",
-      "deliverable": "learner.py 和 primitives report",
+      "deliverable": "learner.py 與 primitives report",
       "criteria": [
-        "8 組獨立數值／梯度／資料邊界測試通過",
-        "使用至少兩個未用過 seed",
-        "說明資料分組和 UTF-8 roundtrip"
+        "通過 8 組獨立的數值、梯度與資料邊界測試",
+        "至少切換兩組沒用過的 seed 跑過驗證",
+        "能講清楚資料分組邏輯與 UTF-8 roundtrip 解碼細節"
       ],
       "reviewChallenges": [
         {
-          "prompt": "Tokenizer 遇到未見過的字元，注意力輸入又含全 padding 列。",
+          "prompt": "Tokenizer 撞到沒見過的字元，同時注意力層又收到全都是 padding 的輸入列。",
           "questions": [
-            "定義每一層的行為，測試有限輸出與遮罩不洩漏。"
+            "定義每一層在邊界條件下的預期行為，並寫測試驗證輸出數值有限且遮罩沒有洩漏。"
           ]
         },
         {
-          "prompt": "把 softmax 輸入放大一千倍，再用有限差分對照梯度。",
+          "prompt": "把 softmax 輸入一口氣放大一千倍，再拿有限差分去核對梯度。",
           "questions": [
-            "指出數值誤差與公式錯誤如何區分。"
+            "指出怎麼區分「純粹的數值精度誤差」與「公式實作寫錯」。"
           ]
         }
       ]
@@ -114,21 +114,21 @@
       "title": "訓練並恢復同一實驗",
       "deliverable": "checkpoint、training report 與資料規則",
       "criteria": [
-        "validation loss 實際下降",
-        "連訓與續訓參數對齊",
-        "只以 validation 選設定，最後才開 test"
+        "訓練過程中 validation loss 確實有往下降",
+        "一口氣連訓與中途斷開續訓跑出來的參數完全對齊",
+        "只用 validation 挑選設定，拍板後才打開 test 評分"
       ],
       "reviewChallenges": [
         {
-          "prompt": "在更新 optimizer 後中止，再以相同資料續跑。",
+          "prompt": "在更新完 optimizer 之後突然中止，接著拿同一份資料接續往下跑。",
           "questions": [
-            "核對參數、optimizer、資料位置與亂數狀態。"
+            "逐項核對模型參數、optimizer 動量、資料讀取位置與亂數狀態有沒有接對。"
           ]
         },
         {
-          "prompt": "資料最後一個 batch 比其他 batch 小，並使用梯度累積。",
+          "prompt": "資料集最後一個 batch 比前面小，同時又開啟了梯度累積。",
           "questions": [
-            "如何讓更新對應相同的每樣本平均損失？"
+            "要怎麼調整縮放方式，才能讓這一步的更新依然對應到相同的每樣本平均損失？"
           ]
         }
       ]
@@ -138,21 +138,21 @@
       "title": "對齊多程序梯度",
       "deliverable": "DDP report 與 token 權重推導",
       "criteria": [
-        "兩個真實程序完成 collective",
-        "逐參數梯度對照全 batch",
-        "解釋不等量 token 的 scaling"
+        "拉起兩個真實程序完成 collective 通訊",
+        "每個參數的梯度都對齊單程序全 batch 基準",
+        "能清楚推導不等量有效 token 下的 scaling 權重"
       ],
       "reviewChallenges": [
         {
-          "prompt": "兩個 rank 的樣本數不同，其中一個提前讀完。",
+          "prompt": "兩個 rank 分到的樣本數不相等，導致其中一個提前讀完資料。",
           "questions": [
-            "確保 collective 順序一致，並對齊正確的全域梯度。"
+            "怎麼確保兩邊的 collective 呼叫順序不會死結，同時又算對全域梯度？"
           ]
         },
         {
-          "prompt": "同樣 seed 在單程序與多程序產生不同參數更新。",
+          "prompt": "帶入完全一樣的 seed，結果單程序跟多程序跑出來的參數更新竟然不同。",
           "questions": [
-            "找出資料順序、reduction 或亂數狀態中最先分歧的位置。"
+            "循線抓出究竟是資料切分順序、reduction 歸約還是亂數狀態最先出現分歧。"
           ]
         }
       ]
@@ -160,23 +160,23 @@
     {
       "id": "gpu",
       "title": "量 GPU 路徑的收益",
-      "deliverable": "kernel.py、數值測試和 latency 報告",
+      "deliverable": "kernel.py、數值測試與 latency 報告",
       "criteria": [
-        "strided、非二次方與大 logits 通過",
-        "固定 shape/dtype/硬體比較中位數",
-        "指出收益消失的負載條件"
+        "strided 記憶體佈局、非 2 的次方寬度與極端大 logits 全數通過測試",
+        "固定 shape、dtype 與硬體環境比較中位數耗時",
+        "明確點出加速收益在什麼樣的負載條件下會消失"
       ],
       "reviewChallenges": [
         {
-          "prompt": "固定工作負載中多數矩陣很小，GPU kernel 平均更快但端到端更慢。",
+          "prompt": "真實負載裡大多數矩陣都很小，導致自製 GPU kernel 單次算起來平均較快，整體端到端卻變慢了。",
           "questions": [
-            "分解啟動、拷貝、同步與計算，決定哪條路徑值得保留。"
+            "把啟動開銷、記憶體拷貝、同步等待與純計算時間拆開量測，拍板哪一條路徑才值得留在系統裡。"
           ]
         },
         {
-          "prompt": "改為不連續的 tensor layout，再比較輸出與效能。",
+          "prompt": "故意改用非連續記憶體排列的 tensor layout，重新比對輸出正確性與效能。",
           "questions": [
-            "你的 kernel 假設了哪些 strides？新增最小對照測試。"
+            "檢查你的 kernel 暗中假設了哪些 strides？補上一個最小對照測試驗證。"
           ]
         }
       ]
@@ -186,24 +186,24 @@
       "title": "讓同儕重跑並挑戰假說",
       "deliverable": "report.md 與 reviewer 的反例",
       "criteria": [
-        "全部 seeds 可重跑",
-        "改一個資料切片或模型因素",
-        "根據結果提出採用或撤回決策"
+        "全部 seeds 的實驗流程都能完整重跑",
+        "主動改變一個資料切片或模型因素來測試結論穩健度",
+        "根據實驗數據乾脆做出採用、縮小範圍或撤回的決策"
       ],
       "reviewChallenges": [
         {
-          "prompt": "評審改變 batch 與 seed，結果沒有重現原改善。",
+          "prompt": "評審換了一組 batch 與 seed 重跑，結果沒有重現你原本看到的改善幅度。",
           "questions": [
-            "用實際輸出縮小主張，再提出最少的後續驗證。"
+            "拿實際輸出的數字收斂原本的主張，並設計成本最低的下一輪驗證實驗。"
           ],
-          "application": "讓另一人從乾淨環境重跑，觀察說明是否足以重建實驗。"
+          "application": "請另一位工程師從乾淨環境照著說明重跑一次，看看你的文件夠不夠讓人直接重建整個實驗。"
         },
         {
-          "prompt": "評審要求在相同 token 預算下加入一個新 baseline。",
+          "prompt": "評審要求在完全相同的 token 預算下，多拉進一個新的 baseline 對照。",
           "questions": [
-            "你如何避免只挑有利設定？把選擇規則交給對方重跑。"
+            "怎麼確保比較基準不偏袒自己？把完整的選擇規則交給對方重跑確認。"
           ],
-          "application": "用共同專案中的重跑結果檢查原結論，寫明保留、修改與停止的部分。"
+          "application": "拿共同專案重跑出來的結果回頭檢查原結論，寫明哪些主張保留、哪些修改、哪些立刻停掉。"
         }
       ]
     }

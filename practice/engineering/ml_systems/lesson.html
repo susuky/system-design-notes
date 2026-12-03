@@ -1,77 +1,78 @@
 <section class="engineering-lesson" aria-labelledby="ml-systems-title">
 <h2 id="ml-systems-title">從反向傳播到分散式訓練</h2>
-<p>完成一個可重跑的 AI 實驗：自己算梯度、訓練小型 Transformer、找出 CPU／GPU 熱點，再用兩個程序證明分散式更新與中央模型一致。每次挑一個問題，交付程式與能解釋結果的數字。</p>
+<p>這套專題讓你親手完成一個可重跑的 AI 實驗：自己動手算梯度、訓練小型 Transformer、追出 CPU 與 GPU 的效能熱點，再用兩個獨立執行的行程證明分散式更新與中央模型完全一致。每次挑一個具體問題下手，交付可執行的程式與能解釋結果的數據。</p>
 <h3 id="ml-gradient">共用節點的梯度要相加</h3>
-<p>令 x=3，t=x×x，L=t×t+t。前向得到 t=9、L=90；反向先算 dL/dt=2t+1=19，再沿 t=x×x 的兩條邊，各傳回 19×3=57，最後 dL/dx=114。把 <code>grad += contribution</code> 寫成指定值時，其中一條路會被蓋掉。</p>
+<p>令 <code>x=3</code>，<code>t=x×x</code>，<code>L=t×t+t</code>。前向計算會得到 <code>t=9</code>、<code>L=90</code>；反向傳播時先算出 <code>dL/dt=2t+1=19</code>，接著沿著 <code>t=x×x</code> 的兩條邊各傳回 <code>19×3=57</code>，最後相加得到 <code>dL/dx=114</code>。如果把 <code>grad += contribution</code> 誤寫成直接賦值（<code>=</code>），其中一條路徑的梯度就會被無聲覆蓋掉。</p>
 <pre><code>from autograd import Value
 x = Value(3)
 t = x * x
 loss = t * t + t
 loss.backward()
 print(loss.data, x.grad)  # 90.0, 114.0</code></pre>
-<p>autograd.py 把前向數值和父節點留下來，以反向拓樸順序傳遞梯度。中間節點收到所有下游貢獻後，才往父節點送。圖很深時用明確 stack，避免受 Python 遞迴深度限制。</p>
-<details><summary>預測：如果 L=t+t+t，x=3，dL/dx 是多少？</summary><p>dL/dt=3、dt/dx=6，因此 dL/dx=18。t 只有一個節點，卻有三條下游使用路徑；每條路的貢獻都要保留。</p></details>
-<p>數值梯度用中心差分：gᵢ≈[L(θ+εeᵢ)−L(θ−εeᵢ)]/(2ε)。把 ε 從 10⁻² 降到 10⁻⁸，觀察誤差先下降再受浮點消去影響。ReLU 的 0 點改用單側分析，平滑函式則適合直接比較。測試會檢查共享節點、隨機輸入、深圖及 ±1000 logits。</p>
-<p>二元交叉熵以 <code>softplus(z)−yz</code> 計算；穩定的 softplus 是 <code>max(z,0)+log(1+exp(−abs(z)))</code>。這讓 z=1000 時不必建立 exp(1000)。本課 Value.backward 每次重算梯度；PyTorch 的葉節點梯度預設累加，訓練步驟會先 zero_grad。詳見 <a href="https://docs.pytorch.org/docs/stable/notes/autograd.html" target="_blank" rel="noopener">Autograd mechanics</a>。</p>
+<p><code>autograd.py</code> 會把前向計算的數值與父節點紀錄下來，再按照反向拓樸順序傳遞梯度，確保每個中間節點在收齊所有下游貢獻之後才往父節點傳送。如果計算圖很深，改用明確的 stack 來走訪，就能避開 Python 遞迴深度的限制。</p>
+<details><summary>預測：如果 L=t+t+t，x=3，dL/dx 是多少？</summary><p><code>dL/dt=3</code>、<code>dt/dx=6</code>，所以 <code>dL/dx=18</code>。雖然 <code>t</code> 本身只有一個節點，但它往下接出了三條使用路徑，這三條路的梯度貢獻都必須保留並累加。</p></details>
+<p>數值梯度檢查採用中心差分：<code>gᵢ≈[L(θ+εeᵢ)−L(θ−εeᵢ)]/(2ε)</code>。把 <code>ε</code> 從 <code>10⁻²</code> 一路降到 <code>10⁻⁸</code>，你會觀察到截斷誤差先下降，隨後又開始受到浮點數消去誤差影響。至於 ReLU 在 <code>0</code> 點沒有唯一導數，我們改用單側分析，平滑函式才適合直接拿來做數值比較。測試套件還會檢查共享節點、隨機輸入、深層計算圖，以及 ±1000 這類極端 logits。</p>
+<p>二元交叉熵是以 <code>softplus(z)−yz</code> 實作的；數值穩定的 softplus 寫法是 <code>max(z,0)+log(1+exp(−abs(z)))</code>，這樣就算遇到 <code>z=1000</code> 也不會算出溢位的 <code>exp(1000)</code>。本課的 <code>Value.backward</code> 每次都會重算梯度，而 PyTorch 的葉節點梯度預設是累加模式，所以訓練迴圈每一步之前都要先呼叫 <code>zero_grad</code>。詳情可參考 <a href="https://docs.pytorch.org/docs/stable/notes/autograd.html" target="_blank" rel="noopener">Autograd mechanics</a>。</p>
 
 <h3 id="ml-experiment">用消融判斷改善從哪裡來</h3>
-<p>experiment.py 生成 320 筆二維資料，標籤是 x₁x₂&gt;0。192 筆用來訓練、64 筆選設定、64 筆留作最終測試。linear 模型使用 x₁、x₂；interaction 模型再加 x₁x₂。兩者共享資料、steps、learning rate 和每個 seed 的抽樣順序。</p>
-<p>直線邊界無法把 XOR 的兩個正類象限同時包起來；交互特徵直接提供所需的非線性表示。先預測哪組 validation loss 較低，再執行：</p>
+<p><code>experiment.py</code> 會生成 320 筆二維資料，標籤為 <code>x₁x₂&gt;0</code>，並切分成 192 筆訓練、64 筆選設定以及 64 筆保留作最終測試。<code>linear</code> 模型只看 <code>x₁</code> 與 <code>x₂</code>，而 <code>interaction</code> 模型額外加入 <code>x₁x₂</code>；兩者共享完全相同的資料、訓練 steps、learning rate 以及每個 seed 的抽樣順序。</p>
+<p>單靠一條直線邊界，沒辦法把 XOR 的兩個正類象限同時包進同一側；加入交互特徵後，模型就有了足夠的非線性表示能力。先在心裡預測哪一組的 validation loss 會比較低，再動手執行：</p>
 <pre><code>python experiment.py --quick
 python experiment.py</code></pre>
-<p>完整實驗跑五個 seeds，報平均 loss、樣本標準差及成對差值。依 validation 選表示方式後，再讀取該設定的 test 結果。quick run 曾得到驗證 loss 約 0.419 對 0.696；輸出 JSON 會保留每個 run 與資料 IDs，讓你重算。</p>
-<details><summary>五次結果中只有一次大幅改善，應該如何解釋？</summary><p>先檢查其他 seeds 是否退化、平均收益是否被單次結果主導，再看學習曲線與失敗樣本。用相同 seeds 比 paired differences；若改善依賴特定初始化，調整假設與訓練方法後重跑完整比較。</p></details>
-<p>延伸作業加入 10% 標籤雜訊，把假設寫成「五個 seeds 的 validation loss 平均至少下降 0.15」，固定計算預算後測試。讓驗證集負責調參；當保留測試結果已影響下一個設計，另外保留新資料評估下一輪。隨機性的控制參考 <a href="https://docs.pytorch.org/docs/stable/notes/randomness.html" target="_blank" rel="noopener">PyTorch Reproducibility</a>。</p>
+<p>完整實驗會跑過五個 seeds，列出平均 loss、樣本標準差以及同一 seed 下的成對差值。確認 validation 挑出表現較好的表示方式後，再去看該設定在 test 上的分數。教材環境的 quick run 曾測得約 <code>0.419</code> 對 <code>0.696</code> 的驗證 loss；輸出的 JSON 會完整保留每一次 run 與資料 ID，方便你重頭驗算。</p>
+<details><summary>五次結果中只有一次大幅改善，應該如何解釋？</summary><p>先檢查另外四個 seeds 是否出現退化，確認平均收益是不是被單一次亮眼結果拉高的，再進一步追查學習曲線與失敗樣本。用相同的 seeds 比對成對差值；如果改善效果只靠特定初始化才成立，就調整假設與訓練方法後再重跑完整比較。</p></details>
+<p>延伸作業會加上 10% 的標籤雜訊，你可以先把假設寫死成「五個 seeds 的 validation loss 平均至少下降 0.15」，並在固定計算預算下驗證。記住只讓驗證集負責調參；一旦保留測試集的結果已經影響了下一輪設計，就必須另外保留一批新資料來評估下一個版本。隨機種子與重現性設定可參考 <a href="https://docs.pytorch.org/docs/stable/notes/randomness.html" target="_blank" rel="noopener">PyTorch Reproducibility</a>。</p>
 
 <h3 id="ml-attention">注意力如何看到前文</h3>
-<p>令輸入為 B×T×32，切成四個 heads 後，Q、K、V 分別是 B×4×T×8。每個位置用 QKᵀ/√8 比較前文，遮掉未來位置，再沿每列 softmax；權重乘 V 產生新的表示。合併 heads 後投影回 B×T×32。</p>
+<p>假設輸入張量形狀是 <code>B×T×32</code>，切成四個 heads 後，<code>Q</code>、<code>K</code>、<code>V</code> 會分別變成 <code>B×4×T×8</code>。每個位置先用 <code>QKᵀ/√8</code> 計算與前文的關聯分數，接著把未來位置遮罩掉，再沿著每一列做 softmax，最後把權重乘上 <code>V</code> 產生新的表示，合併 heads 後再投影回 <code>B×T×32</code>。</p>
 <pre><code>scores = q @ k.transpose(-2, -1) / sqrt(head_width)
 future = ones(T, T).triu(1).bool()
 weights = scores.masked_fill(future, -inf).softmax(-1)
 out = weights @ v</code></pre>
-<p>遮罩要放在 softmax 前。先 softmax 再把未來歸零，剩餘權重的總和就變小。starter.causal_attention 還有大 logits 的溢位錯誤：對每列可見的 prefix 減去最大值，再求 exp 與正規化。</p>
-<p>TinyTransformer 有兩個 pre-norm blocks、殘差連接與 GELU feed-forward。任務是讀 3,11,3,11… 這類交替序列，再預測下一個 token。第一個位置只看過 3，無法知道另一個 token；因此 loss 從位置 1 開始。訓練／驗證／測試以無序 token pair 分組，(3,11) 與 (11,3) 一起分配。</p>
-<details><summary>如果把 pair 和反向 pair 隨機分開，會出現什麼問題？</summary><p>模型可能已在訓練看過同一配對的另一種順序，驗證結果便偏向記住配對。group split 要求它在未見過的配對上利用前文，測的是組合泛化。</p></details>
+<p>遮罩一定要放在 softmax 之前。如果先做了 softmax 再把未來位置歸零，剩下的權重加起來就不會等於 1。此外，<code>starter.causal_attention</code> 還藏著一個大 logits 溢位錯誤：解法是對每一列可見的 prefix 減去最大值做平移，之後才計算 exp 與正規化。</p>
+<p>TinyTransformer 裡頭有兩個 pre-norm blocks、殘差連接與 GELU feed-forward。它要解的任務是讀入像 <code>3,11,3,11…</code> 這類交替序列，再預測下一個 token。由於第一個位置只看過 <code>3</code>，根本沒線索知道配對的數字是什麼，所以 loss 從位置 1 才開始計算。訓練、驗證與測試會依照無序的 token pair 分組切分，確保 <code>(3,11)</code> 和 <code>(11,3)</code> 一定落在同一邊。</p>
+<details><summary>如果把 pair 和反向 pair 隨機分開，會出現什麼問題？</summary><p>模型在訓練集就已經看過同一組配對的另一種排列順序，驗證分數就會虛高、偏向死記配對。採用 group split 才能逼模型在沒見過的配對上真正運用前文線索，測出它的組合泛化能力。</p></details>
 <pre><code>python tiny_transformer.py --device cpu --steps 180 --ablate
 python test_torch.py</code></pre>
-<p>--ablate 以三個相同 seeds 比較完整模型與移除 attention 的模型。test_torch.py 會改掉未來 token，要求 prefix logits 不變；也檢查未來輸入的梯度為零、手寫 attention 與 SDPA 一致，以及存檔再載入保持預測。架構背景見 <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Attention Is All You Need</a>。</p>
+<p>加上 <code>--ablate</code> 後，程式會用三個相同的 seeds 比較完整模型與拿掉 attention 的對照組。<code>test_torch.py</code> 會刻意修改未來的 token，要求 prefix 位置的 logits 紋風不動；同時也會檢查未來輸入的梯度是否為零、手寫 attention 與 SDPA 是否一致，以及模型存檔再重新載入後的預測結果會不會走樣。架構背景可參考 <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Attention Is All You Need</a>。</p>
 
 <h3 id="ml-text">把自己的文字接進訓練流程</h3>
-<p>train_text.py 讀取本機 UTF-8 文字，以空白行分文件，用 256 種 byte tokens 訓練語言模型。完全相同的文件先去重，整篇文件分配到 train／validation／test。訓練從 train 文件抽視窗，驗證採固定、目標不重疊的視窗，避免每次驗證都換題。</p>
+<p><code>train_text.py</code> 會讀取本機的 UTF-8 文字檔，以空白行切出每篇文件，再用 256 種 byte tokens 訓練語言模型。開始切分前會去除內容完全相同的文件，並把整篇文件分配給 train、validation 或 test。訓練時從 train 文件隨機抽視窗，驗證時則使用固定且目標不重疊的視窗，避免每次驗證都在考不同的題目。</p>
 <pre><code>python train_text.py --steps 60 --output runs/text
 python train_text.py --steps 120 --resume runs/text/checkpoint.pt --output runs/text-resumed
 python test_text.py</code></pre>
-<p>附帶 24 段原創工程語料；以 <code>--corpus your-notes.txt</code> 換成自己的資料。文字任務每個位置都預測下一個 byte，從位置 0 評分；loss 除以 ln(2) 得到 bits per byte。調參看 validation，選好設定再加 <code>--evaluate-test</code> 開啟保留文件。</p>
-<p>訓練後用 <code>python generate_text.py --checkpoint runs/text-resumed/checkpoint.pt --prompt "A model"</code> 產生文字。調整 temperature=0、0.5、1.2，觀察重複、字元與句子變化；固定 seed 重現相同抽樣。</p>
-<p><code>--steps</code> 是總步數，從 60 續到 120 會再跑 60 步。checkpoint 保存原始資料切分、模型、AdamW 狀態、已完成步數與 batch sampling generator。續訓使用 checkpoint 的原文件；改語料時用 --corpus 啟動新訓練。test_text.py 要求「一次 30 步」與「15 步存檔再續到 30 步」的每個參數和驗證結果完全一致。</p>
-<details><summary>只存 model.state_dict，續訓後可能改變什麼？</summary><p>Adam 的一階、二階動量會從頭開始，下一批資料也可能不同。更新方向、步長與資料順序都會改變。把 optimizer state、步數與 sampling state 一起恢復，再用連續訓練作對照。</p></details>
-<p>下一個挑戰是切分自己的資料。同篇文章的不同版本、同一個對話或同一份程式碼的複本，按來源群組切分；加入一個故意洩漏的對照實驗，量出錯誤切分讓 metric 好看多少。</p>
+<p>專案隨附 24 段原創工程語料，你也可以加上 <code>--corpus your-notes.txt</code> 換成自己的筆記或文件。在這個文字任務裡，每個位置都要預測下一個 byte，所以從位置 0 就開始評分；把 loss 除以 <code>ln(2)</code> 就會得到 bits per byte。平常調參看 validation 就好，等到確定最終設定，再加上 <code>--evaluate-test</code> 開啟保留測試文件。</p>
+<p>訓練完成後，執行 <code>python generate_text.py --checkpoint runs/text-resumed/checkpoint.pt --prompt "A model"</code> 就能生成文字。試著把 <code>temperature</code> 調成 <code>0</code>、<code>0.5</code> 與 <code>1.2</code>，觀察輸出重複度、罕見字元與句子結構的變化；固定 <code>seed</code> 就能重現一模一樣的取樣結果。</p>
+<p>要注意 <code>--steps</code> 指的是累計總步數，所以從 60 步續訓到 120 步會再跑 60 步。checkpoint 裡完整保存了原始資料切分、模型權重、AdamW 狀態、已完成步數與 batch sampling generator。續訓時會沿用 checkpoint 裡的原文件；如果想換語料，請直接搭配 <code>--corpus</code> 啟動全新訓練。<code>test_text.py</code> 會嚴格驗證「一次跑完 30 步」與「15 步存檔再續訓到 30 步」的每個參數與驗證結果必須完全一致。</p>
+<details><summary>只存 model.state_dict，續訓後可能改變什麼？</summary><p>Adam 的一階與二階動量會全部歸零重來，下一批抽到的訓練資料也可能不同，導致更新方向、步長與資料順序全都走樣。務必把 optimizer state、已完成步數與 sampling state 一起存檔恢復，再用連續訓練當基準來對照。</p></details>
+<p>接下來的進階挑戰是切分你自己的資料集。遇到同一篇文章的不同版本、同一段對話或同一份程式碼的複本，請按來源群組一起切分；甚至可以刻意做一個洩漏資料的對照實驗，實際量出錯誤切分讓評估指標虛高了多少。</p>
+
 <h3 id="ml-profile">讓效能資料決定下一個改動</h3>
-<p>先量完整訓練 step，再查看 operator。profile_model.py warm up 五步，在 profiler 外量 12 步，另外輸出 CPU／CUDA trace。CUDA 的計時前後會同步裝置，避免只量到工作送進 queue 的時間。</p>
+<p>量測完整的訓練 step 耗時之後，才進去追單一 operator。<code>profile_model.py</code> 會先 warm up 五步，接著在 profiler 外面量測 12 步，另外輸出 CPU 與 CUDA 的 trace。計算 CUDA 時間之前與之後都會強制同步裝置，避免只量到「工作送進 GPU queue」的表面時間。</p>
 <pre><code>python profile_model.py --device cpu --batch 32
 python profile_model.py --device cuda --batch 32 --output runs/cuda-32
 python profile_model.py --device cuda --batch 256 --output runs/cuda-256
 python profile_model.py --device cuda --backend sdpa --batch 256 --output runs/sdpa</code></pre>
-<p>同時看 median step time、tokens/s、peak allocated memory 與前三個 self-time 熱點。小模型的 GPU 可能花很多時間啟動短 kernel；增加 batch 後若 tokens/s 明顯提升，就有線索追向固定成本。換成 SDPA 時保持輸入、權重、batch 相同，數值測試先通過，再比較效能。</p>
-<p>假設有 10 億 FP32 參數：權重 4 GB、梯度 4 GB、Adam 兩份狀態 8 GB，約 16 GB，另加 activation 和暫存。batch 增加主要推高 activation；optimizer sharding 降低的是參數相關常駐成本。先找出哪一項耗盡記憶體，再選 activation checkpointing、混合精度或 FSDP。</p>
-<p>操作範例：<a href="https://docs.pytorch.org/tutorials/recipes/recipes/profiler_recipe.html" target="_blank" rel="noopener">PyTorch Profiler</a>、<a href="https://docs.pytorch.org/tutorials/intermediate/scaled_dot_product_attention_tutorial.html" target="_blank" rel="noopener">SDPA</a>。</p>
+<p>判讀時請同時看 median step time、tokens/s、peak allocated memory，以及前三個 self-time 熱點。小模型跑在 GPU 上時，往往把大量時間花在反覆啟動短小的 kernel；如果在放大 batch 之後發現 tokens/s 明顯衝高，這就是固定啟動成本太高的明確線索。要切換成 SDPA 時，務必維持輸入、權重與 batch 一致，先確認數值測試全數通過，再來比對效能。</p>
+<p>算一筆簡單的帳：如果有 10 億個 FP32 參數，權重占 4 GB、梯度占 4 GB、Adam 的兩份狀態占 8 GB，光這幾項就已經用掉約 16 GB，還沒加上 activation 與暫存空間。放大 batch 主要會推高 activation 記憶體，而 optimizer sharding 省下的則是跟參數掛鉤的常駐成本。先抓出到底是哪一項先撞到上限，再決定要開 activation checkpointing、混合精度還是 FSDP。</p>
+<p>官方操作範例可參考 <a href="https://docs.pytorch.org/tutorials/recipes/recipes/profiler_recipe.html" target="_blank" rel="noopener">PyTorch Profiler</a> 與 <a href="https://docs.pytorch.org/tutorials/intermediate/scaled_dot_product_attention_tutorial.html" target="_blank" rel="noopener">SDPA</a>。</p>
 
-<h3 id="ml-ddp">用真實程序比對分散式更新</h3>
-<p>ddp_lab.py 啟動兩個 Python 程序，各拿一半訓練資料。DDP 對每個 local mean loss 的梯度做同步；另一個中央模型直接對全部資料的 mean loss 更新。12 步後，比較每個 rank 與中央模型的所有參數，並真的執行一次 1 MiB 的 all_reduce。</p>
+<h3 id="ml-ddp">用真實行程比對分散式更新</h3>
+<p><code>ddp_lab.py</code> 會啟動兩個獨立的 Python 行程，各自讀入一半的訓練資料。DDP 會在每一步對兩個行程的 local mean loss 梯度做同步；同一時間，另一個單機中央模型則直接拿全部資料的 mean loss 來更新。跑完 12 步之後，程式會比對每個 rank 與中央模型的所有參數，並實際執行一次 1 MiB 的 <code>all_reduce</code>。</p>
 <pre><code>python ddp_lab.py --world 2
 python ddp_lab.py --world 4</code></pre>
-<p>每個 rank 都有 m 筆資料時，平均 N 份 local mean gradient 就等於全部 Nm 筆資料的 mean gradient。若各 rank 筆數不同，先以 N·mᵣ/Σmᵣ 調整各自 loss，才會得到正確的樣本權重。執行 <code>python ddp_lab.py --world 2 --uneven</code> 使用 3／5 筆不等分資料；移除 loss 權重後，中央模型的數值比較會抓出錯誤。</p>
-<p>每個 rank 要以相同順序加入 collective。某一個 rank 提早退出、跳過 backward 或呼叫不同 collective，其他 rank 會等待無法配對的工作。用 <a href="https://docs.pytorch.org/tutorials/intermediate/ddp_tutorial.html" target="_blank" rel="noopener">DDP tutorial</a> 對照程式的初始化、梯度同步與程序結束。</p>
+<p>當每個 rank 都拿到剛好 <code>m</code> 筆資料時，把 <code>N</code> 份 local mean gradient 直接平均，結果就等於全部 <code>Nm</code> 筆資料的 mean gradient。但如果各個 rank 分到的筆數不一樣，就必須先把各自的 loss 乘上 <code>N·mᵣ/Σmᵣ</code>，才能還原成正確的樣本權重。執行 <code>python ddp_lab.py --world 2 --uneven</code> 會套用 3 與 5 筆的不等分資料；試著把 loss 權重拿掉，中央模型的數值比對立刻就會抓出錯誤。</p>
+<p>另外，每個 rank 必須用完全相同的順序參與 collective 通訊。只要有某一個 rank 提早退出、跳過 backward，或呼叫了不同的 collective，其他 rank 就會永遠卡在原地等待無法配對的通訊。可以對照 <a href="https://docs.pytorch.org/tutorials/intermediate/ddp_tutorial.html" target="_blank" rel="noopener">DDP tutorial</a>，檢查程式的初始化、梯度同步與行程結束流程。</p>
 
 <h3 id="ml-communication">算出增加 GPU 的收益</h3>
-<p>對 N 個 ranks，理想 ring all-reduce 每個 rank 傳送 2(N−1)S/N bytes，分成 reduce-scatter 與 all-gather，共 2(N−1) 輪。以每輪延遲 α、鏈路頻寬 β 計算：T≈2(N−1)α+2(N−1)S/(Nβ)。collectives.py 會逐步列出每個 chunk 傳給誰，並把結果與中央求和比對。</p>
-<p>400 MiB 梯度、4 ranks、100 Gbit/s、每輪 5 μs，得到每 rank 600 MiB、約 50.36 ms。若單 rank 的運算是 320 ms，四等分後每份 80 ms；未重疊時每步約 130.36 ms，速度約 2.45 倍。GPU 數增加，運算份額下降，通訊量卻逐漸接近 2S。</p>
+<p>面對 <code>N</code> 個 ranks 時，理想的 ring all-reduce 每個 rank 需要傳送 <code>2(N−1)S/N</code> bytes 的資料，拆成 reduce-scatter 與 all-gather 兩階段，合計共 <code>2(N−1)</code> 輪。若每輪延遲為 <code>α</code>、鏈路頻寬為 <code>β</code>，總通訊時間約為 <code>T≈2(N−1)α+2(N−1)S/(Nβ)</code>。<code>collectives.py</code> 會把每一輪誰傳哪個 chunk 給誰都列出來，並把最後彙總結果拿去跟單機求和對照。</p>
+<p>舉例來說，面對 400 MiB 的梯度、4 個 ranks、100 Gbit/s 頻寬以及每輪 5 μs 延遲，算出來每個 rank 要傳 600 MiB，通訊耗時約 50.36 ms。如果單張卡的運算原本要 320 ms，四等分後每份降成 80 ms；在完全沒有重疊的情況下，每步總時間約 130.36 ms，加速比約 2.45 倍。隨著 GPU 數量繼續往上加，每張卡分擔的運算時間會越來越短，但每個 rank 的通訊量卻會一步步逼近 <code>2S</code>。</p>
 <pre><code>python collectives.py --world 4 --gradient-mib 400
 python collectives.py --world 8 --gradient-mib 400</code></pre>
-<details><summary>預測：把 network bandwidth 加倍，能讓訓練時間減半嗎？</summary><p>這個例子的 bandwidth 部分從約 50.33 ms 降到 25.17 ms，運算 80 ms 與 latency 約 0.03 ms 保持，step 約 105.20 ms。再用 trace 看是否能把部分通訊藏在 backward 之後的重疊區間。</p></details>
-<p>接著比較 gradient accumulation、bucket size、FSDP、tensor parallelism 與 pipeline parallelism。它們分別改變同步頻率、重疊機會、參數常駐量、層內通訊與跨 stage 工作。用模型大小、activation、網路拓樸與 straggler 資料選方案。Backend 與 collective 的完整語義見 <a href="https://docs.pytorch.org/docs/stable/distributed.html" target="_blank" rel="noopener">torch.distributed</a>。</p>
+<details><summary>預測：把 network bandwidth 加倍，能讓訓練時間減半嗎？</summary><p>沒辦法減半。在這個例子裡，頻寬傳輸時間會從大約 50.33 ms 降到 25.17 ms，但 80 ms 的運算時間與約 0.03 ms 的延遲並不會變，所以整個 step 仍要大約 105.20 ms。接下來還得打開 trace，看看有沒有機會把一部分通訊藏在 backward 計算的重疊區間裡。</p></details>
+<p>接著你可以把 gradient accumulation、bucket size、FSDP、tensor parallelism 與 pipeline parallelism 放在一起比較：它們各自影響同步頻率、計算與通訊的重疊機會、參數常駐記憶體、層內通訊量，以及跨 stage 的排程工作。請根據模型規模、activation 大小、網路拓樸與 straggler 的實測資料來挑選方案。各 backend 與 collective 的完整語義請見 <a href="https://docs.pytorch.org/docs/stable/distributed.html" target="_blank" rel="noopener">torch.distributed</a>。</p>
 
 <h3 id="ml-review">把實驗交給另一位工程師重跑</h3>
-<p>report.md 要包含假設、切分、設定、全部 seeds、失敗樣本、CPU／GPU profiling、DDP 參數差異與擴充成本。Reviewer 重跑兩個命令並改一個條件，提出一個反例；你修正實作或縮小採用條件，再重跑驗證。</p>
-<p>完成這條路徑後，換上自己的文字語料，沿用資料切分與 checkpoint 續訓，再把 generate_text.py 接成可量測的推論服務，觀察 batching 對延遲與吞吐的影響。每週用一份可重跑的實驗回答一個明確問題；一個月後回看哪些決策被新證據改變。</p>
+<p><code>report.md</code> 必須寫清楚你的核心假設、資料切分方式、模型差異、所有 seeds 的跑分、失敗樣本分析、CPU 與 GPU profiling 結果、DDP 參數誤差以及擴充成本估算。交給審閱者後，請對方實際重跑兩道指令、修改一項條件並提出一個反例；你再根據回饋修正實作或限縮結論的適用範圍，重新跑完驗證。</p>
+<p>走完這條主線後，試著換成你自己的文字語料，沿用相同的資料切分與 checkpoint 續訓機制，再把 <code>generate_text.py</code> 包裝成可以量測的推論服務，觀察 batching 策略怎麼改變延遲與吞吐量。每週用一份可重跑的實驗回答一個明確問題；一個月後回頭看，你會清楚看見是哪些新證據改變了原本的工程決策。</p>
 </section>

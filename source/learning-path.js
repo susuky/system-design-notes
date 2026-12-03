@@ -8,24 +8,24 @@
   };
   const phases = {
     dsa: [
-      ['寫對邊界',[1,2,3,4,5],'能解釋成本、處理空輸入，並用結構保存需要的資訊。'],
-      ['選對結構與搜尋',[6,7,8,9],'從不變量選樹、堆、指標與搜尋範圍。'],
-      ['推導並驗證',[10,11,12],'從遞迴關係寫出解法，用反例與測試驗證。'],
-      ['規模與進階模型',[13,14,15,16,17,18,19,20],'把複雜輸入化成可計算的圖、樹、字串與狀態。'],
-      ['把演算法接進服務',[21,22,23,24,25],'在快取、限流、向量搜尋與推論排程中驗收行為。']
+      ['寫對邊界',[1,2,3,4,5],'寫得出時間與空間成本、擋住空輸入，並用合適的資料結構留住關鍵資訊。'],
+      ['選對結構與搜尋',[6,7,8,9],'從不變量出發，挑對樹、堆積、指標與搜尋範圍。'],
+      ['推導並驗證',[10,11,12],'從遞迴關係推導出解法，再用反例與測試驗證。'],
+      ['規模與進階模型',[13,14,15,16,17,18,19,20],'把複雜輸入拆解成可計算的圖、樹、字串與狀態。'],
+      ['把演算法接進服務',[21,22,23,24,25],'把演算法放進快取、限流、向量搜尋與推論排程裡驗收行為。']
     ],
     sd: [
-      ['需求、容量與通訊',[1,2,3,4],'把需求換成服務目標、硬體成本與 API 契約。'],
-      ['資料與可靠性',[7,5,6,8,9],'選儲存、快取與佇列，處理交易、傳輸與重送。'],
-      ['完整服務設計',[10,11,12,13,14,15,16],'把 API、分區、資料流與故障恢復接成一套設計。'],
-      ['大型模型基礎設施',[17,18,19],'估算 GPU 記憶體與通訊，設計訓練與推論路徑。'],
-      ['交付 AI 產品',[20,21,22,23,24],'驗證檢索權限、Agent 行為、品質、成本與整體服務。']
+      ['需求、容量與通訊',[1,2,3,4],'把產品需求換算成服務目標、硬體成本估算與 API 契約。'],
+      ['資料與可靠性',[7,5,6,8,9],'挑選合適的儲存、快取與佇列，處理交易、傳輸與重送。'],
+      ['完整服務設計',[10,11,12,13,14,15,16],'把 API、分區、資料流與故障恢復串成一套完整設計。'],
+      ['大型模型基礎設施',[17,18,19],'估算 GPU 記憶體與通訊量，設計出訓練與推論路徑。'],
+      ['交付 AI 產品',[20,21,22,23,24],'驗證檢索權限、Agent 行為、品質、成本與整體服務表現。']
     ]
   };
   const projects = [
-    {title:'權限變更後，RAG 還能讀到舊文件嗎？', code:'code-rag-consistency', design:'rag', dsa:[3,12,21,25], sd:[16,19,20,22], deliver:'實作版本與權限過濾、設計索引更新路徑，再注入刪除與重送事件。', checks:['撤銷後的檢索結果不含舊文件','更新重送維持相同結果','列出索引落後的處理方式']},
-    {title:'突發流量下的 LLM 批次排程', code:'code-admission-control', design:'llm', dsa:[7,24,25], sd:[2,19,22], deliver:'先寫有 token 上限與 deadline 的排程器，再估算副本數和排隊延遲。', checks:['每批 token 不超過容量','過期請求不佔住可用位置','尖峰與依賴故障有明確處理結果']},
-    {title:'重試三次，訂單只執行一次', code:'code-retry-ledger', design:'orders', dsa:[3,21,23], sd:[6,7,9,13,16], deliver:'把去重、配額與重試串成可測流程，再設計 outbox、消費者與補償。', checks:['同一請求的重送不重複扣款','一個租戶不耗盡其他租戶配額','故障恢復後能核對事件與最終狀態']}
+    {title:'權限變更後，RAG 還能讀到舊文件嗎？', code:'code-rag-consistency', design:'rag', dsa:[3,12,21,25], sd:[16,19,20,22], deliver:'實作版本與權限過濾、設計索引更新路徑，再注入刪除與重送事件測試。', checks:['權限撤銷後，檢索結果不能再出現舊文件','更新重送時仍維持相同結果','列出索引同步落後的處理方式']},
+    {title:'突發流量下的 LLM 批次排程', code:'code-admission-control', design:'llm', dsa:[7,24,25], sd:[2,19,22], deliver:'先寫出帶 token 上限與 deadline 的排程器，再估算副本數與排隊延遲。', checks:['每批 token 總數不超過系統容量','過期請求不會佔住可用位置','遇到流量尖峰與相依服務故障時有明確處理結果']},
+    {title:'重試三次，訂單只執行一次', code:'code-retry-ledger', design:'orders', dsa:[3,21,23], sd:[6,7,9,13,16], deliver:'把去重、配額與重試串成可測試流程，再設計 outbox、消費端與補償機制。', checks:['同一個請求重送也不會重複扣款','單一租戶不會耗盡其他租戶的配額','故障恢復後能核對事件紀錄與最終狀態']}
   ];
   const el = (tag, text, cls) => {const node = document.createElement(tag);if(text != null)node.textContent=text;if(cls)node.className=cls;return node;};
   const link = (text, href) => {const node=el('a',text);node.href=href;return node;};
@@ -79,9 +79,9 @@
   function mount(container, opts) {
     if(!container)return;
     container.replaceChildren();
-    const legend=el('p','讀完的單元會留下閱讀進度；獨立答對與到期重答，會累積在能力進度。','training-small');
+    const legend=el('p','讀完的單元會記在閱讀進度裡；獨立答對與到期重答，則會累積成你的能力進度。','training-small');
     container.append(legend);
-    const engineering=el('section',null,'path-project');engineering.append(el('h3','把知識做成作品'),el('p','從並行與程式碼維護，走到分散式系統、營運與模型訓練。每個專題都有可執行程式、故障案例與評審任務。'),link('進入工程實戰','#engineering-path'));container.append(engineering);
+    const engineering=el('section',null,'path-project');engineering.append(el('h3','把知識做成作品'),el('p','從並行處理與程式碼維護起步，一路走到分散式系統、線上維運與模型訓練。每個專題都附有可執行程式、故障案例和評審任務。'),link('進入工程實戰','#engineering-path'));container.append(engineering);
     const list=el('ol',null,'learning-path-list');let opened=false;
     for(const [name, numbers, outcome] of phases[opts.data.course]) {
       const item=el('li'), section=el('details',null,'path-phase'), summary=el('summary'), heading=el('span');
@@ -131,9 +131,9 @@
     const advanced=el('section',null,'path-advanced'), cards=el('div',null,'path-advanced-list');
     advanced.append(el('h3','從解題到技術決策'));
     const steps=[
-      ['獨立推理','讀完一節後閉卷解釋，改變一個條件，再給出能驗證結果的反例。','閉卷回想','#recall-practice'],
-      ['交付工程成果','完成陌生題與可執行專題，說明正確性、效能、失敗情境和修改理由。','工程實戰',opts.data.course==='dsa'?'#transfer-lab':'../data-structures-algorithms-notes/index.html#transfer-lab'],
-      ['帶領跨團隊決策','用RFC比較替代方案，處理事故、遷移、成本與組織取捨，交出評審可追問的作品。','Principal Engineer',opts.data.course==='sd'?'#principal-lab':'../system-design-notes/index.html#principal-lab']
+      ['獨立推理','讀完一節後合上教材自己講一遍，改掉一個前提條件，再找出能驗證結果的反例。','閉卷回想','#recall-practice'],
+      ['交付工程成果','完成陌生題與可執行專題，清楚說明正確性、效能、失敗情境與修改理由。','工程實戰',opts.data.course==='dsa'?'#transfer-lab':'../data-structures-algorithms-notes/index.html#transfer-lab'],
+      ['帶領跨團隊決策','用 RFC 比較替代方案，通盤處理事故、資料遷移、成本與組織取捨，交出經得起評審追問的作品。','Principal Engineer',opts.data.course==='sd'?'#principal-lab':'../system-design-notes/index.html#principal-lab']
     ];
     for(const [title,description,label,href] of steps){const item=el('article');item.append(el('h4',title),el('p',description),link(label,href));cards.append(item);}
     advanced.append(cards);container.append(advanced);

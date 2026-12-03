@@ -89,7 +89,7 @@
       workers: workerCapacity.map((capacity, index) => ({
         capacity, online: previous?.workers[index].online ?? true, queue: [], routed: 0
       })),
-      message: 'B 每拍只能完成 1 件。用輪詢送幾批，看看哪一台先開始排隊。'
+      message: 'B 每拍只能消化 1 件，比 A 和 C 慢很多。用「輪詢」送幾批試試看，觀察哪一台最先開始排隊。'
     };
   }
 
@@ -120,7 +120,7 @@
     state.failed += refused;
     const pending = state.workers.reduce((total, worker) => total + worker.queue.length, 0);
     const split = state.workers.map(worker => worker.routed).join('／');
-    state.message = `A／B／C 分到 ${split} 件，這拍完成 ${completed} 件，還有 ${pending} 件在等。${refused ? `另有 ${refused} 件因離線或佇列滿而失敗。` : ''}`;
+    state.message = `A／B／C 分到 ${split} 件，這拍完成 ${completed} 件，還有 ${pending} 件在等。${refused ? `另有 ${refused} 件因為離線或佇列滿了而被拒絕。` : ''}`;
   }
 
   function toggleWorker(state, index) {
@@ -130,15 +130,15 @@
     state.failed += lost;
     state.workers.forEach(item => { item.routed = 0; });
     state.message = worker.online
-      ? `${nodeNames[index]} 已上線，下批請求會重新納入分派。`
-      : `${nodeNames[index]} 已離線。${lost ? `原本排隊的 ${lost} 件計為失敗。` : ''}新請求只會送到上線的伺服器。`;
+      ? `${nodeNames[index]} 重新上線了，下一批請求就會納入分派。`
+      : `${nodeNames[index]} 已經離線。${lost ? `原本排在裡面的 ${lost} 件只好算作失敗。` : ''}接下來新請求只會派給還在線上的伺服器。`;
   }
 
   function cacheStart(config) {
     return {
       time: 0, version: 1, cached: 1, expires: config.ttl, cachedAt: 0, hits: 0, misses: 0, stale: 0,
       returned: null, latency: null, action: '',
-      message: '先寫入 v2，再送出讀取。快取裡的 v1 何時會被換掉？'
+      message: '先點「寫入新版本」升到 v2，再按「發送讀取」，看看快取裡的 v1 什麼時候才會被換掉。'
     };
   }
 
@@ -151,7 +151,7 @@
         state.hits++;
         const stale = state.cached !== state.version;
         if (stale) state.stale++;
-        state.message = `命中快取，5 ms 讀回 v${state.cached}。${stale ? `資料庫已是 v${state.version}，這次讀到舊版。` : ''}`;
+        state.message = `命中快取，花 5 ms 讀回 v${state.cached}。${stale ? `其實資料庫已經是 v${state.version} 了，所以這次讀到了舊版。` : ''}`;
       } else {
         state.action = 'miss';
         state.misses++;
@@ -160,23 +160,23 @@
         state.cachedAt = state.time;
         state.expires = state.time + config.ttl;
         state.latency = 70;
-        state.message = `未命中，回資料庫讀 v${state.version} 並回填。這次花 70 ms，新快取保留 ${config.ttl} 秒。`;
+        state.message = `快取未命中，回資料庫讀出 v${state.version} 並回填。這次花了 70 ms，新快取可以撐 ${config.ttl} 秒。`;
       }
     } else if (action === 'write') {
       state.version++;
       if (config.policy === 'invalidate') state.cached = null;
-      state.message = `資料庫已寫入 v${state.version}。${config.policy === 'invalidate' ? '快取同時失效，下次讀取會回源。' : '現有快取會留到原本的到期時間。'}`;
+      state.message = `資料庫已經寫入 v${state.version}。${config.policy === 'invalidate' ? '快取同步清除，下次讀取就會直接回源。' : '原本的快取不會馬上清掉，會留到 TTL 到期為止。'}`;
     } else if (action === 'time') {
       state.time++;
       if (state.cached !== null && state.time >= state.expires) {
         state.cached = null;
-        state.message = `來到第 ${state.time} 秒，快取已到期。下一次讀取會回資料庫。`;
+        state.message = `時間來到第 ${state.time} 秒，快取已經過期了。下一次讀取會回資料庫抓新版。`;
       } else {
-        state.message = `來到第 ${state.time} 秒。${state.cached === null ? '快取目前是空的。' : `v${state.cached} 還可使用 ${state.expires - state.time} 秒。`}`;
+        state.message = `時間來到第 ${state.time} 秒。${state.cached === null ? '目前快取是空的。' : `v${state.cached} 還可以撐 ${state.expires - state.time} 秒。`}`;
       }
     } else if (action === 'clear') {
       state.cached = null;
-      state.message = '已清除快取。下一次讀取會從資料庫取得最新版本。';
+      state.message = '快取已經清空，下一次讀取會直接回資料庫拿最新版本。';
     }
   }
 
@@ -184,7 +184,7 @@
     return {
       tick: 0, depth: 0, pending: 0, done: 0, refused: 0,
       admitted: 0, processed: 0, blocked: 0,
-      message: '每拍先入列，再由 worker 處理。連走幾拍，觀察佇列滿後工作留在哪裡。'
+      message: '每拍都是先塞進佇列，再由 worker 消化。連按幾拍，看看佇列塞滿之後多出來的工作會停在哪裡。'
     };
   }
 
@@ -200,11 +200,11 @@
     state.processed = Math.min(state.depth, config.service);
     state.depth -= state.processed;
     state.done += state.processed;
-    state.message = `這拍入列 ${state.admitted} 件，完成 ${state.processed} 件，還有 ${state.depth} 件在佇列。`;
+    state.message = `這拍有 ${state.admitted} 件進到佇列，處理完 ${state.processed} 件，目前還有 ${state.depth} 件排在裡面。`;
     if (state.blocked) {
       state.message += config.policy === 'pause'
-        ? `另有 ${state.blocked} 件留在來源，等待下一拍重送。`
-        : `另有 ${state.blocked} 件被拒絕。`;
+        ? `另外有 ${state.blocked} 件塞不進去，先留在來源等下一拍再重送。`
+        : `另外有 ${state.blocked} 件因為塞不下而直接被拒絕。`;
     }
   }
 
@@ -212,7 +212,7 @@
     return {
       confirmed: 1, versions: [1, 1, 1], online: previous?.online.slice() || [true, true, true],
       contacted: [], result: '—', elapsed: '—', stale: 0, failed: 0, status: '',
-      message: '把 W 和 R 都設成 1，寫入後立刻讀取，看看兩次操作找的是哪一個副本。'
+      message: '先把 W 和 R 都調成 1，寫入後馬上讀取，看看這兩次操作各自找上了哪一個副本。'
     };
   }
 
@@ -228,7 +228,7 @@
       state.result = available.length ? '同步完成' : '無上線副本';
       state.status = available.length ? 'flow' : 'warn';
       state.elapsed = '—';
-      state.message = `把已確認的 v${state.confirmed} 送到 ${available.length} 個上線副本。離線副本保留原來的版本。`;
+      state.message = `把已確認的 v${state.confirmed} 同步給 ${available.length} 個上線副本；離線的副本暫時保留舊版本。`;
       return;
     }
     state.contacted = available.slice(0, target);
@@ -237,7 +237,7 @@
       state.result = '仲裁失敗';
       state.elapsed = '—';
       state.status = 'warn';
-      state.message = `${isWrite ? '寫入' : '讀取'}需要 ${target} 個回應，目前只有 ${available.length} 個副本上線。`;
+      state.message = `${isWrite ? '寫入' : '讀取'}需要湊齊 ${target} 個回應，但現在只有 ${available.length} 個副本在線上。`;
       return;
     }
 
@@ -249,13 +249,13 @@
       for (const index of state.contacted) state.versions[index] = state.confirmed;
       state.result = '已確認 v' + state.confirmed;
       state.status = 'flow';
-      state.message = `${names} 回應後，v${state.confirmed} 確認寫入。其他副本等到同步才會追上。`;
+      state.message = `${names} 回應確認後，v${state.confirmed} 正式寫入完成。其他沒參與的副本得等同步才會追上。`;
     } else {
       const version = Math.max(...state.contacted.map(index => state.versions[index]));
       if (version < state.confirmed) state.stale++;
       state.result = '讀到 v' + version;
       state.status = version < state.confirmed ? 'warn' : 'flow';
-      state.message = `從 ${names} 取回的最高版本是 v${version}。${version < state.confirmed ? `最新已確認版本是 v${state.confirmed}。` : '已讀到最新的確認版本。'}`;
+      state.message = `從 ${names} 拿回來的最高版本是 v${version}。${version < state.confirmed ? `不過最新已確認的版本其實已經是 v${state.confirmed} 了。` : '這就是目前最新的已確認版本。'}`;
     }
   }
 
@@ -267,7 +267,7 @@
       tick: 0, status: 'Closed', healthy: previous?.healthy ?? false,
       failures: 0, cooldown: 0, downstreamHits: 0, fastFailed: 0, succeeded: 0, failed: 0,
       lastHits: 0, lastFastFailed: 0,
-      message: '下游目前正在故障。先用預設斷路器或切到「無保護重試」送幾批請求，再點下游讓它恢復。'
+      message: '下游現在正在故障。先用預設斷路器或切到「無保護重試」送幾批請求看看，再點下游讓它恢復。'
     };
   }
 
@@ -277,8 +277,8 @@
       state.lastHits = 0;
       state.lastFastFailed = 0;
       state.message = state.healthy
-        ? '下游服務已恢復正常。若斷路器還在 Open，可先推進冷卻再試探。'
-        : '下游服務開始故障（所有請求都會失敗）。';
+        ? '下游服務恢復正常了。如果斷路器還卡在 Open，可以先推進冷卻再讓它探測。'
+        : '下游服務現在開始故障，打過去的請求都會失敗。';
       return;
     }
     if (action === 'cool') {
@@ -289,14 +289,14 @@
         state.cooldown = Math.max(0, state.cooldown - 1);
         if (state.cooldown === 0) {
           state.status = 'Half-Open';
-          state.message = '冷卻結束，斷路器切進 Half-Open，下一批只放 1 件探測請求過去。';
+          state.message = '冷卻時間到了，斷路器切進 Half-Open，下一批只放 1 件探測請求過去試試。';
         } else {
-          state.message = `冷卻中，還剩 ${state.cooldown} 拍才會進 Half-Open。`;
+          state.message = `冷卻中，還要再等 ${state.cooldown} 拍才會進到 Half-Open。`;
         }
       } else {
         state.message = state.status === 'Half-Open'
-          ? '已經是 Half-Open，點「送一批請求」進行單筆探測。'
-          : '目前是 Closed 狀態，不需冷卻。';
+          ? '已經是 Half-Open 狀態了，按「送一批請求」就能送出單筆探測。'
+          : '目前本來就是 Closed 狀態，不需要冷卻。';
       }
       return;
     }
@@ -308,20 +308,20 @@
         state.downstreamHits += config.arrivals;
         state.lastHits = config.arrivals;
         state.succeeded += config.arrivals;
-        state.message = `無保護模式：${config.arrivals} 件一次通過，下游承受 ${config.arrivals} 次呼叫。`;
+        state.message = `無保護模式：${config.arrivals} 件直接穿過，下游承受了 ${config.arrivals} 次呼叫。`;
       } else {
         const hits = config.arrivals * 3;
         state.downstreamHits += hits;
         state.lastHits = hits;
         state.failed += config.arrivals;
-        state.message = `無保護＋重試 3 次：${config.arrivals} 件全失敗，卻對故障下游打出了 ${hits} 次呼叫！`;
+        state.message = `無保護＋重試 3 次：${config.arrivals} 件最後全數失敗，卻對已經故障的下游轟出了 ${hits} 次呼叫！`;
       }
       return;
     }
     if (state.status === 'Open') {
       state.fastFailed += config.arrivals;
       state.lastFastFailed = config.arrivals;
-      state.message = `斷路器 Open：${config.arrivals} 件直接快速失敗，下游收到 0 次呼叫（冷卻剩 ${state.cooldown} 拍）。`;
+      state.message = `斷路器 Open：這 ${config.arrivals} 件直接快速失敗，下游完全沒收到請求（冷卻剩 ${state.cooldown} 拍）。`;
       return;
     }
     if (state.status === 'Half-Open') {
@@ -335,14 +335,14 @@
         state.downstreamHits += rest;
         state.lastHits += rest;
         state.succeeded += config.arrivals;
-        state.message = `探測成功！斷路器回到 Closed，本批 ${config.arrivals} 件全數完成。`;
+        state.message = `探測成功！斷路器切回 Closed，這一批 ${config.arrivals} 件全數順利完成。`;
       } else {
         state.status = 'Open';
         state.cooldown = 2;
         state.failed += 1;
         state.fastFailed += rest;
         state.lastFastFailed = rest;
-        state.message = `探測失敗，立刻退回 Open 重新冷卻 2 拍；其餘 ${rest} 件直接快速失敗。`;
+        state.message = `探測失敗，立刻退回 Open 重新冷卻 2 拍；同批剩下的 ${rest} 件直接快速失敗。`;
       }
       return;
     }
@@ -369,10 +369,10 @@
       }
     }
     state.message = state.status === 'Open'
-      ? `連續失敗達 3 次，斷路器跳開成 Open！本拍擋下後面 ${state.lastFastFailed} 件。`
+      ? `連續失敗滿 3 次，斷路器跳開成 Open！這一拍剩下的 ${state.lastFastFailed} 件直接擋下。`
       : state.healthy
-        ? `斷路器 Closed：${config.arrivals} 件全部成功。`
-        : `下游失敗 ${batchFailed} 次（連敗 ${state.failures}／3），還差 ${3 - state.failures} 次跳開。`;
+        ? `斷路器 Closed：${config.arrivals} 件全部順利通過。`
+        : `下游失敗了 ${batchFailed} 次（目前連敗 ${state.failures}／3），再失敗 ${3 - state.failures} 次就會跳開。`;
   }
 
   function assignHashOwners(online, config) {
@@ -402,14 +402,14 @@
       changes: 0,
       lastStrategy: config.strategy,
       lastVnodes: config.vnodes,
-      message: '目前有 A、B、C 三個分片承接 12 筆鍵。試著讓「分片 D」上線，比較取模與一致性雜湊環的搬移量。'
+      message: '現在由 A、B、C 三個分片一起承接 12 筆鍵。點一下「切換分片 D」讓它上線，比較看看取模跟一致性雜湊環各自要搬多少筆資料。'
     };
   }
 
   function hashingAction(state, config, action) {
     const index = action === 'toggle-d' ? 3 : Number(action.slice(-1));
     if (state.online[index] && state.online.filter(Boolean).length <= 1) {
-      state.message = '至少要保留 1 個在線分片，否則資料無處可放。';
+      state.message = '至少得保留 1 個上線的分片，不然資料就沒地方放了。';
       return;
     }
     state.online[index] = !state.online[index];
@@ -421,13 +421,13 @@
     const label = shardNames[index];
     const verb = state.online[index] ? '上線擴容' : '下線縮容';
     const pct = Math.round(moved * 100 / hashRingKeys.length);
-    state.message = `分片 ${label} ${verb}（${config.strategy === 'modulo' ? '取模 hash % N' : `雜湊環・每節點 ${config.vnodes} 虛擬點`}）：12 筆鍵搬移了 ${moved} 筆（${pct}%）。`;
+    state.message = `分片 ${label} ${verb}（${config.strategy === 'modulo' ? '取模 hash % N' : `雜湊環・每節點 ${config.vnodes} 虛擬點`}）：12 筆鍵裡共有 ${moved} 筆需要搬移（${pct}%）。`;
   }
 
   const definitions = {
     routing: {
       title: '負載平衡', chapter: 'chapter-03', chapterTitle: '硬體與效能',
-      hint: '點伺服器切換上線狀態。用同樣的流量比較輪詢和依排隊量分派。',
+      hint: '直接點圖上的伺服器就能切換上線／離線。試著用相同流量比較「輪詢」跟「預估最早完成」差在哪裡。',
       controls: [
         range('arrivals', '每批請求', 1, 12, 6, '件'),
         select('strategy', '分派策略', 'round', [['round', '輪詢'], ['work', '預估最早完成']])
@@ -463,7 +463,7 @@
     },
     cache: {
       title: '快取 TTL', chapter: 'c05-metadata-cache', chapterTitle: '快取',
-      hint: '點快取可清除內容。「推進 1 秒」會消耗 TTL，調整滑桿則從下次回填開始生效。',
+      hint: '點一下快取節點就能清空內容。「推進 1 秒」會讓時間流逝並消耗 TTL；調整滑桿則會從下一次回填才開始生效。',
       controls: [
         range('ttl', '下次回填的 TTL', 1, 12, 4, '秒'),
         select('policy', '資料庫更新後', 'ttl', [['ttl', '等 TTL 到期'], ['invalidate', '立即刪除快取']])
@@ -500,7 +500,7 @@
     },
     queue: {
       title: '佇列背壓', chapter: 'c06-full-empty', chapterTitle: '佇列與非同步',
-      hint: '佇列有 8 格。把到達速率降為 0，再推進幾拍，看看要多久才清空。',
+      hint: '佇列一共 8 格。試著先把到達速率降到 0，再連推幾拍，看看要花多久才能把積壓消化完。',
       controls: [
         range('arrivals', '每拍新工作', 0, 12, 7, '件'),
         range('service', '每拍處理上限', 0, 8, 3, '件'),
@@ -538,7 +538,7 @@
     },
     quorum: {
       title: '複本仲裁', chapter: 'ch03-regions-zones-datacenters-racks-servers', chapterTitle: '跨區與多數票',
-      hint: '寫入優先等 A，讀取優先等 C。點副本模擬故障，再試讀寫。',
+      hint: '寫入固定先找 A，讀取固定先找 C。點任一個副本切換故障狀態，再試試讀寫會發生什麼事。',
       controls: [
         range('writes', '寫入回應數 W', 1, 3, 2, '個'),
         range('reads', '讀取回應數 R', 1, 3, 1, '個')
@@ -577,7 +577,7 @@
     },
     breaker: {
       title: '斷路器與重試風暴', chapter: 'c13-circuit-breaker', chapterTitle: '斷路器',
-      hint: '點「下游服務」切換正常／故障。試試先用無保護重試打垮下游，再改切斷路器保護。',
+      hint: '點「下游服務」就能切換正常或故障。可以先切到無保護重試感受重試風暴，再切回斷路器看看怎麼止血。',
       controls: [
         range('arrivals', '每批請求', 1, 10, 4, '件'),
         select('mode', '防護策略', 'breaker', [['breaker', '斷路器（連敗 3 次開路）'], ['storm', '無保護＋每件重試 3 次']])
@@ -610,7 +610,7 @@
     },
     hashing: {
       title: '一致性雜湊與搬移量', chapter: 'ch11-consistent-hashing', chapterTitle: '一致性雜湊',
-      hint: '點分片 A–D 可直接切換上線／離線，觀察擴容或掉節點時，12 筆鍵有多少筆需要重搬。',
+      hint: '直接點分片 A–D 就能切換上線或離線，觀察擴容或掉節點時，12 筆鍵到底有幾筆得重新搬家。',
       controls: [
         select('strategy', '路由方式', 'modulo', [['modulo', '取模 hash % N'], ['ring', '一致性雜湊環']]),
         range('vnodes', '每節點虛擬點數', 1, 8, 3, '個')
@@ -631,8 +631,8 @@
           state.lastStrategy = config.strategy;
           state.lastVnodes = config.vnodes;
           state.message = config.strategy === 'modulo'
-            ? '已切成「取模 hash % N」。現在切換分片 D，看看會搬動多少比例的鍵。'
-            : `已切成「一致性雜湊環（每節點 ${config.vnodes} 虛擬點）」。切換分片 D，看看搬移範圍是不是只剩新節點接手的那一段。`;
+            ? '已經切換成「取模 hash % N」。現在讓分片 D 上線或離線，看看會一口氣搬動多少比例的鍵。'
+            : `已經切換成「一致性雜湊環（每節點 ${config.vnodes} 虛擬點）」。試著切換分片 D，看看需要搬移的鍵是不是只剩下新節點接手的那一小段。`;
         }
         const counts = [0, 0, 0, 0];
         state.owners.forEach(owner => { counts[owner]++; });

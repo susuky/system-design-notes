@@ -37,7 +37,7 @@ function trends(training,now=Date.now()){
 function checkpointStatus(row){
  if(!row?.artifact?.trim())return {label:'尚未開始',kind:'new'};
  const current=(row.feedback||[]).filter(f=>f.artifact===row.artifact&&f.submittedAt===row.completedAt).sort((a,b)=>b.at-a.at)[0];
- if(current)return {label:current.verdict==='ready'?'這份作品通過評審':'依回饋修訂',kind:current.verdict==='ready'?'reviewed':'revise',reviewer:current.reviewer};
+ if(current)return {label:current.verdict==='ready'?'這份作品通過評審':'請依回饋修訂',kind:current.verdict==='ready'?'reviewed':'revise',reviewer:current.reviewer};
  return {label:row.completedAt?'作品待評審':'作品草稿',kind:row.completedAt?'submitted':'draft'};
 }
 function principalNext(goal,data,lookup){
@@ -90,7 +90,7 @@ function goalNext(goal,data,lookup,now=Date.now(),stepsFor){
  const chosen=rows.filter(x=>rank(x)<4).sort((a,b)=>rank(a)-rank(b)||(rank(a)===-1?(b.row.practiceAt||0)-(a.row.practiceAt||0):rank(a)===1?a.row.dueAt-b.row.dueAt:rank(a)===2?(b.row.updatedAt||0)-(a.row.updatedAt||0):a.index-b.index))[0];
  if(!chosen)return null;
  const kind=rank(chosen)===-1?'practice':rank(chosen)===1?'review':chosen.status.kind;
- const reason={practice:'接著完成上次的對話與修訂。',revise:'挑一則評審意見，把設計與驗證一起修好。',review:'隔了一週，換個條件重述你的取捨，再回顧作品。',draft:'接著完成上次的草稿，補上尚未驗證的假設。',new:'從這份交付開始，把想法做成可討論的作品。'}[kind];
+ const reason={practice:'接著完成上次的對話與修訂。',revise:'挑一則評審意見，把設計與驗證一起補齊。',review:'隔了一週，試著換個條件重述你的取捨，再回顧這份作品。',draft:'接著完成上次的草稿，補上還沒驗證的假設。',new:'從這份交付開始，把想法做成能拿出來討論的作品。'}[kind];
  return {...chosen.unit,kind,reason};
 }
 function trackProgress(track,lookup){
@@ -98,25 +98,25 @@ function trackProgress(track,lookup){
  return {total:rows.length,reviewed:rows.filter(row=>row.status.kind==='reviewed').length,submitted:rows.filter(row=>row.status.kind==='submitted').length,rows};
 }
 function readPassport(packet){
- if(packet?.format!=='course-learning-passport'||packet.version!==1||!packet.courses||typeof packet.courses!=='object')throw new Error('請選擇「兩課學習護照」匯出的 JSON。');
+ if(packet?.format!=='course-learning-passport'||packet.version!==1||!packet.courses||typeof packet.courses!=='object')throw new Error('請選擇「兩課學習護照」匯出的 JSON 檔案。');
  const courses={};
- for(const course of ['dsa','sd']){const bundles=packet.courses[course]||[];if(!Array.isArray(bundles))throw new Error('課程進度格式有誤。');courses[course]=bundles.map(bundle=>{
+ for(const course of ['dsa','sd']){const bundles=packet.courses[course]||[];if(!Array.isArray(bundles))throw new Error('課程進度的格式有誤。');courses[course]=bundles.map(bundle=>{
   if(bundle?.format!=='course-learning-progress'||bundle.course!==course||bundle.version!==1||!bundle.training||bundle.training.course!==course)throw new Error('課程進度與課程名稱不一致。');return copy(bundle);
  });}
- if(!courses.dsa.length&&!courses.sd.length)throw new Error('護照裡沒有課程進度。');
+ if(!courses.dsa.length&&!courses.sd.length)throw new Error('這份護照裡還沒有課程進度。');
  return {format:'course-learning-passport',version:1,courses,goal:packet.goal||{}};
 }
 function releaseSummary(report){
  const action=report.decision?.action,labels={deploy:'符合發布條件',hold:'繼續觀察',reject:'停止發布'};
  if(!labels[action])return '';
- const simple={'critical-failure':'關鍵失敗案例未解決','uncertain-quality':'整體改善區間包含零','small-gain':'改善低於目標',latency:'延遲超過門檻',cost:'成本超過門檻'};
+ const simple={'critical-failure':'關鍵失敗案例還沒解決','uncertain-quality':'整體改善區間包含零','small-gain':'改善幅度低於目標',latency:'延遲超過門檻',cost:'成本超過門檻'};
  const prefix={'missing-slice':'缺少必要切片','slice-regression':'切片品質退步','uncertain-slice':'切片改善仍不確定'};
  const reasons=(report.decision.reasons||[]).map(reason=>{const [kind,...rest]=reason.split(':');return simple[reason]||(prefix[kind]?prefix[kind]+'：'+rest.join(':'):reason);});
  return '發布決策：'+labels[action]+(reasons.length?'。'+reasons.join('；'):'');
 }
 function parseReport(value,course){
  const projects=course==='dsa'?['mixed-systems','autograd-engine']:['research-stack','reliable-worker','principal-strategy','principal-leadership','inference-engine','parallel-training','research-reproduction','post-training'];
- if(value?.format!=='course-capstone-result'||value.version!==1||value.course!==course||!projects.includes(value.project)||typeof value.implementation!=='string'||!value.implementation.trim()||typeof value.passed!=='boolean'||!Array.isArray(value.checks)||!value.checks.length||value.checks.some(c=>typeof c.name!=='string'||typeof c.passed!=='boolean'))throw new Error('請匯入本課程專案用 --report 產生的測試結果。');
+ if(value?.format!=='course-capstone-result'||value.version!==1||value.course!==course||!projects.includes(value.project)||typeof value.implementation!=='string'||!value.implementation.trim()||typeof value.passed!=='boolean'||!Array.isArray(value.checks)||!value.checks.length||value.checks.some(c=>typeof c.name!=='string'||typeof c.passed!=='boolean'))throw new Error('請匯入本課程專案用 --report 產生的測試結果檔案。');
  if(value.passed!==value.checks.every(c=>c.passed))throw new Error('總結果與個別測試結果不一致。');
  if(value.project==='post-training'&&Object.prototype.hasOwnProperty.call(value,'release_ready')&&(typeof value.release_ready!=='boolean'||!['deploy','hold','reject'].includes(value.decision?.action)||!Array.isArray(value.decision.reasons)||value.decision.reasons.some(r=>typeof r!=='string')||value.release_ready!==(value.decision.action==='deploy')))throw new Error('發布結論與發布條件不一致。');
  return copy(value);
@@ -144,7 +144,7 @@ function mountApp(win,data){
  const link=(text,href)=>{const a=el('a',text);a.href=href;return a;};
  const btn=(text,fn)=>{const b=el('button',text,'small-button');b.type='button';b.onclick=fn;return b;};
  const label=(text,input)=>{const l=el('label',text);if(input.type==='checkbox'){l.className='growth-toggle';l.prepend(input);}else l.append(input);return l;};
- function save(){try{state=merge(JSON.parse(win.localStorage.getItem(key)),state,course);win.localStorage.setItem(key,JSON.stringify(state));win.dispatchEvent(new win.CustomEvent('course:saved'));return true;}catch(_){const s=doc.getElementById('growth-status');if(s)s.textContent='這次變更暫存於頁面，請匯出學習護照。';return false;}}
+ function save(){try{state=merge(JSON.parse(win.localStorage.getItem(key)),state,course);win.localStorage.setItem(key,JSON.stringify(state));win.dispatchEvent(new win.CustomEvent('course:saved'));return true;}catch(_){const s=doc.getElementById('growth-status');if(s)s.textContent='這次變更先暫存在本頁，記得匯出學習護照保存。';return false;}}
  function choose(role,level){state.role=role;state.level=level;state.goalAt=Math.max(Date.now(),state.goalAt+1);save();}
  function bundles(){const result=copy(foreign);result[course]=[win.CourseTraining.buildBundle()];return result;}
  function latest(courseId){return [...(bundles()[courseId]||[])].sort((a,b)=>Date.parse(b.exportedAt)-Date.parse(a.exportedAt))[0];}
@@ -159,7 +159,7 @@ function mountApp(win,data){
  function openPassport(){const focus=()=>{const target=doc.getElementById('growth-passport');if(target){target.tabIndex=-1;target.scrollIntoView({block:'start'});target.focus({preventScroll:true});}};if(win.location.hash==='#learning-progress'){win.CourseTraining.route(doc.getElementById('learning-progress'),null);win.requestAnimationFrame(focus);}else{win.addEventListener('hashchange',()=>win.requestAnimationFrame(focus),{once:true});win.location.hash='learning-progress';}}
  function mountPath(host,opts){
   const box=el('section',null,'growth-path');box.id='growth-role-path';
-  const heading=el('div',null,'growth-heading');heading.append(el('h3','你的工程成長路徑'),el('p','選一個目標，從下面的作品開始。','training-small'));box.append(heading);
+  const heading=el('div',null,'growth-heading');heading.append(el('h3','你的工程成長路徑'),el('p','選一個工程目標，從下面的實作作品開始。','training-small'));box.append(heading);
   const selectors=el('div',null,'growth-selectors'),role=el('select'),level=el('select');role.id='growth-role';level.id='growth-level';
   for(const r of data.roles){const o=el('option',r.title);o.value=r.id;role.append(o);}role.value=state.role;
   data.levels.forEach((text,i)=>{const o=el('option',text);o.value=String(i);level.append(o);});level.value=String(state.level);
@@ -203,7 +203,7 @@ function mountApp(win,data){
   const goal=!ongoing&&!plan?goalWork(opts.state):null;
   if(goal){
    doc.getElementById('training-plan-title').textContent=data.levels[state.level]+' · '+goal.label;
-   doc.getElementById('training-plan-copy').textContent=goal.reason+(opts.state.settings.minutes===5?' 今天先推進一個判斷，草稿會保留。':'');
+   doc.getElementById('training-plan-copy').textContent=goal.reason+(opts.state.settings.minutes===5?' 今天先推進一個判斷就好，草稿都會留著。':'');
    doc.getElementById('training-start').textContent=({practice:'繼續',revise:'修訂',review:'回顧',draft:'繼續',new:'開始'}[goal.kind]||'開始')+' '+data.levels[state.level]+' 訓練';
    return goal;
   }
@@ -213,7 +213,7 @@ function mountApp(win,data){
   }
   if(!plan||ongoing)return plan;
   const title=doc.getElementById('training-plan-title'),desc=doc.getElementById('training-plan-copy');
-  if(title)title.textContent=plan.delayed?'一週後，換個條件再試':'把剛才卡住的地方解開';
+  if(title)title.textContent=plan.delayed?'一週過去了，換個條件再試一次':'把剛才卡住的地方解開';
   if(desc)desc.textContent=plan.origin.skill+'：'+plan.feedback;
   const b=doc.getElementById('training-start');if(b)b.textContent='練一題新情境';
   return plan;
@@ -224,9 +224,9 @@ function mountApp(win,data){
  function mountProgress(host){
   doc.getElementById('growth-passport')?.remove();const box=el('section',null,'growth-passport');box.id='growth-passport';box.append(el('h3','兩課學習護照'));
   const grid=el('div',null,'growth-course-grid');
-  for(const courseId of ['dsa','sd']){const b=latest(courseId),card=el('section'),title=courseId==='dsa'?'資料結構與演算法':'系統設計';card.append(el('h4',title));if(b){const s=trends(b.training);card.append(el('p',s.practiced+' 題練習 · '+s.retained+' 題間隔複習通過'));const comparison=el('p',null,'training-small');comparison.textContent='本週獨立答對 '+s.current.independent+' / '+s.current.attempts+' 次；前週 '+s.previous.independent+' / '+s.previous.attempts+' 次。';card.append(comparison);if(courseId!==course)card.append(el('p','匯入於 '+new Date(b.exportedAt).toLocaleString('zh-TW'),'training-small'));}else card.append(el('p','匯出這套教材的護照，帶回來合併。','training-small'));if(courseId!==course)card.append(link('開啟這套教材的進展',(courseId==='dsa'?'../data-structures-algorithms-notes/index.html':'../system-design-notes/index.html')+'#learning-progress'));grid.append(card);}box.append(grid);
+  for(const courseId of ['dsa','sd']){const b=latest(courseId),card=el('section'),title=courseId==='dsa'?'資料結構與演算法':'系統設計';card.append(el('h4',title));if(b){const s=trends(b.training);card.append(el('p',s.practiced+' 題練習 · '+s.retained+' 題間隔複習通過'));const comparison=el('p',null,'training-small');comparison.textContent='本週獨立答對 '+s.current.independent+' / '+s.current.attempts+' 次；上週 '+s.previous.independent+' / '+s.previous.attempts+' 次。';card.append(comparison);if(courseId!==course)card.append(el('p','匯入於 '+new Date(b.exportedAt).toLocaleString('zh-TW'),'training-small'));}else card.append(el('p','匯出另一套教材的護照，就能帶回來一起合併。','training-small'));if(courseId!==course)card.append(link('開啟這套教材的進展',(courseId==='dsa'?'../data-structures-algorithms-notes/index.html':'../system-design-notes/index.html')+'#learning-progress'));grid.append(card);}box.append(grid);
   const actions=el('div',null,'training-actions'),output=el('p');output.id='growth-status';output.setAttribute('role','status');
-  actions.append(btn('匯出兩課護照',()=>{download('engineering-learning-passport.json',JSON.stringify(passport(),null,2),'application/json');output.textContent='已匯出兩課進度、筆記、草稿、作品與共同目標。';}));
+  actions.append(btn('匯出兩課護照',()=>{download('engineering-learning-passport.json',JSON.stringify(passport(),null,2),'application/json');output.textContent='已匯出兩課的進度、筆記、草稿、作品與共同目標。';}));
   const file=el('input');file.type='file';file.accept='.json,application/json';file.id='growth-passport-file';const upload=label('匯入護照',file);upload.className='growth-upload';actions.append(upload);
   actions.append(btn('下載作品總覽',()=>download('engineering-evidence.md',exportMarkdown(),'text/markdown')));box.append(actions,output);
   const preview=el('div');preview.hidden=true;box.append(preview);
@@ -250,7 +250,7 @@ function mountApp(win,data){
    }),btn('取消',()=>{preview.hidden=true;output.textContent='已取消匯入。';}));actionRow.firstElementChild.className='button primary';preview.append(actionRow);
   }catch(error){preview.hidden=true;output.textContent=error.message;}};
   const reportSection=el('details');reportSection.append(el('summary','匯入實作測試結果'));
-  const input=el('input');input.type='file';input.accept='.json,application/json';input.id='growth-report-file';reportSection.append(el('p','在專案驗收命令加入 --report result.json，再選取產生的檔案。','training-small'),label('測試結果 JSON',input));
+  const input=el('input');input.type='file';input.accept='.json,application/json';input.id='growth-report-file';reportSection.append(el('p','在專案驗收命令加上 --report result.json，再選取產生的結果檔。','training-small'),label('測試結果 JSON',input));
   const reports=el('div');reports.id='growth-reports';
   function renderReports(){reports.replaceChildren();for(const r of [...state.reports].reverse()){const detail=el('details'),mode={learner:'自己的實作',starter:'起始程式',reference:'參考實作'}[r.implementation]||'自己的實作（'+r.implementation+'）',release=releaseSummary(r);detail.append(el('summary',r.project+(r.stage?' / '+r.stage:'')+' · '+mode+' · '+(r.passed?'測試通過':'仍有失敗')+(release?' · '+release.split('。')[0]:'')));if(release)detail.append(el('p',release));detail.append(el('p','匯入的測試結果 · '+r.checks.filter(c=>c.passed).length+' / '+r.checks.length+' 項 · seed '+r.seed,'training-small'));const list=el('ul');for(const c of r.checks)list.append(el('li',(c.passed?'通過：':'失敗：')+c.name+(c.detail?' — '+(typeof c.detail==='string'?c.detail:JSON.stringify(c.detail)):'')));detail.append(list);if(r.metrics)detail.append(el('pre',JSON.stringify(r.metrics,null,2)));reports.append(detail);}}
   input.onchange=async()=>{const f=input.files[0];input.value='';if(!f)return;try{const report=parseReport(JSON.parse(await f.text()),course);state.reports=unique([...state.reports,report]);save();renderReports();output.textContent='已匯入 '+report.project+' 的測試結果。';}catch(error){output.textContent=error.message;}};renderReports();reportSection.append(reports);box.append(reportSection);

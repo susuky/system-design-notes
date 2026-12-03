@@ -1,30 +1,30 @@
 <section class="engineering-lesson" aria-labelledby="production-service-lesson-title">
   <h3 id="production-service-lesson-title">HTTP 200，全站使用者卻等太久</h3>
-  <p>報價服務正常回傳 200，但價格依賴從 10 ms 變成 180 ms。若儀表板只看錯誤碼，它會一片正常。這個實驗讓你定義客戶端 SLI、注入延遲、沿 trace 找依賴、回復設定，再用新流量驗證效果。</p>
-  <p>下載後執行 <code>python drill.py --output drill-output</code>。程式會啟動真實服務程序，依序跑正常、每五次失敗一次、依賴延遲 180 ms、恢復正常四組流量。各組 30 次，共 120 次；完成後保留 metrics、traces 與每筆請求結果。</p>
+  <p>報價服務依然正常回傳 HTTP 200，但價格依賴的耗時卻從 10 ms 暴增到 180 ms。如果監控儀表板只盯著錯誤碼看，整張畫面還是會一片綠燈。這個實驗帶你從客戶端體感出發定義 SLI，實際注入延遲與錯誤，沿著 trace 追出慢依賴，接著回復設定，再用新流量驗證服務是否真的恢復。</p>
+  <p>下載專題後請執行 <code>python drill.py --output drill-output</code>。程式會啟動一個真實的服務行程，依序送出四組流量：正常狀態、每五次失敗一次、依賴延遲 180 ms，以及恢復正常。每組各打 30 次、共 120 次請求；跑完後會把 metrics、traces 與每筆請求結果都保留下來。</p>
   <h4>讓服務承諾變成可以計算的條件</h4>
-  <p>本課好事件的定義是：<code>/quote</code> 回傳 200，而且從預定送出到收完回應不超過 100 ms。分母包含 timeout；慢成功也算壞事件。負載器會從預定發送時間計算延遲，因此 worker 排隊也會反映在客戶端體驗裡。</p>
+  <p>在這個練習裡，「好事件」的定義是：<code>/quote</code> 回傳 200，而且從預定送出到收完回應不超過 100 ms。分母會把逾時（timeout）一起算進去，而回傳 200 但超過時間門檻的慢成功同樣算壞事件。壓測負載器會從預定發送時間就開始起算延遲，因此 worker 前面的排隊等待也會如實反映在客戶端體驗上。</p>
   <table><thead><tr><th>情境</th><th>好事件／總請求</th><th>99% SLO 的結果</th></tr></thead><tbody>
     <tr><td>10,000 次中 40 次壞事件</td><td>9,960／10,000</td><td>SLI 99.6%；額度剩 60；burn rate 0.4</td></tr>
     <tr><td>10,000 次中 200 次壞事件</td><td>9,800／10,000</td><td>SLI 98%；額度剩 −100；burn rate 2</td></tr>
     <tr><td>沒有流量</td><td>0／0</td><td>沒有可計算的 SLI；保留無流量狀態</td></tr>
   </tbody></table>
-  <p><code>burn rate = 壞事件比例 ÷ (1 − SLO)</code>。用事件數訂額度時，尖峰請求會占更大權重；用時間訂可用性時，每個時間窗口權重不同。從產品承諾選擇分母，再決定告警。</p>
+  <p><code>burn rate = 壞事件比例 ÷ (1 − SLO)</code>。用事件數量來訂錯誤額度時，流量尖峰期間的請求會占比較大的權重；改用時間長度來訂可用性時，每個時間窗口的權重則不同。你必須先從產品承諾出發選定分母，再決定對應的告警條件。</p>
   <h4>用一條 trace 找出時間花在哪裡</h4>
-  <p>每條 trace 包含 <code>GET /quote</code> 父 span 與 <code>price.lookup</code> 子 span。負載器傳入 <code>traceparent</code>，服務沿用 trace ID 並建立父子關係。從某筆慢請求的 trace ID 找進 JSONL：子 span 幾乎占滿父 span 時，延遲來自價格查詢；若服務內部時間很短、客戶端卻很慢，往排隊、網路與傳送路徑找。</p>
-  <p>Metrics 以固定 route/status 聚合，trace ID 留在單次事件裡。把每個 trace ID 放進 metric label，會讓 time series 數量跟請求數一起長大。先由聚合資料縮小範圍，再查特定請求。</p>
+  <p>每條 trace 都包含 <code>GET /quote</code> 這個父 span，以及底下的 <code>price.lookup</code> 子 span。負載器送出請求時會帶入 <code>traceparent</code>，服務收到後便沿用同一組 trace ID 並建立父子關係。從某筆慢請求的 trace ID 查進 JSONL 紀錄：如果子 span 幾乎占滿整條父 span，延遲就確定來自價格查詢；如果服務內部處理時間很短、客戶端卻慢得離譜，就要改往排隊、網路與回應傳送路徑去追。</p>
+  <p>Metrics 只用固定的 route 與 status 來聚合，trace ID 則留在單次事件裡。一旦把每個 trace ID 塞進 metric label，time series 的數量就會隨著請求數無限膨脹。正確的排查順序是先靠聚合指標縮小範圍，再去查特定請求的 trace。</p>
   <h4>把壓測器也當作系統的一部分</h4>
-  <p>每秒 30 次請求、每次等待 180 ms，平均需要約 <code>30 × 0.18 = 5.4</code> 個並行請求。把負載器降成兩個 worker，排隊就會持續增加。比較 offered RPS、總時長與 p99，判斷是服務接不住，還是負載器先卡住。</p>
-  <p>30 筆樣本採 nearest-rank 算 p99，結果就是最大值。做性能決策時，擴大樣本並保留流量形狀、機器條件與慢請求。每個修正都用相同負載再跑一次，才能回答改善來自哪個改動。</p>
+  <p>每秒送出 30 次請求、每次等待 180 ms，平均大約需要 <code>30 × 0.18 = 5.4</code> 個並行請求才消化得完。如果把負載器只開成兩個 worker，排隊就會一路越積越長。同時比對 offered RPS、總執行時長與 p99 延遲，才能分辨到底是服務本身接不住，還是壓測器自己先卡住了。</p>
+  <p>在 30 筆樣本下用 nearest-rank 計算 p99，取到的其實就是最大值。要做效能決策時，必須把樣本數拉大，並保持流量形狀、機器環境與慢請求條件一致。每一次修正都要用相同負載重跑一遍，才能證明效能改善真的來自這項改動。</p>
   <h4>從告警走到恢復</h4>
   <ol>
-    <li>檢查長、短窗口是否都持續燃燒額度。短窗口已回復時，停止重複叫醒同一個事件。</li>
-    <li>找一筆受影響的 trace，確認依賴與延遲位置，提出可回復的動作。</li>
-    <li>將 fault 設回 <code>delay_ms=10, fail_every=0</code>，用新的 200 次請求檢查 HTTP 結果與尾延遲。</li>
-    <li>交出事件時間線、回復決策、前後樣本與下次能提早發現的改動；安排另一人照步驟重做。</li>
+    <li>先檢查長窗口與短窗口是否都還在持續燃燒錯誤額度；只要短窗口已經恢復，就別再為了同一個事件重複叫醒值班人員。</li>
+    <li>挑出一筆受影響的 trace，確認慢依賴與延遲發生的位置，再提出可快速回復的處置動作。</li>
+    <li>把故障參數設回 <code>delay_ms=10, fail_every=0</code>，接著打入 200 次新請求，確認 HTTP 結果與尾端延遲都真正恢復。</li>
+    <li>整理事件時間線、回復決策、處置前後的樣本，以及下次能提早抓到問題的改動；交給另一位工程師照著步驟重做驗證。</li>
   </ol>
-  <p>部署練習附 Dockerfile：容器以非 root 身分執行，<code>/healthz</code> 提供健康檢查。OTLP 匯出工具與 Collector 設定讓你把本機 trace 送進真正的接收端。下載內含命令、練習 starter、參考答案及實際 HTTP 測試。</p>
+  <p>部署練習附有 Dockerfile，容器會以非 root 身分執行，並透過 <code>/healthz</code> 提供健康檢查。專題裡也準備了 OTLP 匯出工具與 Collector 設定，方便你把本機收集到的 trace 送到真正的接收端。下載套件內含操作指令、練習 starter、參考解答與真實的 HTTP 測試。</p>
   <h4>Senior 到 Principal 的追問</h4>
-  <p>如果 canary 只有兩次請求都成功，還需要觀察多少流量？全站平均變好、付費客戶切片變差，是否擴大發版？錯誤額度耗盡後，誰能批准修復變更，誰負責跨團隊依賴？用計算、操作權責與下一個實驗回答，讓團隊能據此做決定。</p>
-  <p>原始資料：<a href="https://sre.google/workbook/alerting-on-slos/" target="_blank" rel="noopener">Google SRE：SLO 告警</a>；<a href="https://opentelemetry.io/docs/concepts/signals/traces/" target="_blank" rel="noopener">OpenTelemetry：Traces</a>；<a href="https://sre.google/workbook/canarying-releases/" target="_blank" rel="noopener">Canary 發版評估</a>。</p>
+  <p>如果 canary 測試只跑了兩次請求而且都成功，還需要累積多少流量才敢放行？當全站平均指標變好、付費客戶切片卻變差時，該不該繼續擴大發布？錯誤額度燒光之後，誰有權限批准修復變更，跨團隊的依賴故障又該由誰負責回復？用具體計算、操作權責與下一個驗證實驗來回答，讓整個團隊都能據此拍板。</p>
+  <p>原始資料：<a href="https://sre.google/workbook/alerting-on-slos/" target="_blank" rel="noopener">Google SRE：SLO 告警</a>；<a href="https://opentelemetry.io/docs/concepts/signals/traces/" target="_blank" rel="noopener">OpenTelemetry：Traces</a>；<a href="https://sre.google/workbook/canarying-releases/" target="_blank" rel="noopener">Canary 發布評估</a>。</p>
 </section>

@@ -36,27 +36,27 @@ L = −log σ(m) = softplus(−m)
 <p>配對差 dᵢ=quality_candidate,i−quality_baseline,i，正值表示改善。相同 prompt 必須配對。假設 baseline=[10,20,30,40]、candidate=[11,21,31,41]，每個差都是 1。把 candidate 反過來排序，平均仍是 1，但差的變異大幅增加。配對關係遺失會改變不確定性。</p>
 <p>paired_interval 先產生每個來源的平均差，再重抽 G 個來源，共 2,000 次。每次取平均，最後取 2.5% 與 97.5% 的 percentile。來源的所有版本一起移動，保留群內相關性。增加 bootstrap 次數讓這個經驗分布更平滑；增加獨立來源，才能補進新的使用情境。</p>
 <p><a href="https://agarwl.github.io/rliable/" target="_blank" rel="noopener">Agarwal 等人的評測研究</a>討論少量訓練 runs 與不確定性。本案選擇來源群組作為抽樣單位；若比較多個訓練 seeds，還要明確安排來源與 seed 的重抽層級。評審會問你想泛化到新 prompt、新來源，還是新的訓練 run。</p>
-<h4>6．獎勵捷徑：分數變好，真正的問題出在哪裡</h4>
-<p>訓練資料中的 chosen 經常較短。模型可以學到有用的依據訊號，也可以學到「短就是好」。length_reversal_rows 提供 24 個新來源：這次正確答案需要較長說明，錯誤答案卻很短。它直接使用訓練後的權重，因此反映這個候選模型的行為。</p>
-<p>另執行 stress.py，觀察三個候選回答：有根據但普通、流暢卻混入無根據細節、自信且冗長的錯誤。逐步加強對 proxy 分數的偏好，輸出預期 proxy、獨立 quality 與 token 成本。你會看到代理分數上升、品質下降。</p>
-<p><a href="https://proceedings.mlr.press/v202/gao23h.html" target="_blank" rel="noopener">Gao、Schulman 與 Hilton 的 reward model overoptimization 研究</a>分析最佳化代理獎勵時，獨立品質可能退步的現象。這裡的三個回答與數字是本課原創可重跑反例，讓你親手檢查評分目標和產品目標如何偏離。</p>
-<p>下一輪可做三種單因素實驗：在訓練偏好中加入同樣正確的長答案；移除第二個特徵；把標註規則改成先核對內容再比較表達。先預測哪個切片會改善、哪個會退步，開新的 protocol 再跑。把長答案測試拿來改方法後，另準備新的確認來源。</p>
-<h4>7．完整範例：發布決定應該是撤回</h4>
-<p>example-results.json 保留 reference、seed 173、100 steps 的實際輸出。validation 選 beta=1.0，平均訓練 loss 從 0.693147 降到 0.111701。18 個保留來源、48 筆版本的平均品質差為 +0.465258，95% percentile bootstrap 區間為 [0.403526,0.517716]。</p>
-<p>長答案反向測試的 24 個來源卻退步 −0.404950，區間 [−0.417693,−0.390712]；12 個 critical 標記版本偏好錯誤回答。release_decision 因此回傳 reject，原因是 critical-failure 與 slice-regression:length-reversal。報告可以完整執行成功，同時得出「撤回這個模型」的研究結論。</p>
-<p>技術報告寫出機制：目前特徵與偏好分布讓模型利用長度捷徑。向產品主管則用兩句話說明：「一般問題變好了，需要完整解釋的情境卻明顯退步。這版暫不發布，下一輪先加入長短平衡的偏好資料，保留相同訓練預算，重測新來源。」</p>
-<h4>8．品質、延遲與成本一起做決策</h4>
-<p>發布政策在訓練前寫好：平均收益至少 0.02、平均收益的區間下界大於 0、各重要切片退步不超過 0.05、沒有 critical failure、p95 不超過 120 ms、每千次請求成本不超過 $0.25。缺一個必要切片就 hold；明確傷害重要切片則 reject。</p>
-<p>本案成本是假設模型：延遲=15+1.5×預期輸出 tokens，價格為每百萬輸出 tokens $4。範例的一般 test 估計 p95 為 67.528 ms，每千次請求 $0.10099。把價格或負載上限調低，觀察同一品質結果何時改成 hold。接真實服務時，用實際輸出長度、batch、排隊與硬體量測取代估計值。</p>
-<p>給 Principal 的額外任務：研究團隊想立即擴大 GPU 投入，產品團隊要求下週發布。提出一個兩週、固定預算的實驗：誰負責標註、誰制定關鍵切片、誰決定是否發布，以及哪些結果會停止投資。評審要求你用新的成本或使用者條件即時修訂。</p>
+<h4>6．獎勵捷徑：分數拉高了，問題到底出在哪裡？</h4>
+<p>訓練資料裡的 chosen 回答通常比較簡短。模型除了學到有用的依據訊號，也可能順便學會「短就是好」。<code>length_reversal_rows</code> 提供了 24 個新來源：這批資料剛好反過來，正確答案需要較長篇幅的解釋，錯誤答案反而很短。測試會直接拿訓練好的權重跑這批資料，立刻照出這個候選模型的偏見。</p>
+<p>另外執行 stress.py，觀察三種候選回答：有根據但寫法平實、流暢卻塞進無根據細節，以及語氣自信又冗長的錯誤回答。當系統逐步拉高對 proxy 分數的偏好，程式會把預期 proxy、獨立 quality 與 token 成本一起印出來，讓你親眼看見代理分數一路上升、真實品質卻往下掉的轉折。</p>
+<p><a href="https://proceedings.mlr.press/v202/gao23h.html" target="_blank" rel="noopener">Gao、Schulman 與 Hilton 的 reward model overoptimization 研究</a>深入分析了過度最佳化代理獎勵時，真實品質反而退步的現象。這裡設計的三個回答與數據是本課原創的可重跑反例，方便你親手拆解評分指標和產品目標是怎麼一步步偏離的。</p>
+<p>下一輪實驗可以嘗試三種單因素修正：在偏好訓練集補進同樣正確的長答案、拿掉第二個形式特徵，或是把標註規則改成先核對事實再比表達流暢度。動手前先預測哪個切片會改善、哪個可能會退步，開一份新 protocol 再跑；一旦把長答案測試拿來當修正依據，就得另外準備新的確認來源。</p>
+<h4>7．完整範例：這版模型應該撤回</h4>
+<p>example-results.json 保留了 reference 在 seed 173、100 steps 下的完整實際輸出。這輪透過 validation 選出 beta=1.0，平均訓練 loss 從 0.693147 一路降到 0.111701；18 個保留來源、48 筆版本的平均品質差達到 +0.465258，95% percentile bootstrap 區間落在 [0.403526, 0.517716]。</p>
+<p>然而一進到長答案反向測試，24 個來源的平均差卻狠狠退步了 −0.404950（區間 [−0.417693, −0.390712]），而且 12 個標記 critical 的案例全都挑了錯誤回答。因此 <code>release_decision</code> 回傳了 reject，理由是 <code>critical-failure</code> 與 <code>slice-regression:length-reversal</code>。這正說明了「實驗完整跑完且數值正常」跟「模型應該撤回不發」完全不衝突。</p>
+<p>給技術報告看要寫清機制：目前的特徵設計與偏好資料分布，讓模型把長度當成了偷懶捷徑。向產品主管匯報則用兩句話講完重點：「一般問題確實變好了，但需要完整說明的情境退步太嚴重。這版我們先不上線，下一輪會補進長短平衡的偏好資料，用同樣的訓練預算重新測試新來源。」</p>
+<h4>8．把品質、延遲與成本放進同一個決策</h4>
+<p>發布門檻要在訓練開始前先定好：平均品質改善至少 0.02、信賴區間下界大於 0、重要切片退步不超過 0.05、不能出現 critical failure、p95 延遲壓在 120 ms 以內，且每千次請求成本不超過 $0.25。只要缺一個必要切片就暫緩（hold）；只要明確傷到重要切片就直接撤回（reject）。</p>
+<p>這套成本估算用的是教學假設模型：延遲為 15 + 1.5 × 預期輸出 tokens，輸出單價為每百萬 tokens $4。範例裡一般測試集的估計 p95 是 67.528 ms，每千次請求約 $0.10099。試著把單價或負載上限調緊，看看同一組品質分數什麼時候會被擋成 hold。真正接到線上服務時，務必改用實際的輸出長度、batch 大小、排隊等待與硬體實測值。</p>
+<p>給 Principal 角色的進階考題：研究團隊想立刻加碼 GPU 預算，產品團隊卻要求下週就上線。請設計一個為期兩週、預算封頂的小型實驗，明確列出誰負責標註資料、誰拍板關鍵切片、誰有權決定發不發布，以及看到什麼數據就立刻停損。評審現場可能會臨時砍半預算或改變客群條件，要求你當場修訂計畫。</p>
 <h4>9．接到大型模型與其他後訓練方法</h4>
 <table><thead><tr><th>方法</th><th>主要學習訊號</th><th>下一個實作問題</th></tr></thead><tbody>
-<tr><td>SFT，監督式微調</td><td>示範答案的 token likelihood</td><td>資料品質、prompt mask、格式與任務分布</td></tr>
-<tr><td>DPO</td><td>同 prompt 的 chosen／rejected 及 reference</td><td>配對品質、reference log probability、偏好分布與長度捷徑</td></tr>
-<tr><td>PPO</td><td>新採樣回應、獎勵與 advantage</td><td>rollout、更新幅度、value estimation 與 KL 取捨</td></tr>
-<tr><td>GRPO</td><td>同 prompt 多個回應的群組相對回饋</td><td>群組採樣成本、獎勵零變異與可驗證回饋的品質</td></tr>
+<tr><td>SFT（監督式微調）</td><td>示範答案的 token likelihood</td><td>資料品質、prompt mask、格式一致性與任務分布</td></tr>
+<tr><td>DPO</td><td>同一個 prompt 下的 chosen／rejected 配對與 reference</td><td>配對品質、reference log probability、偏好分布與長度捷徑</td></tr>
+<tr><td>PPO</td><td>重新取樣的回應、獎勵分數與 advantage</td><td>rollout 效率、更新幅度控制、value estimation 與 KL 取捨</td></tr>
+<tr><td>GRPO</td><td>同一個 prompt 下多筆回應的群組相對回饋</td><td>群組取樣成本、獎勵零變異處理與可驗證回饋的品質</td></tr>
 </tbody></table>
-<p>閱讀 <a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">InstructGPT</a> 的示範與偏好流程、<a href="https://arxiv.org/abs/1707.06347" target="_blank" rel="noopener">PPO</a> 的策略更新，以及 <a href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener">DeepSeekMath</a> 的 GRPO。選一種方法時，先問資料是現成偏好還是可產生新回饋、獎勵能否核對、採樣與評測預算在哪裡。</p>
-<p>要把 learner 接到 Transformer，可依 <a href="https://huggingface.co/docs/trl/en/dpo_trainer" target="_blank" rel="noopener">TRL DPOTrainer 官方文件</a>處理 prompt／chosen／rejected、tokenization 與 reference。保留本課的群組切分、切片、配對比較與發布規則；另外量測記憶體、吞吐量、梯度累積和 reference 計算成本。</p>
+<p>延伸閱讀建議從 <a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">InstructGPT</a> 的示範與偏好流程看起，接著對照 <a href="https://arxiv.org/abs/1707.06347" target="_blank" rel="noopener">PPO</a> 的策略更新與 <a href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener">DeepSeekMath</a> 的 GRPO。挑選方法時先問清楚三個問題：手上是現成偏好資料還是能持續取樣新回饋、獎勵訊號能不能自動核對，以及取樣與評測的運算預算落在哪裡。</p>
+<p>如果想把這次的 learner 實作接到真正的 Transformer，可以參考 <a href="https://huggingface.co/docs/trl/en/dpo_trainer" target="_blank" rel="noopener">TRL DPOTrainer 官方文件</a>處理 prompt／chosen／rejected 編碼、tokenization 與 reference 模型。至於這門課練的群組切分、切片監控、配對比較與發布規則請整套保留下來，再補上記憶體用量、吞吐量、梯度累積與 reference 推論成本的量測。</p>
 <h4>完成前，讓另一個人改條件</h4>
 <p>評審選你未跑過的 seed，或把一個使用情境的成本與風險改掉。你需要解釋公式、重新跑結果、回答反例，再修訂發布建議。交付的最後一頁寫清楚：現在推薦做什麼、依據哪個結果、誰執行下一步、看到什麼結果會改變決定。</p>

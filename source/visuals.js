@@ -75,7 +75,7 @@
       $('time').textContent=String(state.time);$('done').textContent=String(state.done);$('rejected').textContent=String(state.rejected);
       $('icons').replaceChildren();for(let i=0;i<workers;i++){const icon=document.createElement('span');icon.textContent='⚙';$('icons').append(icon);}
       const delta=arrival-workers*10;
-      $('verdict').textContent=delta>0?`到達量比處理能力多 ${delta} 件／秒，積壓會增加；滿載後會拒絕超量工作。`:delta===0?'到達量剛好等於處理能力；既有積壓不會自動消失。':`每秒有 ${-delta} 件剩餘處理能力，可消化既有積壓；清空後只能完成實際抵達的工作。`;
+      $('verdict').textContent=delta>0?`進來的量比處理速度多 ${delta} 件／秒，積壓會一直往上疊；佇列滿了之後，超量的工作就會被拒絕。`:delta===0?'進來的量剛好等於處理速度，這時候不會再新增積壓，但原本卡在裡面的也不會自己消失。':`每秒多出 ${-delta} 件的處理餘裕，可以用來消化既有積壓；等佇列清空後，每拍就只會完成實際進來的工作量。`;
     }
     $('arrival').addEventListener('input',render);$('workers').addEventListener('input',render);
     $('tick').addEventListener('click',()=>{const {arrival,workers}=values();state=queueStep(state,arrival,workers);render();});
@@ -91,7 +91,7 @@
       const loads=partitionLoads(hot,other,split);
       loads.forEach((v,i)=>{$('bar-'+i).style.height=`${v/300*100}%`;$('bar-'+i).classList.toggle('overloaded',v>100);$('rate-'+i).textContent=`${v}/s${v>100?' · 過載':''}`;});
       const count=loads.filter(v=>v>100).length;
-      $('verdict').textContent=`總流量 ${hot+other}/s，總容量 400/s；${count?`${count} 個分區超過各自 100/s 容量。`:'目前沒有分區超過容量。'}${split?' 熱鍵已按假設平均拆分。':' 熱鍵仍集中在分區 0。'}`;
+      $('verdict').textContent=`總流量 ${hot+other}/s，總容量 400/s；${count?`有 ${count} 個分區超過各自 100/s 的上限。`:'目前所有分區都在容量範圍內。'}${split?'熱鍵已經均勻拆散到四個分區。':'熱鍵目前全集中在分區 0。'}`;
       $('warning').classList.toggle('split-warning',split);
     }
     $('hot').addEventListener('input',render);$('other').addEventListener('input',render);$('split').addEventListener('change',render);

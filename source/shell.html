@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="description" content="系統設計互動教材：以逐步情境、可調參數與完整推導學習。">
+<meta name="description" content="系統設計互動教材：透過分步情境模擬、可調參數與完整推導，幫你建立架構直覺。">
 <title>系統設計</title>
 <style>{{STYLES}}</style>
 </head>
@@ -51,13 +51,13 @@
 </aside>
 <div class="reading-line js-only" aria-hidden="true"><span id="reading-progress"></span></div>
 <main id="main-content" tabindex="-1">
-<noscript><div class="notice"><a href="#engineering-reading">工程實戰教學</a> · 完整教材在下方，使用目錄跳到章節。<a href="#principal-reading">Principal Engineer</a></div></noscript>
+<noscript><div class="notice"><a href="#engineering-reading">工程實戰教學</a> · 完整教材就在下方，可透過目錄跳到對應章節。<a href="#principal-reading">Principal Engineer</a></div></noscript>
 <section id="course-home" class="home-page" aria-labelledby="course-title" tabindex="-1">
 <div class="course-overview sd-overview" data-home-overview>
   <div>
     <h1 id="course-title">系統設計</h1>
     <div class="course-facts"><span>{{CHAPTER_COUNT}} 章</span><span>{{TOPIC_COUNT}} 個主題</span></div>
-    <p class="sd-intro">從分散式系統的可靠性，進到大型 AI、GPU 叢集與 LLM 產品。</p>
+    <p class="sd-intro">從分散式系統的可靠性基礎出發，一路延伸到大型 AI、GPU 叢集與 LLM 產品架構。</p>
     <div class="hero-actions">
       <a class="button sd-start hero-labs js-only" href="#system-labs">互動實驗 <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sd-icon-arrow"></use></svg></a>
       <a class="button sd-start" href="#chapter-01">系統設計基礎</a><a class="button sd-start" href="#chapter-17">AI / LLM 系統</a>
@@ -66,7 +66,7 @@
   </div>
   <figure class="sd-preview">
     <svg viewBox="0 0 470 230" role="img" aria-labelledby="sd-home-diagram">
-      <title id="sd-home-diagram">每批 6 件請求，輪詢 3 拍後，處理較慢的伺服器 B 還有 3 件排隊，A 和 C 都已清空。</title>
+      <title id="sd-home-diagram">每批進來 6 筆請求，經過 3 拍輪詢後，處理較慢的伺服器 B 還剩 3 筆排隊，A 與 C 都已經清空。</title>
       <g class="sd-preview-lines" aria-hidden="true">
         <path class="sd-preview-line hot" d="M71 107h58m-5-4 5 4-5 4M201 107h29q11 0 11-11V44q0-12 12-12h44m-5-4 5 4-5 4"/>
         <path class="sd-preview-line" d="M201 107h96m-5-4 5 4-5 4M225 107h5q11 0 11 11v49q0 12 12 12h44m-5-4 5 4-5 4"/>
@@ -74,7 +74,7 @@
       </g>
       <g class="sd-art-client"><use href="#sd-art-client" x="5" y="78" width="74" height="56"/></g>
       <g class="sd-art-router"><use href="#sd-art-router" x="126" y="72" width="86" height="65"/></g>
-      <g text-anchor="middle"><text x="42" y="156">請求來源</text><text class="sd-preview-value" x="42" y="177">6 件／批</text>
+      <g text-anchor="middle"><text x="42" y="156">請求來源</text><text class="sd-preview-value" x="42" y="177">6 筆／批</text>
         <text x="169" y="156">負載平衡器</text><text class="sd-preview-value" x="169" y="177">輪詢 3 拍</text></g>
       <g class="sd-art-server">
         <use href="#sd-art-server" x="289" y="5" width="72" height="54"/><use href="#sd-art-server" x="289" y="80" width="72" height="54"/><use href="#sd-art-server" x="289" y="152" width="72" height="54"/>
@@ -86,7 +86,7 @@
   </figure>
 </div>
 {{TRAINING_HTML}}
-<section class="home-section" data-home-overview aria-labelledby="ai-track-title"><div class="section-heading"><h2 id="ai-track-title">大型 AI / LLM 系統設計</h2></div><p>先理解資料與訓練，再設計推論、檢索、Agent 與端到端產品。</p><ol class="chapter-map"><li><a href="#chapter-17"><span class="map-number">17</span><span class="map-content"><strong>大型 AI 系統</strong><span class="map-summary">資料、特徵、訓練、部署與回饋</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-18"><span class="map-number">18</span><span class="map-content"><strong>大型模型訓練</strong><span class="map-summary">GPU 記憶體、DP／TP／PP／FSDP 與訓練恢復</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-19"><span class="map-number">19</span><span class="map-content"><strong>LLM 推論服務</strong><span class="map-summary">Prefill、Decode、KV Cache、批次與路由</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-20"><span class="map-number">20</span><span class="map-content"><strong>RAG 與向量搜尋</strong><span class="map-summary">索引、Hybrid Search、重排序、權限與引用</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-21"><span class="map-number">21</span><span class="map-content"><strong>AI Agent 平台</strong><span class="map-summary">狀態、工具、路由、成本與權限</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-22"><span class="map-number">22</span><span class="map-content"><strong>LLMOps 與評估</strong><span class="map-summary">品質、觀測、發布、成本與隱私</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-23"><span class="map-number">23</span><span class="map-content"><strong>推薦與多模態</strong><span class="map-summary">候選召回、排序、影像／語音推論</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-24"><span class="map-number">24</span><span class="map-content"><strong>大型 LLM 系統實戰</strong><span class="map-summary">百萬日活、容量、架構、故障與驗收</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li></ol><p><a href="../data-structures-algorithms-notes/index.html#chapter-25">先學 AI 系統背後的演算法</a></p></section>
+<section class="home-section" data-home-overview aria-labelledby="ai-track-title"><div class="section-heading"><h2 id="ai-track-title">大型 AI / LLM 系統設計</h2></div><p>先掌握資料流程與模型訓練，再進一步設計推論服務、檢索架構、Agent 與端到端 AI 產品。</p><ol class="chapter-map"><li><a href="#chapter-17"><span class="map-number">17</span><span class="map-content"><strong>大型 AI 系統</strong><span class="map-summary">串起資料、特徵、訓練、部署與線上回饋流程。</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-18"><span class="map-number">18</span><span class="map-content"><strong>大型模型訓練</strong><span class="map-summary">掌握 GPU 記憶體配置、DP／TP／PP／FSDP 與訓練復原。</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-19"><span class="map-number">19</span><span class="map-content"><strong>LLM 推論服務</strong><span class="map-summary">拆解 Prefill、Decode、KV Cache、動態批次與請求路由。</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-20"><span class="map-number">20</span><span class="map-content"><strong>RAG 與向量搜尋</strong><span class="map-summary">從索引、混合檢索、重排序做到權限控管與來源引用。</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-21"><span class="map-number">21</span><span class="map-content"><strong>AI Agent 平台</strong><span class="map-summary">管理多步狀態、工具呼叫、模型路由、成本與權限邊界。</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-22"><span class="map-number">22</span><span class="map-content"><strong>LLMOps 與評估</strong><span class="map-summary">把關輸出品質、可觀測性、漸進發布、成本與資料隱私。</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-23"><span class="map-number">23</span><span class="map-content"><strong>推薦與多模態</strong><span class="map-summary">涵蓋候選召回、排序模型與影像、語音多模態推論。</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li><li><a href="#chapter-24"><span class="map-number">24</span><span class="map-content"><strong>大型 LLM 系統實戰</strong><span class="map-summary">面對百萬日活規模，處理容量估算、架構拆解、故障演練與驗收。</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li></ol><p><a href="../data-structures-algorithms-notes/index.html#chapter-25">先學 AI 系統背後的演算法</a></p></section>
 <section class="home-section chapter-directory" data-home-overview aria-labelledby="chapter-map-title"><h2 id="chapter-map-title">課程地圖</h2><ol class="chapter-map">{{CHAPTER_MAP}}</ol></section>
 <section class="home-section" id="system-labs" aria-labelledby="labs-title">
   <div class="section-heading"><h2 id="labs-title">互動實驗</h2></div>
@@ -110,14 +110,14 @@
   </nav>
   {{LABS}}
 </section>
-<section class="home-section editorial-note" data-home-overview aria-labelledby="editorial-title"><h2 id="editorial-title">來源與下載</h2><p>各單元附原始文件與課程來源。<a href="https://github.com/susuky/system-design-notes">原始碼</a> · <a href="index.html" download="system-design.html">下載離線教材</a> · <a href="system-design-notes-source.zip">教材原始碼</a></p></section>
+<section class="home-section editorial-note" data-home-overview aria-labelledby="editorial-title"><h2 id="editorial-title">來源與下載</h2><p>各單元皆附上原始文件與參考課程來源。<a href="https://github.com/susuky/system-design-notes">原始碼</a> · <a href="index.html" download="system-design.html">下載離線教材</a> · <a href="system-design-notes-source.zip">教材原始碼</a></p></section>
 </section>
 <div class="reader" id="reader">
 <div class="reader-tools js-only"><div class="reader-location"><a href="#course-home" class="back-to-map">課程</a><span class="reader-position" id="reader-position"></span><span id="reader-context"></span></div><div class="reader-tool-buttons"><div class="reading-view" role="group" aria-label="閱讀方式"><button type="button" data-reading-view="unit" aria-pressed="true">單元</button><button type="button" data-reading-view="chapter" aria-pressed="false">全章</button></div><button class="small-button" id="bookmark-button" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>加入書籤</span></button><button class="small-button" id="complete-button" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span>標記讀完</span></button></div></div>
 <details class="topic-toc js-only" id="topic-toc"><summary>本章單元 <span id="topic-count"></span></summary><nav aria-label="本章小節"><ol id="topic-list"></ol></nav></details>
 <nav class="unit-steps js-only" id="unit-steps" aria-label="本章單元進度"></nav>
 <div id="chapters">{{CHAPTERS}}</div>
-<section id="reader-practice" class="reader-practice js-only" aria-label="單元練習"><div class="reader-practice-top"><p>把剛學的原理，用在一個新問題上。</p><button id="reader-return-practice" class="small-button" type="button" hidden>回到本次練習</button><button id="reader-recall-button" class="button secondary" type="button">閉卷說一遍</button><button id="reader-practice-button" class="button secondary" type="button">練習這一節</button></div><details><summary>我的學習筆記</summary><label for="reader-note">用自己的話說明：什麼情況會用這個方法？哪個邊界最容易寫錯？</label><textarea id="reader-note" maxlength="64000" placeholder="寫下推導、反例或還想驗證的假設。"></textarea><span id="reader-note-status" role="status"></span></details></section>
+<section id="reader-practice" class="reader-practice js-only" aria-label="單元練習"><div class="reader-practice-top"><p>試著把剛學到的原理，套用到一個新問題上。</p><button id="reader-return-practice" class="small-button" type="button" hidden>回到本次練習</button><button id="reader-recall-button" class="button secondary" type="button">閉卷說一遍</button><button id="reader-practice-button" class="button secondary" type="button">練習這一節</button></div><details><summary>我的學習筆記</summary><label for="reader-note">用自己的話說明：什麼情況會用這個方法？哪個邊界最容易寫錯？</label><textarea id="reader-note" maxlength="64000" placeholder="寫下推導、反例或還想驗證的假設。"></textarea><span id="reader-note-status" role="status"></span></details></section>
 <nav class="chapter-pagination js-only" aria-label="單元導覽"><a id="prev-chapter" href="#course-home"><span>上一節</span><strong>課程地圖</strong></a><div class="unit-position" id="unit-position"></div><a id="next-chapter" href="#chapter-02"><span>下一節</span><strong>繼續學習</strong></a></nav>
 </div>
 {{PRINCIPAL_READING}}

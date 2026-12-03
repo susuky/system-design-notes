@@ -25,47 +25,47 @@ dW = dW_mb0 + dW_mb1 + dW_mb2</code></pre>
 <p>固定 capacity 與動態實際 token 數量之間有計算和記憶體取捨。一般公式可寫成 <code>ceil(capacity_factor × tokens / experts)</code>；這裡由題目直接指定 capacity，讓你能追出哪些 token 被接受。容量檢查必須按 expert 的全域 token 順序決定，如果各 rank 各自給同一 expert 一份 capacity，實際總量就會超標。</p>
 <p>runner 用 Gloo 的 tensor send/recv 實作兩方向交換，訊息包含原始 index 與 activation；combine 根據 index 還原。到多 experts 時可改為 all-to-all 的 split sizes。學員要另外評估 router load balance、overflow 比例、被丟棄 token 的資料切片，以及遠端傳輸占比。</p>
 
-<h4>把 gradient 送回真正擁有 token 的 rank</h4>
-<p>對接受的 token，輸出是 <code>Y = X + XW_e</code>。owner 端以完整 batch 的分母計算 dY，再把 expert branch 的 dY 傳到 expert rank。你實作的 <code>expert_backward</code> 回傳 <code>dX_expert = dY W_e^T</code> 與 <code>dW_e = X^T dY</code>；dX_expert 再送回 token owner，與 residual 的 dY 相加。</p>
+<h4>把 gradient 送回擁有 token 的 rank</h4>
+<p>對接受的 token 而言，輸出為 <code>Y = X + XW_e</code>。owner 端用完整 batch 的分母算出 dY，再把 expert branch 的 dY 傳給對應的 expert rank。你實作的 <code>expert_backward</code> 會回傳 <code>dX_expert = dY W_e^T</code> 與 <code>dW_e = X^T dY</code>；接著 dX_expert 會送回原本的 token owner，加上 residual 路徑的 dY。</p>
 <pre><code>dY = 2 (Y - target) / (global_tokens × output_dim)
 dX = dY + dY W_e^T       accepted token
 dX = dY                  overflow token
 dW_e = sum_tokens X^T dY</code></pre>
-<p>兩個 ranks 各自持有 expert 參數。驗收對照完整模型的 autograd：output、各 owner 的 dX、每個 expert 的 dW，以及含既有 momentum 的真正 SGD 更新。capacity=[2,1,0,3] 配上四種 token owners，會遇到跨 rank 回傳、全部 overflow、不同請求所在位置；無 token 的 expert 使用零 gradient 進行本練習的共同 optimizer step。</p>
-<p>通訊 tensor 在程序邊界不保留 Python autograd graph，因此反向傳送必須由程式明確執行。把 forward 的結果傳回原 rank 還不夠，dY 與 dX 也要依同一份 token index mapping 往返。`test_project.py` 加入將 expert dW 固定成零的錯解，驗收必須拒絕它。</p>
+<p>兩個 ranks 各自持有不同的 expert 參數。驗收會比對完整模型的 autograd 結果：包括 output、各 owner 的 dX、每個 expert 的 dW，以及含既有 momentum 的實際 SGD 更新。當設定 <code>capacity=[2, 1, 0, 3]</code> 並搭配四種 token owners 時，會遇到跨 rank 回傳、全部 overflow 與不同請求位置等狀況；沒有分到 token 的 expert 則以零梯度一起跑完這一步的 optimizer step。</p>
+<p>通訊用的 tensor 跨過程序邊界後不會保留 Python 的 autograd graph，所以反向資料流必須自己寫清楚。只把 forward 結果送回原 rank 還不夠，反向的 dY 與 dX 也得照著同一份 token index mapping 往返傳遞。<code>test_project.py</code> 裡故意寫了一個把 expert dW 固定成零的錯解，驗收測試一定要能把它抓出來。</p>
 
 <h3>4. Data parallel 的平均到底平均了什麼</h3>
-<p>兩個 ranks 的有效 token 數為 2 與 5。若各自算 mean loss，再讓 all-reduce 梯度除以 2，每個 token 的權重會依 rank 改變。要讓七個 token 同權，local mean loss 應分別乘 <code>4/7</code> 與 <code>10/7</code>。</p>
+<p>假設兩個 ranks 的有效 token 數分別為 2 與 5。如果各算各的 mean loss，再讓 all-reduce 把梯度除以 2，每個 token 得到的權重就會依所屬 rank 而不同。想讓七個 token 權重完全一樣，local mean loss 必須分別乘上 <code>4/7</code> 與 <code>10/7</code>。</p>
 <pre><code>scale_r = world_size * local_valid_tokens / global_valid_tokens
 global_gradient = average_r(gradient(local_mean_loss_r * scale_r))</code></pre>
-<p>同樣的原理適用於 packing、padding mask、不同長度序列與梯度累積。分母用真正參與 loss 的元素，並讓累積區間裡各批的權重一致。單純把每個 step 的 mean loss 平均，遇到有效 token 數不同時會改變優化目標。</p>
+<p>同樣的道理也適用在序列 packing、padding mask、不等長序列與梯度累積。分母永遠是真正參與 loss 計算的元素數，累積區間裡各批的權重也得保持一致；單純把每一步的 mean loss 直接拿來平均，碰到有效 token 數不相等時就會悄悄改變優化目標。</p>
 
 <h3>5. 先算一個可推翻的拓樸模型</h3>
-<p>world size 可以拆成 DP×TP×PP；MoE 另外有 expert groups，實際群組設計要畫出每個 rank 的 membership。參數有 N 個、每元素 b bytes，均勻切分下每 rank 的權重約為 <code>N b/(TP×PP)</code>。Optimizer state、gradient、activation 與 workspace 要逐項加入記憶體預算。</p>
-<p>ring all-reduce 每個 rank 傳輸量近似 <code>2(DP−1)/DP × shard_bytes</code>。訊息時間可用 <code>bytes/bandwidth + steps×latency</code> 起算。當 collective 很小而頻繁，頻寬加倍未必能把時間減半，延遲項可能占了大部分。</p>
-<p><code>topology_cost</code> 以 12M parameters、DP=TP=PP=2 為例，float32 權重每 rank 12MB，DP ring 傳輸也是 12MB；再加入題目給定的 TP activation 與 PP 邊界傳輸。這是一個讓你更改參數並比較拓樸的分析模型，實測請使用每次 collective 和計算區間的時間。</p>
-<p>函式的 TP 成本包含一組完整前反向：row forward 的 all-reduce 與 column input backward 的 all-reduce。這個模型分別對 [7,3] 與 [7,4] tensors 做加總歸約；float64、TP=2 時，兩次 ring traffic 為 168 與 224 bytes，合計 392 bytes，共四個 latency steps。呼叫時傳 <code>activation_elements=21, tp_backward_elements=28, bytes_per_element=8</code>。省略 backward size 時才假設兩個方向相同。</p>
-<p>這個估算單位是一個 DP reduction、一組 TP 前反向及指定 PP 邊界的通信。完整模型需要依層數、microbatch 數與排程累加，再扣掉實際重疊區間。`communication_ms` 將本單位通信視為依序執行；用 profiler 取得重疊時間後再調整。</p>
-<p>設計實驗時，同時列出 global batch、有效 tokens、模型形狀、optimizer、通訊 backend 與 interconnect。Weak scaling 固定每 rank 工作量，strong scaling 固定全域工作量；兩種曲線的分母不同。把速度變化連回 compute、communication、bubble、資料供應四項，才能知道下一筆硬體預算該花在哪裡。</p>
+<p>world size 可以拆成 DP×TP×PP；MoE 則另外有 expert groups，設計實際群組時建議先把每個 rank 的歸屬畫清楚。若模型有 N 個參數、每元素占 b bytes，均勻切分下每張卡的權重約占 <code>N b/(TP×PP)</code>，之後再把 optimizer state、gradient、activation 與 workspace 逐項加進記憶體預算裡。</p>
+<p>ring all-reduce 每個 rank 的總傳輸量大約是 <code>2(DP−1)/DP × shard_bytes</code>，通訊時間可先用 <code>bytes/bandwidth + steps×latency</code> 估算。當單次 collective 很小卻很頻繁時，就算網路頻寬翻倍也未必能讓總時間減半，因為多出來的延遲步數可能已經吃掉大部分時間。</p>
+<p><code>topology_cost</code> 以 12M parameters、DP=TP=PP=2 為基準：float32 權重每 rank 占 12MB，DP ring 的傳輸量也是 12MB，再加上題目給定的 TP activation 與 PP 邊界傳輸。這是一個方便你調整參數來比較不同拓樸的分析模型；一旦進到實測階段，請直接量每次 collective 與計算區間的真實耗時。</p>
+<p>函式裡的 TP 成本涵蓋一組完整的前反向通訊：row forward 的 all-reduce 加上 column input backward 的 all-reduce。在這個模型裡，兩者分別對 [7, 3] 與 [7, 4] 的 tensors 做加總歸約；以 float64、TP=2 來算，兩次 ring traffic 分別是 168 與 224 bytes，合計 392 bytes、共 4 個 latency steps。呼叫時請傳入 <code>activation_elements=21, tp_backward_elements=28, bytes_per_element=8</code>；只有省略 backward size 時才會假設兩方向大小相等。</p>
+<p>這個估算單位涵蓋一次 DP reduction、一組 TP 前反向與指定的 PP 邊界通訊。要對應到完整模型，得依層數、microbatch 數與排程方式累加，再扣掉實際能重疊的區間。<code>communication_ms</code> 目前先把這個單位的通訊視為依序執行，等拿到 profiler 量出的重疊時間後再做調整。</p>
+<p>設計實驗時，請把 global batch、有效 tokens、模型形狀、optimizer、通訊 backend 與 interconnect 規格全部列出來。Weak scaling 固定每個 rank 的工作量，strong scaling 則固定全域工作量，兩條曲線的分母並不相同。把加速變化拆解回 compute、communication、bubble 與資料供應四個項目，才看得出下一筆硬體預算該花在哪裡。</p>
 
-<h3>6. 真正中斷程序，再從 checkpoint 繼續</h3>
-<p><code>train.py</code> 用兩個 ranks 訓練相同的小模型，保存參數、momentum、完成 step 與 seed。每個 step 的資料由 seed+step 決定，恢復時不會換一批資料。rank 0 載入 checkpoint 後廣播給其他 ranks，讓 optimizer 與參數從同一狀態開始。</p>
+<h3>6. 中斷真實程序，再從 checkpoint 繼續</h3>
+<p><code>train.py</code> 會用兩個 ranks 訓練同一個小模型，把參數、momentum、已完成 step 與 seed 寫進存檔。每個 step 的資料都由 seed+step 決定，恢復續訓時不會換成另一批資料。讀取時由 rank 0 載入 checkpoint 再廣播給其他 ranks，確保所有人的 optimizer 與參數都從同一個起點往下走。</p>
 <pre><code>python train.py --module learner --steps 8 --checkpoint run.pt --report full.json
 python train.py --module learner --steps 8 --checkpoint interrupted.pt --crash-rank 1 --crash-step 3
 python train.py --module learner --steps 8 --resume interrupted.pt --report resumed.json
 python test_recovery.py --module learner</code></pre>
-<p>第二個命令會在第 3 個已完成 step 之後讓 rank 1 以 exit 17 結束。測試以同一個 learner 從 checkpoint 重啟，驗證最後參數與 momentum 完全等於不中斷的 8 steps。每次訓練還會獨立跑完整 batch 的 optimizer，對照參數與 momentum；把 token_weight 寫成固定 1.0，所有 ranks 雖然一致，完整 batch oracle 仍會判定失敗。只保存模型卻漏 optimizer，續跑的梯度動量就會改變；只保存 step 卻換掉資料順序，也會走出另一條訓練軌跡。</p>
-<p>分散式 checkpoint 的下一步是分片 ownership 與重分片：TP/PP 拓樸改變時，必須知道每一片原本對應哪個全域參數區間。先列 tensor name、全域 shape、slice 範圍與 optimizer 對應，再設計載入流程；不要依檔案順序猜 shard 身分。</p>
+<p>第二道指令會在第 3 個 step 完成後，讓 rank 1 直接以 exit 17 中止。測試會用同一個 learner 從 checkpoint 重啟，確認跑完後的最終參數與 momentum 和不曾中斷的 8 steps 完全一致。每次訓練還會獨立跑一遍完整 batch 的 optimizer 當基準來比對；就算你把 token_weight 寫死成 1.0 讓所有 ranks 互相一致，完整 batch oracle 依然會判你失敗。只存模型權重卻漏存 optimizer，續跑時的梯度動量就會偏掉；只記住 step 卻換掉資料順序，也會直接走進另一條訓練軌跡。</p>
+<p>分散式 checkpoint 的下一個難題是分片 ownership 與重分片：一旦 TP／PP 拓樸改了，系統必須知道每一塊分片原本對應全域參數的哪一段區間。動手設計載入流程前，先把 tensor name、全域 shape、slice 範圍與 optimizer state 的對應關係列清楚，千萬別靠檔案順序去猜 shard 身分。</p>
 
 <h3>7. 把相同程式放到兩台主機</h3>
-<p>兩台主機準備相同專案與 PyTorch 環境。把 HOST_A 換成第一台能被第二台連到的位址，兩邊都使用相同 master port。下列命令讓每台各跑一個 rank，總 WORLD_SIZE=2。</p>
+<p>兩台主機都要準備好相同的專案與 PyTorch 環境。把 HOST_A 換成第 2 台連得到第 1 台的位址，兩邊指定相同的 master port。下面這兩道指令會讓每台主機各跑一個 rank，總 WORLD_SIZE=2。</p>
 <pre><code># Host A
 python -m torch.distributed.run --nnodes=2 --nproc_per_node=1 --node_rank=0 --master_addr=HOST_A --master_port=29517 distributed.py --module learner --report two-host.json
 # Host B
 python -m torch.distributed.run --nnodes=2 --nproc_per_node=1 --node_rank=1 --master_addr=HOST_A --master_port=29517 distributed.py --module learner --report two-host.json</code></pre>
-<p>報告只有 rank 0 寫出，<code>metrics.hosts</code> 列出實際 hostname。遇到錯誤網卡，依部署環境設定 <code>GLOO_SOCKET_IFNAME</code>；檢查兩台是否能互相到達 rendezvous 位址，再看 collective timeout。把上面的入口換成 <code>train.py</code> 可做跨主機訓練；恢復檔由 rank 0 載入並廣播。</p>
-<p>同一實驗改用 torchrun elastic restart 時，兩台的 rendezvous ID、endpoint 與允許節點數要一致。<code>--max_restarts=1</code> 控制重啟次數；本程式的 crash injection 只在 TORCHELASTIC_RESTART_COUNT=0 觸發。要自動恢復，入口需把當前 checkpoint 傳給 --resume，並確認重新編號後的 rank 仍依全域資料位置取樣。</p>
+<p>報告只會由 rank 0 寫出，<code>metrics.hosts</code> 裡會記下實際的 hostname。如果跑錯網卡，依環境設定 <code>GLOO_SOCKET_IFNAME</code>；遇到問題先確認兩台主機能否連通 rendezvous 位址，再去查 collective 逾時。把指令裡的入口換成 <code>train.py</code> 就能執行跨主機訓練，恢復檔一樣由 rank 0 載入並廣播。</p>
+<p>如果想改用 torchrun 的 elastic restart 來測同一個實驗，兩台的 rendezvous ID、endpoint 與允許節點數要對齊。<code>--max_restarts=1</code> 控制重啟次數，本程式的 crash injection 只會在 TORCHELASTIC_RESTART_COUNT=0 時觸發。要做到自動恢復，入口腳本必須把目前的 checkpoint 傳給 --resume，同時確認重新編號後的 rank 依然依全域資料位置取樣。</p>
 
 <h3>8. 提交一份能被重跑的系統結論</h3>
-<p>交付 learner、數值報告、程序／主機拓樸、crash/resume 結果與一份效能假說。報告至少回答：哪個維度切開、哪一步需要通信、反向為何用不同 collective、哪個負載使收益消失，以及吞吐與模型品質如何同時比較。</p>
-<p>依序閱讀 <a href="https://arxiv.org/abs/1909.08053" target="_blank" rel="noopener">Megatron-LM</a> 的層內切分、<a href="https://arxiv.org/abs/1811.06965" target="_blank" rel="noopener">GPipe</a> 的 microbatch 排程、<a href="https://jmlr.org/papers/v23/21-0998.html" target="_blank" rel="noopener">Switch Transformers</a> 的路由容量，再對照 <a href="https://docs.pytorch.org/docs/stable/distributed.html" target="_blank" rel="noopener">PyTorch distributed</a> 與 <a href="https://docs.pytorch.org/docs/stable/elastic/run.html" target="_blank" rel="noopener">torchrun</a>。把論文的一個設計選擇改成可重跑反例，再決定何時採用它。</p>
+<p>最後要交付 learner、數值報告、程序／主機拓樸、crash/resume 結果，以及一份效能假說。報告裡至少要交代：模型從哪個維度切開、哪一步需要通訊、為什麼反向用了不一樣的 collective、哪種負載會讓加速收益消失，以及吞吐量與模型品質該怎麼一起比較。</p>
+<p>閱讀時建議按這個順序看：<a href="https://arxiv.org/abs/1909.08053" target="_blank" rel="noopener">Megatron-LM</a> 的層內切分、<a href="https://arxiv.org/abs/1811.06965" target="_blank" rel="noopener">GPipe</a> 的 microbatch 排程、<a href="https://jmlr.org/papers/v23/21-0998.html" target="_blank" rel="noopener">Switch Transformers</a> 的路由容量，再對照 <a href="https://docs.pytorch.org/docs/stable/distributed.html" target="_blank" rel="noopener">PyTorch distributed</a> 與 <a href="https://docs.pytorch.org/docs/stable/elastic/run.html" target="_blank" rel="noopener">torchrun</a> 的實作介面。試著把論文裡的某個設計選擇改成可重跑的反例，看過實驗數據後再決定什麼情境才該採用它。</p>

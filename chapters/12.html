@@ -4,30 +4,30 @@
 <section class="lesson-unit" data-lesson="c12-system-overload">
 <h3 id="c12-system-overload" data-syllabus="System overload">尖峰過了，為什麼還要等六分鐘？</h3>
 <p>每秒進來 70 份工作、完成 40 份，兩分鐘後累積 <code>(70 − 40) × 120 = 3,600</code> 份。流量降到每秒 30 份時，系統每秒只多消化 10 份，還要六分鐘才清空。尖峰已過，使用者仍會等很久，原因就留在這筆積欠裡。</p>
-<figure class="diagram"><svg viewBox="0 0 900 240" role="img" aria-labelledby="c12-overload-title"><title id="c12-overload-title">過載回授：流量增加造成排隊與逾時，重試再增加流量</title><defs><marker id="c12-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-width="2"><rect x="25" y="55" width="170" height="70" rx="12"/><rect x="250" y="55" width="170" height="70" rx="12"/><rect x="475" y="55" width="170" height="70" rx="12"/><rect x="700" y="55" width="170" height="70" rx="12"/><path d="M195 90H245 M420 90H470 M645 90H695 M785 130V185H110V130" marker-end="url(#c12-arrow)"/></g><g fill="currentColor" font-size="19" text-anchor="middle"><text x="110" y="97">到達率超過容量</text><text x="335" y="97">排隊／持有資源</text><text x="560" y="97">延遲／逾時增加</text><text x="785" y="97">同步重試風暴</text><text x="450" y="219">破壞回授：有界佇列、截止時間、降載、重試預算</text></g></svg><figcaption>擴容增加供給；降載和重試預算能立刻切斷過載回授。</figcaption></figure>
-<p>更麻煩的是等待會佔資源。每秒 500 個請求，平均停留 0.2 秒，約有 100 個在途；停留 4 秒，就有 2,000 個。連線池滿了，新請求改在池外等；記憶體壓力升高，又讓處理速度下降。原本的流量尖峰會變成服務自行維持的壅塞。</p>
+<figure class="diagram"><svg viewBox="0 0 900 240" role="img" aria-labelledby="c12-overload-title"><title id="c12-overload-title">過載回授：流量增加造成排隊與逾時，重試再增加流量</title><defs><marker id="c12-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"/></marker></defs><g fill="none" stroke="currentColor" stroke-width="2"><rect x="25" y="55" width="170" height="70" rx="12"/><rect x="250" y="55" width="170" height="70" rx="12"/><rect x="475" y="55" width="170" height="70" rx="12"/><rect x="700" y="55" width="170" height="70" rx="12"/><path d="M195 90H245 M420 90H470 M645 90H695 M785 130V185H110V130" marker-end="url(#c12-arrow)"/></g><g fill="currentColor" font-size="19" text-anchor="middle"><text x="110" y="97">到達率超過容量</text><text x="335" y="97">排隊／持有資源</text><text x="560" y="97">延遲／逾時增加</text><text x="785" y="97">同步重試風暴</text><text x="450" y="219">破壞回授：有界佇列、截止時間、降載、重試預算</text></g></svg><figcaption>擴容從供給端增加容量，而降載和重試預算則能立刻切斷過載回授。</figcaption></figure>
+<p>更麻煩的是等待會佔資源。每秒 500 個請求，平均停留 0.2 秒，約有 100 個在途；停留拉長到 4 秒，就有 2,000 個。連線池滿了，新請求改在池外等；記憶體壓力一升高，處理速度跟著往下掉。原本的一陣流量尖峰，就這樣演變成服務自己維持住的壅塞。</p>
 <table><thead><tr><th>看到的訊號</th><th>下一步看什麼</th><th>可能的控制點</th></tr></thead><tbody>
 <tr><td>CPU 高、每秒完成量已持平</td><td>工作成本與可用核心</td><td>增加可用算力或降低入場量</td></tr>
 <tr><td>CPU 低、連線池全滿</td><td>下游延遲與在途呼叫</td><td>收緊併發、逾時與排隊長度</td></tr>
 <tr><td>佇列長度尚低，最老工作很久沒完成</td><td>昂貴工作、卡住的分區</td><td>隔離熱點、拆分工作</td></tr>
 <tr><td>請求總量上升、成功完成量下降</td><td>重試比例與拒絕原因</td><td>降低重試預算、提早拒絕</td></tr></tbody></table>
 <p>把 <strong>goodput</strong> 定成在業務期限內完成的工作量。接受很多請求卻讓它們排到失效，goodput 仍會下降。控制入口時，同時看 goodput、p99、最老等待時間與真正飽和的資源，讓有限容量留給還來得及完成的工作。</p>
-<details class="exercise"><summary>把佇列放大十倍，尖峰後會比較快恢復嗎？</summary><p>先算進出差額。處理率仍是每秒 40 份，放大佇列只是多保留工作；恢復時間由積欠量除以淨消化速度決定。若工作有期限，在入口預估排隊時間，逾期前就拒絕或轉成可稍後執行的任務，能把容量用在有效結果上。</p></details>
+<details class="exercise"><summary>把佇列放大十倍，尖峰後會比較快恢復嗎？</summary><p>不會，算一下進出差額就知道了。處理率仍是每秒 40 份，放大佇列只是多收容待辦工作，恢復時間還是由總積欠量除以淨消化速度決定。若工作有期限，在入口預估排隊時間，逾期前就拒絕或轉成可稍後執行的任務，才能把容量用在有效結果上。</p></details>
 </section>
 <section class="lesson-unit" data-lesson="c12-autoscaling">
 <h3 id="c12-autoscaling" data-syllabus="Autoscaling">新機器兩分鐘後到，要多準備多少容量？</h3>
 <p>每秒新來 100 份工作，舊 worker 每秒完成 60 份。擴容要等兩分鐘，每秒多排的 40 份會先累積成 4,800 份。把新總容量切成每秒 120 或 160 份，看看等待啟動與清空積欠各花多久。</p>
 <div class="sd-scene" data-sd-scene="autoscale"></div>
-<p>每秒 120 份的新容量，扣掉持續到達的 100 份，淨消化速度是每秒 20 份；4,800 份還要 240 秒才能清完，從發現過載到追平共六分鐘。改成每秒 160 份，淨消化變成 60 份，清空只需 80 秒，總時間縮到 200 秒。</p>
+<p>每秒 120 份的新容量，扣掉持續到達的 100 份，淨消化速度是每秒 20 份，這 4,800 份還要 240 秒才清得完，從發現過載到追平一共六分鐘。改成每秒 160 份的話，淨消化變成 60 份，清空只要 80 秒，總時間縮短到 200 秒。</p>
 <figure class="visual-explainer" id="visual-12-scale"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" role="img" aria-labelledby="visual-12-scale-title visual-12-scale-desc"><title id="visual-12-scale-title">兩分鐘暖機，四分鐘清空積欠</title><desc id="visual-12-scale-desc">每秒到達100份，舊容量60份。120秒後總容量升到120份。暖機期間累積4800份，之後以每秒20份的淨速度消化，240秒後清空。</desc><rect width="960" height="470" rx="16" fill="#ffffff"/><text x="32" y="43" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="26" font-weight="700" fill="#24262b" text-anchor="start">兩分鐘暖機，四分鐘清空積欠</text><text x="32" y="75" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="17" font-weight="400" fill="#6b707b" text-anchor="start">到達率固定；新機器就緒的時間，決定先欠下多少工作。</text><path d="M90 105 H128" stroke="#256c62" stroke-width="4"/><text x="139" y="111" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="17" font-weight="400" fill="#256c62" text-anchor="start">到達 100 份／秒</text><path d="M400 105 H438" stroke="#496ac3" stroke-width="4"/><text x="449" y="111" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="17" font-weight="400" fill="#496ac3" text-anchor="start">總容量 60 → 120 份／秒</text><path d="M90 370.0 H900" stroke="#dfe3e8" stroke-width="1"/><text x="76" y="376.0" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="15" font-weight="400" fill="#6b707b" text-anchor="end">0</text><path d="M90 304.3 H900" stroke="#dfe3e8" stroke-width="1"/><text x="76" y="310.3" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="15" font-weight="400" fill="#6b707b" text-anchor="end">40</text><path d="M90 271.4 H900" stroke="#dfe3e8" stroke-width="1"/><text x="76" y="277.4" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="15" font-weight="400" fill="#6b707b" text-anchor="end">60</text><path d="M90 205.7 H900" stroke="#dfe3e8" stroke-width="1"/><text x="76" y="211.7" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="15" font-weight="400" fill="#6b707b" text-anchor="end">100</text><path d="M90 172.9 H900" stroke="#dfe3e8" stroke-width="1"/><text x="76" y="178.9" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="15" font-weight="400" fill="#6b707b" text-anchor="end">120</text><path d="M90 138 V370 H912" fill="none" stroke="#6b707b" stroke-width="1.5"/><text x="38" y="143" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="15" font-weight="400" fill="#6b707b" text-anchor="start">份／秒</text><rect x="90" y="205.7" width="270" height="65.7" fill="#fff0d7"/><rect x="360" y="172.9" width="540" height="32.8" fill="#eaf5f0"/><path d="M360 136 V370" stroke="#8c95a7" stroke-dasharray="6 5" stroke-width="1.5"/><path d="M90 205.7 H900" fill="none" stroke="#256c62" stroke-width="4"/><path d="M90 271.4 H360 V172.9 H900" fill="none" stroke="#496ac3" stroke-width="4"/><text x="225" y="233" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="17" font-weight="700" fill="#86570b" text-anchor="middle">累積 4,800 份</text><text x="225" y="257" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="15" font-weight="400" fill="#86570b" text-anchor="middle">40 份／秒 × 120 秒</text><text x="630" y="155" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="17" font-weight="700" fill="#256c62" text-anchor="middle">20 份／秒 × 240 秒 = 清掉 4,800 份</text><text x="90" y="396" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="16" font-weight="400" fill="#6b707b" text-anchor="middle">0</text><text x="360" y="396" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="16" font-weight="400" fill="#6b707b" text-anchor="middle">120 秒：新容量就緒</text><text x="900" y="396" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="16" font-weight="400" fill="#6b707b" text-anchor="end">360 秒：追平</text><text x="90" y="442" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="20" font-weight="700" fill="#24262b" text-anchor="start">總時間：120 秒暖機 + 240 秒清空 = 360 秒</text></svg><figcaption>橘色面積是暖機期間欠下的工作，綠色面積是就緒後用來清空積欠的容量；兩塊面積都是 4,800 份。</figcaption></figure>
 <h4>現在已經有一萬兩千份待辦，怎麼反推容量？</h4>
-<p>再加上既有積欠：眼前有 12,000 份待辦，每秒新來 120 份，舊 worker 每秒完成 100 份；新機器兩分鐘後就緒，目標從現在起五分鐘內追平。</p>
+<p>再加上既有積欠：眼前有 12,000 份待辦，每秒新來 120 份，舊 worker 每秒完成 100 份。如果新機器兩分鐘後就緒，目標從現在起五分鐘內追平。</p>
 <p>等待擴容時，佇列長成 <code>12,000 + (120 − 100) × 120 = 14,400</code> 份。剩下 180 秒，新的總處理率至少要 <code>120 + 14,400 ÷ 180 = 200</code> 份／秒。每台每秒完成 10 份，就需要 <strong>20 台已就緒的 worker</strong>，比原本的十台多十台。</p>
 
-<p>若假設機器瞬間到齊，計算會得到 <code>120 + 12,000 ÷ 300 = 160</code> 份／秒，也就是 16 台。兩種答案差在供給何時生效；啟動、下載模型、建立連線與暖機，都會消耗這段時間。</p>
+<p>若假設機器瞬間到齊，計算會得到 <code>120 + 12,000 ÷ 300 = 160</code> 份／秒，也就是 16 台。兩種答案差在供給何時生效，畢竟啟動、下載模型、建立連線與暖機，都會實實在在消耗這段時間。</p>
 <p>以 CPU 為訊號的比例控制比較直接。12 個 pod 的平均 CPU 使用率為 75%，目標 50%，基本公式得到 <code>ceil(12 × 75% ÷ 50%) = 18</code> 個。Kubernetes HPA 的 CPU 百分比通常以 pod 的 resource requests 為基準，實際控制還會處理缺失指標、尚未就緒的 pod 與穩定視窗。</p>
 <p>CPU 密集的轉檔服務適合用 CPU 當一個訊號；等待外部 I/O 的工作，佇列年齡與每秒有效完成量通常更貼近需求。擴容計算使用實際 ready 容量，pending 的機器另外列出，才看得見還欠多少供給。</p>
-<details class="exercise"><summary>每台加倍，處理率卻只增加 10%，接下來怎麼算？</summary><p>重新量端到端服務率，查看共享資料庫、物件儲存、網路或單一熱分區的上限。把每台 10 份／秒改成這個負載下量到的有效貢獻；若共享依賴已滿，擴容目標要連同該依賴一起調整，或先減少每份工作的依賴成本。</p></details>
+<details class="exercise"><summary>每台加倍，處理率卻只增加 10%，接下來怎麼算？</summary><p>這時要重新量端到端服務率，檢查共享資料庫、物件儲存、網路或單一熱分區是不是頂到上限了。計算時要把每台 10 份／秒改成這個負載下實測到的有效貢獻；如果共享依賴已經滿載，擴容目標就得連同那個依賴一起調整，或者先減少每份工作的依賴呼叫成本。</p></details>
 </section>
 <section class="lesson-unit" data-lesson="c12-autoscaling-system-design">
 <h3 id="c12-autoscaling-system-design" data-syllabus="Autoscaling system design">兩個控制器都喊加十台，會開幾台？</h3>
@@ -37,10 +37,10 @@
 <tr><td>決策</td><td>需求模型、上下限、擴縮節奏</td><td>期望總數 20</td></tr>
 <tr><td>調整</td><td>讓目前資源逐步符合期望</td><td>再建立 4 台，追蹤就緒結果</td></tr>
 <tr><td>回看</td><td>實際完成率與佇列年齡</td><td>供給到齊後重新計算</td></tr></tbody></table>
-<p>同一輪被執行兩次時，「總共要 20 台」仍指向同一個結果；「再加十台」則會累加成額外二十台。持久保存期望狀態與操作識別，控制器重新啟動後就能接續尚未完成的調整。</p>
-<p>擴容可以迅速追上需求，縮容則等穩定視窗後逐步進行。先讓待移除的 worker 停收新工作，排空在途工作、保存進度，再退出。大型模型下載與快取暖機若會壓到共享服務，就限制同時啟動數，或提前準備常用資源。</p>
-<p>指標過期時，畫面與控制器都保留「資料過期」這個狀態。把過期流量當零會直接觸發縮容；較合適的策略是暫停縮容，等待新觀測，並依已知積欠維持必要容量。</p>
-<details class="exercise"><summary>兩個控制器同時運作，要如何避免各自加十台？</summary><p>讓它們更新同一份帶版本的期望狀態，由原子條件更新決定目前有效版本；執行層以期望總數 reconcile。當目前已有十台 ready、六台 pending，而有效目標是二十台，執行層只補四台。</p></details>
+<p>同一輪被執行兩次時，「總共要 20 台」仍指向同一個結果，而「再加十台」則會累加成額外二十台。只要持久保存期望狀態與操作識別，控制器重新啟動後就能接續尚未完成的調整。</p>
+<p>擴容可以迅速追上需求，縮容則等穩定視窗過後再逐步進行。先讓待移除的 worker 停收新工作，排空在途工作、保存進度，再退出。大型模型下載與快取暖機若會壓到共享服務，就限制同時啟動數，或提前準備常用資源。</p>
+<p>指標過期時，畫面與控制器都保留「資料過期」這個狀態。把過期流量當零會直接觸發縮容，較穩妥的做法是先暫停縮容，等待新的觀測數據，同時依已知積欠維持必要容量。</p>
+<details class="exercise"><summary>兩個控制器同時運作，要如何避免各自加十台？</summary><p>讓它們更新同一份帶版本的期望狀態，由原子條件更新決定目前有效版本，執行層只認這份期望總數來 reconcile。比方目前已有十台 ready、六台 pending，而有效目標是二十台，執行層就只補四台。</p></details>
 </section>
 <section class="lesson-unit" data-lesson="c12-load-shedding">
 <h3 id="c12-load-shedding" data-syllabus="Load shedding">排到也來不及完成，入口怎麼回？</h3>
@@ -50,8 +50,8 @@
 <tr><td>租戶超過既定額度</td><td>429，說明額度與可用的重試時間</td><td>降低發送速率，依期限排程</td></tr>
 <tr><td>服務暫時無容量</td><td>503，可附 Retry-After</td><td>退避並受重試預算約束</td></tr>
 <tr><td>同一工作已受理</td><td>回傳原 job_id 與狀態</td><td>查進度，減少重複提交</td></tr></tbody></table>
-<p>優先順序按業務價值與期限安排。例如保留取消、查進度與已付款工作的容量，延後可等待的批次匯出；同級之內輪流服務租戶。高優先級工作本身也有配額，讓整套分配可以計算。</p>
-<details class="exercise"><summary>服務回 503 後，所有客戶端馬上重送會發生什麼？</summary><p>遭拒絕的流量又回到入口，消耗連線與檢查成本，還可能擠掉原本能成功的請求。伺服器提供 Retry-After，客戶端加入抖動、整體 deadline 與重試流量上限；監控也把正常請求、重試與拒絕量各自拆開來算。</p></details>
+<p>優先順序按業務價值與期限安排。例如保留取消、查進度與已付款工作的容量，延後可等待的批次匯出，同級之內則輪流服務租戶。高優先級工作本身也要設配額，整套分配才算得出來。</p>
+<details class="exercise"><summary>服務回 503 後，所有客戶端馬上重送會發生什麼？</summary><p>遭拒絕的流量又回到入口，消耗連線與檢查成本，還可能擠掉原本能成功的請求。伺服器要提供 Retry-After，客戶端則加入抖動、整體 deadline 與重試流量上限，監控面板也要把正常請求、重試與拒絕量各自拆開來觀察。</p></details>
 </section>
 <section class="lesson-unit" data-lesson="c12-rate-limiting">
 <h3 id="c12-rate-limiting" data-syllabus="Rate limiting">每秒 20 tokens，一次能送幾份？</h3>
@@ -68,8 +68,8 @@
 <tr><td>固定視窗</td><td>每分鐘累計 N 次</td><td>前後兩個視窗交界可短暫擠進接近 2N 次</td></tr>
 <tr><td>滑動視窗</td><td>最近一段時間的次數</td><td>精確事件紀錄較昂貴，可用分桶近似</td></tr>
 <tr><td>Token bucket</td><td>長期速率與可用突發量</td><td>任一長度 Δt 的區間，總額度上限為 b + rΔt</td></tr></tbody></table>
-<p>多節點共用租戶額度時，可以向一個原子計數服務扣除，也可以把額度先分配給節點。若每台都各自拿到完整的 r 與 b，總額度就跟著節點數倍增；分配方案讓各節點的速率總和不超過 r、桶容量總和不超過 b，交接時收回或等舊份額到期，再重新發放。</p>
-<details class="exercise"><summary>桶容量 10、每秒補 5，先來 8 件再立刻來 5 件，每件花 1 token，會接受幾件？</summary><p>第一批接受 8 件，剩 2；第二批接受 2 件、拒絕 3 件。若之後沒有新請求，一秒後有 5 tokens，兩秒後回到滿桶 10。若要讓第二批整批接受，就要明確採用整批原子扣額度，此時會整批等待或拒絕，回應也要表達這個規則。</p></details>
+<p>多節點共用租戶額度時，可以向一個原子計數服務扣除，也可以把額度先分配給節點。如果每台都各自拿到完整的 r 與 b，總額度就會跟著節點數倍增。較合適的分配方案是讓各節點的速率總和不超過 r、桶容量總和不超過 b，交接時收回或等舊份額到期後再重新發放。</p>
+<details class="exercise"><summary>桶容量 10、每秒補 5，先來 8 件再立刻來 5 件，每件花 1 token，會接受幾件？</summary><p>第一批接受 8 件，桶裡剩 2 枚；第二批只能放行 2 件、拒絕 3 件。若之後沒有新請求，一秒後桶裡有 5 tokens，兩秒後回到滿桶 10 tokens。如果業務要求第二批必須整批通過，就得明確改用整批原子扣額度，額度不足時整批等待或整批拒絕，回應也要反映這個規則。</p></details>
 </section>
 <footer class="references"><h4 id="ch12-sources">來源與延伸閱讀</h4><ul><li><a href="https://sre.google/sre-book/handling-overload/">Google SRE：Handling Overload</a>，成本與過載訊號。</li><li><a href="https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/">Kubernetes：Horizontal Pod Autoscaling</a>，比例控制與穩定機制。</li><li><a href="https://www.rfc-editor.org/rfc/rfc6585.html">IETF RFC 6585</a>，429 狀態碼。</li><li><a href="https://www.rfc-editor.org/rfc/rfc9110.html">IETF RFC 9110</a>，HTTP 回應語意。</li><li><a href="https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/rate_limit_quota_filter">Envoy：Rate Limit Quota</a>，節點額度分配。</li></ul></footer>
 </article>

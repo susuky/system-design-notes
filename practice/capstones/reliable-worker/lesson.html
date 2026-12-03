@@ -14,16 +14,16 @@ python test_project.py
 <p>你要實作 enqueue、claim、complete、fail。父類別只提供資料表、查詢、metrics 和 transaction context manager。</p>
 <h3>2．用同一個交易完成「檢查再修改」</h3>
 <p>如果兩個 worker 都先 SELECT 再分別 UPDATE，兩邊可能領到同一份 job。claim 必須在寫入交易內檢查 pending 或已到期 leased，更新 generation、attempts 和 lease_until 後才回傳。SQLite 使用 BEGIN IMMEDIATE 取得寫入交易；其他 worker 等待後會看到新的狀態。</p>
-<p>同一份資料檔有一個寫入者，因此把交易縮到狀態變更，不在交易裡做慢工作。先 claim／commit，執行 payload，再 complete／commit。此設計可以直接看出為什麼「交易越大越安全」會把整個吞吐壓住。<a href="https://www.sqlite.org/lang_transaction.html">SQLite transaction 語義</a>。</p>
-<p>初始 available 決定就緒時間，claim 依 available、tenant、id 排序。這份規格選一致且可重現的順序；公平佇列可以在後續需求改成按租戶輪替，測試要同時驗證不會餓死和吞吐成本。</p>
+<p>同一份資料庫檔案一次只容許一個寫入者，因此交易範圍必須縮到只包含狀態切換，千萬別在交易裡面跑耗時的工作。標準節奏是先 claim 並 commit、在交易外執行 payload 運算，算完再做 complete 並 commit——這樣就能直接看出為什麼「把交易包越大越安全」反而會把整個系統的吞吐量壓死。<a href="https://www.sqlite.org/lang_transaction.html">SQLite transaction 語義</a>。</p>
+<p>任務的就緒時間由初始的 available 決定，claim 則依照 available、tenant、id 排序領取。這份規格挑選了一致且可重現的順序；若之後有公平佇列的需求，可以改成按租戶輪替，不過改完後測試得同時驗證不會餓死以及吞吐量成本。</p>
 <h3>3．Lease 到期後，舊 worker 還能寫嗎？</h3>
-<p>假設 worker A 在 t=0 領到 generation=1，lease 到 t=1。t=1 時 worker B 接手，generation=2。A 在 t=1.5 才算完，complete 必須拒絕 generation=1；B 的 generation=2 可以提交。</p>
-<p>complete 在同一個交易中確認目前狀態、generation、lease_until，再寫 effect 並標記 done。完成期限採嚴格 now &lt; lease_until；恰好到期時由下一次 claim 接手。資料庫 effect 與 done 一起 commit，程序在交易中被中止時會一起回滾。</p>
-<p>把 effect 改成外部付款或寄信時，資料庫交易會跨到服務邊界。延伸任務是加入 outbox：在本地交易裡寫入待發送事件，下游以穩定業務 ID 去重，再回報送達。讓 reviewer 指出哪個失敗時刻可能重送，並把它變成可重跑測例。</p>
+<p>假設 worker A 在 t=0 領到 generation=1 的任務，租約到 t=1 為止；到了 t=1，worker B 接手這份任務，generation 變成 2；結果 A 直到 t=1.5 才算完回來回報。這時 complete 一定要拒絕 generation=1，只有 B 的 generation=2 可以順利提交。</p>
+<p>complete 在同一個交易內重新核對目前狀態、generation 與 lease_until，確認無誤才寫入 effect 並標記為 done。期限判斷採嚴格的 now &lt; lease_until，剛好壓線到期就輪到下一次 claim 接手。寫入 effect 與標記 done 會在同一筆交易 commit，就算程序在交易寫入半途被砍掉，兩邊也會一起回滾。</p>
+<p>一旦把 effect 換成外部付款或寄信，資料庫交易就跨越了服務邊界。延伸任務是加上 outbox：先在本地交易裡寫入待發送事件，下游則用穩定的業務 ID 做好去重，完成後再回報送達。試著讓 reviewer 指出哪幾個故障時刻可能重送，並把它寫成可重跑的測試案例。</p>
 <h3>4．失敗、重試和死信</h3>
-<p>fail 也要驗證 lease generation 和期限。第一次失敗延後 1 秒，第二次延後 2 秒，第三次標為 dead。重試次數在 claim 增加，因為真正可能產生副作用的是已開始的執行。</p>
-<p>worker.py 的 --crash-after-claim 會在領取後直接以 exit code 17 中止程序。測試等 lease 到期，再開新程序處理同一份資料檔；最後 job 必須 done、attempts=2、effect 恰好一份。這讓故障恢復由作業系統的程序退出來檢驗。</p>
-<p>你可以加上可注入的失敗位置：領取前、領取後、effect 寫入前、commit 後但回覆前。每次都回答 client 看到了什麼、資料庫留下什麼、下一次重送會做什麼。</p>
+<p>fail 同樣得先驗證 lease generation 與到期時間。第一次失敗延後 1 秒，第二次延後 2 秒，第三次就直接標成 dead。注意重試次數是在 claim 時就往上加，因為只要開始執行，就已經有可能產生副作用了。</p>
+<p>worker.py 的 --crash-after-claim 會在領取後直接以 exit code 17 中止程序。測試會等 lease 到期，再拉起新程序處理同一份資料庫檔案；跑完後 job 必須是 done、attempts=2，而且 effect 恰好只有一份。這讓故障恢復能直接交由作業系統的程序退出來檢驗。</p>
+<p>你可以多插幾個可注入的故障位置：領取前、領取後、寫入 effect 前，以及 commit 完了但還沒回覆之前。每個位置都問清楚三件事：client 看到了什麼、資料庫留下什麼，以及下一次重送會發生什麼事。</p>
 <h3>5．HTTP 入口和三個競爭者</h3>
 <p>第一個視窗：</p>
 <pre><code>
@@ -47,7 +47,7 @@ Invoke-RestMethod http://127.0.0.1:8091/metrics
 python drill.py --module learner --jobs 80 --workers 1 --target 2 --report one-worker.json
 python drill.py --module learner --jobs 80 --workers 3 --target 2 --report three-workers.json
 </code></pre>
-<p>本次 drill 的 SLI 是「入列後 2 秒內完成的工作比例」，SLO 為 99%。分母包含全部提交工作，未完成和超時都消耗 error budget。報告提供 p50／p95／p99、good ratio、burn rate、attempts、effects 和 pending age。</p>
+<p>本次 drill 的 SLI 定義為「進入佇列後 2 秒內完成的工作比例」，SLO 目標為 99%。計算分母包含全部送進來的工作，未完成與逾時都會消耗 error budget。報告會輸出 p50／p95／p99、good ratio、burn rate、attempts、effects 與 pending age。</p>
 <p>若 good ratio=0.96，失敗比例 0.04，允許比例 0.01，burn rate=4。這個批次耗用預算速度是目標的四倍。決策可能是降低重試放大、改善資料庫鎖競爭或拆分工作量；先看實際測量，再選擇擴充 worker。</p>
 <p>這份 drill 在本機輪詢完成狀態，latency 包含輪詢粒度。需要細分 queue time 和 service time 時，在 job 中加入 started_at 與 completed_at，讓負載工具讀取實際狀態轉移時刻。Google SRE 的 <a href="https://sre.google/workbook/implementing-slos/">Implementing SLOs</a> 與 <a href="https://sre.google/workbook/error-budget-policy/">Error Budget Policy</a> 提供服務目標和交付政策的連結。</p>
 <h3>7．部署與維運變更</h3>

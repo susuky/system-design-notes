@@ -4,12 +4,12 @@
 const types={client:'用戶端',api:'API',queue:'持久佇列',worker:'Worker',database:'資料庫',cache:'快取',search:'檢索',model:'模型'};
 const faults={peak:'題面尖峰流量',lag:'消費者延遲',dependency:'一個副本停止',partition:'故障域網路隔離',region:'一個區域失效',duplicate:'重送同一操作'};
 const specs={
- redirect:{title:'短網址讀取與撤銷',required:['api','database'],sink:'database',rps:6000,peak:2,peakSeconds:10,unit:'req/s',writes:false,tenant:false,lesson:'c15-url-shortening',profile:{api:[6000,6,2],database:[1500,16,2]},basis:'題面每秒 6,000 次跳轉，尖峰 12,000。此參考圖直接讀 DB：每副本 1,500 reads/s；16 份分布於兩個 AZ，失去一半後仍有 12,000 reads/s。'},
- orders:{title:'訂單與扣款',required:['api','queue','worker','database'],sink:'database',rps:60,peak:3,peakSeconds:60,unit:'req/s',lagTarget:'worker',writes:true,tenant:true,lesson:'c09-saga-outbox-cdc',profile:{api:[1000,3,3],queue:[1000,3,3],worker:[20,12,3],database:[1000,3,3]},basis:'題面平常 60 筆/s，尖峰 180 筆/s 持續 60 秒。每個 worker 20 筆/s；12 個 worker 平常共 240 筆/s，失去三分之一後為 160 筆/s，剩餘由持久佇列等待恢復。'},
- rag:{title:'具權限的企業檢索',required:['api','search','model'],sink:'model',rps:20,peak:2,peakSeconds:10,unit:'req/s',lagTarget:'model',writes:false,tenant:true,lesson:'c20-rag-security-eval',profile:{api:[200,3,3],search:[30,3,3],model:[100,3,3],database:[1000,3,3]},basis:'題面平常 20 queries/s，尖峰 40；檢索副本每份 30 queries/s。生成節點的 100 queries/s 是這份架構額外採用的量測假設，替換成相同 context 與輸出長度的實測值。本情境假設每次查詢均同步讀取一次權威資料庫以驗證目前 ACL；授權支線與回應主路徑取較小容量，資料庫停機時不回傳未驗證的結果。服務延遲採先完成 ACL 授權，再執行檢索與生成；授權支線的延遲也計入總時間。'},
- llm:{title:'多租戶 LLM 推論',required:['api','model'],sink:'model',rps:10000000/86400,peak:5,peakSeconds:10,unit:'req/s',lagTarget:'model',writes:false,tenant:true,lesson:'c24-capstone-architecture',profile:{api:[2000,3,3],model:[Math.min(30000/(1200*.7),6000/300,128/(300/40)),66,3],database:[1000,3,3]},basis:'100 萬 DAU × 每日 10 次 ÷ 86,400 = 115.74 req/s；尖峰為 578.70。每 GPU 組取 prefill、decode、KV 三者較小值：min(30,000/840, 6,000/300, 128/(300/40)) = 17.07 req/s。66 組失去一個 AZ 後剩 44 組，容量 750.93 req/s。'},
- training:{title:'訓練資料與 GPU 吞吐',required:['api','queue','worker'],sink:'worker',rps:1e12/(60*86400),peak:1,peakSeconds:120,unit:'tokens/s',lagTarget:'worker',faultTarget:'worker',lagFactor:.75,writes:true,tenant:true,lesson:'c18-training-recovery',profile:{api:[1000000,3,3],queue:[1000000,3,3],worker:[3e14*.45/(6*70e9),1024,8],database:[1000,3,3]},basis:'1T tokens ÷ 60 天 = 192,901.23 tokens/s。每 GPU：300 TFLOP/s × MFU 45% ÷ (6 × 70B) = 321.43 tokens/s。資料路徑在 GPU 訓練節點結束；checkpoint 狀態庫是控制支線。慢網路保留 75% 吞吐，區域故障失去 1/8 GPU。Checkpoint 耗時與總預算在上方參數模型驗收。'},
- recommendation:{title:'召回與線上排序',required:['api','search','model'],sink:'model',rps:1000,peak:2.5,peakSeconds:10,unit:'req/s',lagTarget:'search',writes:false,tenant:true,lesson:'c23-recommendation',profile:{api:[5000,3,3],search:[1000,6,3],model:[200,20,4],database:[1000,3,3]},basis:'題面平常 1,000 req/s，尖峰 2,500。每個 ranking replica 200 req/s；20 份失去四分之一後剩 15 份，容量 3,000 req/s。召回與 API 容量採圖中額外量測假設。'}
+ redirect:{title:'短網址讀取與撤銷',required:['api','database'],sink:'database',rps:6000,peak:2,peakSeconds:10,unit:'req/s',writes:false,tenant:false,lesson:'c15-url-shortening',profile:{api:[6000,6,2],database:[1500,16,2]},basis:'題面規定每秒 6,000 次跳轉，尖峰來到 12,000。這張參考圖直接讀取 DB：每台副本可處理 1,500 reads/s；16 台副本平均部署在兩個 AZ，就算整個區掛掉一半，剩下的還是有 12,000 reads/s。'},
+ orders:{title:'訂單與扣款',required:['api','queue','worker','database'],sink:'database',rps:60,peak:3,peakSeconds:60,unit:'req/s',lagTarget:'worker',writes:true,tenant:true,lesson:'c09-saga-outbox-cdc',profile:{api:[1000,3,3],queue:[1000,3,3],worker:[20,12,3],database:[1000,3,3]},basis:'題面規定平常每秒 60 筆訂單，尖峰 180 筆/s 持續 60 秒。每個 worker 每秒處理 20 筆；12 個 worker 平常共有 240 筆/s 的容量，失去三分之一後剩 160 筆/s，多出來的訂單就先留在持久佇列等消化。'},
+ rag:{title:'具權限的企業檢索',required:['api','search','model'],sink:'model',rps:20,peak:2,peakSeconds:10,unit:'req/s',lagTarget:'model',writes:false,tenant:true,lesson:'c20-rag-security-eval',profile:{api:[200,3,3],search:[30,3,3],model:[100,3,3],database:[1000,3,3]},basis:'題面規定平常 20 queries/s，尖峰 40；每台檢索副本可處理 30 queries/s。生成節點的 100 queries/s 是這份架構額外採用的量測假設，實作時請替換成相同 context 與輸出長度下的實測值。本情境假設每次查詢都會同步讀取一次權威資料庫來驗證最新的 ACL；授權支線與回應主路徑會取兩者較小的容量，而且資料庫停機時絕不回傳未經授權的結果。服務延遲計算採「先完成 ACL 授權，再跑檢索與生成」，因此授權支線的耗時也會一併算進總時間。'},
+ llm:{title:'多租戶 LLM 推論',required:['api','model'],sink:'model',rps:10000000/86400,peak:5,peakSeconds:10,unit:'req/s',lagTarget:'model',writes:false,tenant:true,lesson:'c24-capstone-architecture',profile:{api:[2000,3,3],model:[Math.min(30000/(1200*.7),6000/300,128/(300/40)),66,3],database:[1000,3,3]},basis:'100 萬 DAU × 每日 10 次 ÷ 86,400 = 115.74 req/s，尖峰為 578.70 req/s。每組 GPU 的容量取 prefill、decode、KV 三者中的瓶頸值：min(30,000/840, 6,000/300, 128/(300/40)) = 17.07 req/s。部署 66 組後，就算掉了一個 AZ 還剩 44 組，總容量有 750.93 req/s。'},
+ training:{title:'訓練資料與 GPU 吞吐量',required:['api','queue','worker'],sink:'worker',rps:1e12/(60*86400),peak:1,peakSeconds:120,unit:'tokens/s',lagTarget:'worker',faultTarget:'worker',lagFactor:.75,writes:true,tenant:true,lesson:'c18-training-recovery',profile:{api:[1000000,3,3],queue:[1000000,3,3],worker:[3e14*.45/(6*70e9),1024,8],database:[1000,3,3]},basis:'1T tokens ÷ 60 天 = 192,901.23 tokens/s。單張 GPU 算力：300 TFLOP/s × MFU 45% ÷ (6 × 70B) = 321.43 tokens/s。資料主路徑終點在 GPU 訓練節點；checkpoint 狀態庫則是控制支線。慢網路期間保留 75% 吞吐量，區域故障會失去 1/8 的 GPU。至於 checkpoint 寫入耗時與總預算，由上方的參數模型另外驗算。'},
+ recommendation:{title:'召回與線上排序',required:['api','search','model'],sink:'model',rps:1000,peak:2.5,peakSeconds:10,unit:'req/s',lagTarget:'search',writes:false,tenant:true,lesson:'c23-recommendation',profile:{api:[5000,3,3],search:[1000,6,3],model:[200,20,4],database:[1000,3,3]},basis:'題面規定平常 1,000 req/s，尖峰 2,500。每台 ranking replica 可處理 200 req/s；部署 20 份後就算失去四分之一還剩 15 份，容量有 3,000 req/s。召回與 API 的容量則是圖中採用的額外量測假設。'}
 };
 if(extra)Object.assign(specs,extra.architectureSpecs);
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -34,29 +34,29 @@ function initial(id,reference=false){
  if(id==='training'){nodes.find(n=>n.id==='client').label='訓練資料來源';nodes.find(n=>n.id==='api').label='資料前處理';nodes.find(n=>n.id==='queue').label='批次資料佇列';nodes.find(n=>n.id==='worker').label='GPU 訓練';nodes.find(n=>n.id==='database').label='Checkpoint 狀態庫';}
  for(const n of nodes)n.capacityUnit=nodeUnit(n,id);
  return{nodes,edges,policies:{durable:reference,idempotent:reference,backpressure:reference,authorization:reference,quorum:reference&&s.writes},queueLimit:reference?Math.ceil(s.rps*60):100,rps:s.rps,workloadVersion:2,rateUnit:s.unit,quantityUnit:quantity(id),
- contracts:{api:JSON.stringify(reference?(id==='redirect'?{method:'GET',path:'/{code}',effect:'read',requestFields:['code'],responses:{'302':'Location 指向有效目標','404':'查無代碼','410':'網址已撤銷'}}:s.writes?{method:'POST',path:'/operations',effect:'write',requestFields:['tenant_id','operation_id','payload'],responses:{'202':'接受後可由 GET /operations/{id} 查詢','429':'容量不足，依 Retry-After 重試'},idempotencyKey:'operation_id'}:{method:'POST',path:'/query',effect:'read',requestFields:['tenant_id','query'],responses:{'200':'回傳查詢結果','429':'超過入場預算'}}):{method:id==='redirect'?'GET':'POST',path:id==='redirect'?'/{code}':'/operations'},null,2),
+ contracts:{api:JSON.stringify(reference?(id==='redirect'?{method:'GET',path:'/{code}',effect:'read',requestFields:['code'],responses:{'302':'Location 指向有效目標','404':'查無此短網址','410':'網址已撤銷'}}:s.writes?{method:'POST',path:'/operations',effect:'write',requestFields:['tenant_id','operation_id','payload'],responses:{'202':'接受後可由 GET /operations/{id} 查詢','429':'容量不足，依 Retry-After 重試'},idempotencyKey:'operation_id'}:{method:'POST',path:'/query',effect:'read',requestFields:['tenant_id','query'],responses:{'200':'回傳查詢結果','429':'超過入場預算'}}):{method:id==='redirect'?'GET':'POST',path:id==='redirect'?'/{code}':'/operations'},null,2),
  data:JSON.stringify(reference?(id==='redirect'?{entity:'links',primaryKey:['code'],fields:{code:'string',target:'url',version:'integer',revoked:'boolean'},indexes:[['code']],versionField:'version'}:{entity:'operations',primaryKey:['tenant_id','operation_id'],fields:{tenant_id:'string',operation_id:'string',version:'integer',state:'pending | completed | failed'},indexes:[['tenant_id','operation_id']],versionField:'version'}):{entity:id==='redirect'?'links':'operations'},null,2)},
- decisions:reference?'容量依據：'+s.basis+' 取捨：依事件檢查吞吐與排隊，在區域失效時保留餘裕。驗證：比對唯一完成量、重送效果與最老等待時間。替代：調整副本或實測容量後，重跑題面尖峰及區域故障。':'',
+ decisions:reference?'容量依據：'+s.basis+' 取捨：依故障事件檢查吞吐量與排隊長度，在單一區域失效時保留餘裕。驗證：比對唯一完成量、重送效果與最老等待時間。替代方案：調整副本數或替換為實測容量後，重新跑一次題面尖峰與區域故障。':'',
  reviews:{},events:defaultEvents(id),updatedAt:Date.now(),assisted:reference,assistedOn:reference?day():null};
 
 }
 function validate(state){
- if(!state||!Array.isArray(state.nodes)||!Array.isArray(state.edges)||!state.nodes.length)return'請加入節點與連線。';
- if(state.nodes.length>24||state.edges.length>100)return'此工作台最多 24 個節點與 100 條連線。';
+ if(!state||!Array.isArray(state.nodes)||!Array.isArray(state.edges)||!state.nodes.length)return'請至少加入節點與連線。';
+ if(state.nodes.length>24||state.edges.length>100)return'這個工作台最多支援 24 個節點與 100 條連線。';
  const ids=new Set();
  for(const n of state.nodes){
   if(!n.id||ids.has(n.id))return'節點 ID 必須唯一。';ids.add(n.id);
-  if(!types[n.type])return'請選擇有效節點種類。';
+  if(!types[n.type])return'請選擇有效的節點種類。';
   for(const key of ['capacity','replicas','domains','latency'])if(!Number.isFinite(Number(n[key]))||Number(n[key])< (key==='latency'?0:1))return n.label+' 的 '+key+' 需填有效正數。';
   if(n.capacity>10000000||n.replicas>2048||n.domains>64||n.latency>10000)return n.label+' 的數值超出工作台範圍。';
-  if(!Number.isInteger(Number(n.replicas))||!Number.isInteger(Number(n.domains))||n.domains>n.replicas)return n.label+' 的副本與故障域需為整數，故障域不得多於副本。';
+  if(!Number.isInteger(Number(n.replicas))||!Number.isInteger(Number(n.domains))||n.domains>n.replicas)return n.label+' 的副本數與故障域數量都必須是整數，而且故障域不能多於副本數。';
  }
  const edgeIds=new Set();
- for(const e of state.edges){const key=e.from+'>'+e.to;if(!ids.has(e.from)||!ids.has(e.to)||e.from===e.to||edgeIds.has(key))return'連線需連接不同且存在的節點，並且不得重複。';edgeIds.add(key);}
+ for(const e of state.edges){const key=e.from+'>'+e.to;if(!ids.has(e.from)||!ids.has(e.to)||e.from===e.to||edgeIds.has(key))return'連線的起點和終點必須是兩個不同的有效節點，而且不能重複連線。';edgeIds.add(key);}
  if(!Number.isFinite(Number(state.rps))||state.rps<1||state.rps>10000000)return'入口流量需介於 1–10,000,000 個工作單位／秒。';
  if(!Number.isInteger(Number(state.queueLimit))||state.queueLimit<0||state.queueLimit>100000000)return'等待上限需為 0–100,000,000 的整數。';
- if(!Array.isArray(state.events)||state.events.length>20)return'請使用最多 20 個故障事件。';
- for(const e of state.events)if(!faults[e.type]||!Number.isInteger(Number(e.time))||e.time<0||e.time>119||!Number.isInteger(Number(e.duration))||e.duration<1||e.duration>120||e.target&&!ids.has(e.target))return'事件需在第 0–119 秒開始、持續 1–120 秒，目標節點需存在。';
+ if(!Array.isArray(state.events)||state.events.length>20)return'請保留 20 個以內的故障事件。';
+ for(const e of state.events)if(!faults[e.type]||!Number.isInteger(Number(e.time))||e.time<0||e.time>119||!Number.isInteger(Number(e.duration))||e.duration<1||e.duration>120||e.target&&!ids.has(e.target))return'事件需在第 0–119 秒開始、持續 1–120 秒，且目標節點必須存在。';
  return null;
 }
 function reachable(state,fromIds,toIds,excluded=new Set()){
@@ -153,28 +153,28 @@ function analyze(state,id){
  const s=spec(id),clients=state.nodes.filter(n=>n.type==='client').map(n=>n.id),sinks=state.nodes.filter(n=>n.type===s.sink).map(n=>n.id),apis=state.nodes.filter(n=>n.type==='api').map(n=>n.id),dbs=state.nodes.filter(n=>n.type==='database').map(n=>n.id),checks=[];
  const add=(id,label,pass,detail,fix)=>checks.push({id,label,pass:!!pass,detail,fix});
  const connected=reachable(state,clients,sinks);
- add('route','請求走到結果',connected,'從用戶端沿連線抵達 '+types[s.sink],'連接用戶端、API 與完成工作所需節點，方向要與資料流一致。');
+ add('route','請求走到結果',connected,'從用戶端沿連線抵達 '+types[s.sink],'請把用戶端、API 與完成工作所需的節點連起來，並確認方向跟資料流一致。');
  for(const type of s.required){const matching=state.nodes.filter(n=>n.type===type).map(n=>n.id);add('required-'+type,types[type]+' 在必要路徑上',connected&&matching.length&&reachable(state,clients,matching)&&!reachable(state,clients,sinks,new Set(matching)),'移除全部 '+types[type]+' 後，請求應無法走完工作。','補上 '+types[type]+'，或移除繞過它的捷徑。');}
- add('storage','權威資料可到達',dbs.length&&reachable(state,apis,dbs),'API 能沿資料流存取權威資料庫。','加入資料庫並連接 API 或下游工作節點。');
+ add('storage','權威資料可到達',dbs.length&&reachable(state,apis,dbs),'API 能沿資料流存取權威資料庫。','請加入資料庫，並把它連到 API 或下游工作節點。');
  let api=null,data=null;try{api=JSON.parse(state.contracts.api);}catch(e){}try{data=JSON.parse(state.contracts.data);}catch(e){}
- add('api','API 契約可驗證',api&&['GET','POST','PUT','PATCH','DELETE'].includes(api.method)&&/^\/[^\s]+$/.test(api.path||'')&&Array.isArray(api.requestFields)&&api.requestFields.length>=(s.tenant?2:1)&&Array.from((api.path||'').matchAll(/\{([^}]+)\}/g)).every(m=>api.requestFields.includes(m[1]))&&(!api.effect||['read','write'].includes(api.effect))&&Object.keys(api.responses||{}).some(x=>/^[23]\d\d$/.test(x))&&Object.keys(api.responses||{}).some(x=>/^[45]\d\d$/.test(x)),'方法、路徑、輸入欄位、成功／重新導向與錯誤回應。','用有效 JSON 補齊 method、path、requestFields、responses。');
+ add('api','API 契約可驗證',api&&['GET','POST','PUT','PATCH','DELETE'].includes(api.method)&&/^\/[^\s]+$/.test(api.path||'')&&Array.isArray(api.requestFields)&&api.requestFields.length>=(s.tenant?2:1)&&Array.from((api.path||'').matchAll(/\{([^}]+)\}/g)).every(m=>api.requestFields.includes(m[1]))&&(!api.effect||['read','write'].includes(api.effect))&&Object.keys(api.responses||{}).some(x=>/^[23]\d\d$/.test(x))&&Object.keys(api.responses||{}).some(x=>/^[45]\d\d$/.test(x)),'方法、路徑、輸入欄位、成功／重新導向與錯誤回應。','請用合法的 JSON 補齊 method、path、requestFields 與 responses。');
  const writes=s.writes||api&&api.effect==='write';
  const tenantOK=!s.tenant||api&&Array.isArray(api.requestFields)&&api.requestFields.includes('tenant_id')&&(state.policies||{}).authorization;
  const dedupOK=!writes||api&&api.idempotencyKey&&Array.isArray(api.requestFields)&&api.requestFields.includes(api.idempotencyKey)&&(state.policies||{}).idempotent;
- add('identity',writes?'副作用重送與租戶契約':'查詢與租戶契約',tenantOK&&dedupOK,s.tenant?'依目前租戶授權查詢；有副作用的操作以穩定識別去重。':'公開短網址 GET 依代碼查詢；建立、修改與撤銷屬於另外的寫入操作。','依這個操作的讀寫語意補上租戶欄位或冪等鍵；有副作用時啟用原子去重。');
- add('schema','資料鍵與版本',data&&Array.isArray(data.primaryKey)&&(!s.tenant||data.primaryKey.includes('tenant_id'))&&data.primaryKey.length>=(s.tenant?2:1)&&data.primaryKey.every(k=>Object.hasOwn(data.fields||{},k))&&data.versionField&&Object.hasOwn(data.fields||{},data.versionField)&&Array.isArray(data.indexes)&&data.indexes.some(index=>Array.isArray(index)&&data.primaryKey.every((k,i)=>index[i]===k)),'實體主鍵、資料版本欄位與支援主鍵存取的索引；租戶資料另含租戶鍵。','以 fields 宣告主鍵與版本；indexes 中加入與 primaryKey 前綴相同的索引。');
- const serviceMs=pathLatency(state,id);add('service-time','完整服務路徑不超過 500 ms',serviceMs<=500,(Number.isFinite(serviceMs)?serviceMs:'無路徑')+' ms，另加排隊時間','降低路徑上的服務耗時，或比較可達的替代路徑。');
+ add('identity',writes?'副作用重送與租戶契約':'查詢與租戶契約',tenantOK&&dedupOK,s.tenant?'依目前租戶授權查詢；有副作用的操作以穩定識別去重。':'公開短網址 GET 依代碼查詢；建立、修改與撤銷屬於另外的寫入操作。','依這個操作的讀寫語意補上租戶欄位或冪等鍵；只要有寫入副作用就必須啟用原子去重。');
+ add('schema','資料鍵與版本',data&&Array.isArray(data.primaryKey)&&(!s.tenant||data.primaryKey.includes('tenant_id'))&&data.primaryKey.length>=(s.tenant?2:1)&&data.primaryKey.every(k=>Object.hasOwn(data.fields||{},k))&&data.versionField&&Object.hasOwn(data.fields||{},data.versionField)&&Array.isArray(data.indexes)&&data.indexes.some(index=>Array.isArray(index)&&data.primaryKey.every((k,i)=>index[i]===k)),'實體主鍵、資料版本欄位與支援主鍵存取的索引；租戶資料另含租戶鍵。','在 fields 裡宣告主鍵與版本欄位，並在 indexes 加入與 primaryKey 前綴相同的索引。');
+ const serviceMs=pathLatency(state,id);add('service-time','完整服務路徑不超過 500 ms',serviceMs<=500,(Number.isFinite(serviceMs)?serviceMs:'無路徑')+' ms，另加排隊時間','把路徑上的服務耗時壓低，或改走延遲更低的替代路徑。');
  const run=simulate(state,id);
  let consecutive=0,longestPeak=0;for(const f of run.frames){consecutive=f.incoming+1e-7>=s.rps*s.peak?consecutive+1:0;longestPeak=Math.max(longestPeak,consecutive);}
  const maxInput=Math.max(...run.frames.map(f=>f.incoming));
  add('workload','題面工作量已覆蓋',Number(state.rps)+1e-7>=s.rps&&longestPeak>=s.peakSeconds,'題面平常 '+rate(s.rps)+'、尖峰 '+rate(s.rps*s.peak)+' '+s.unit+'；本次平常 '+rate(state.rps)+'、最高 '+rate(maxInput)+'，連續尖峰 '+longestPeak+' 秒。','平常流量至少 '+rate(s.rps)+' '+s.unit+'；保留至少 '+s.peakSeconds+' 秒的題面尖峰，再重跑演練。');
- add('failure-load','故障期間承受題面負載',run.frames.some(f=>f.incoming+1e-7>=s.rps*s.peak&&f.events.some(e=>e===faults.region||e===faults.partition)),'在分割或區域故障時，入口需達 '+rate(s.rps*s.peak)+' '+s.unit+'。','讓題面尖峰與分割或區域故障重疊，驗證剩餘容量。');
+ add('failure-load','故障期間承受題面負載',run.frames.some(f=>f.incoming+1e-7>=s.rps*s.peak&&f.events.some(e=>e===faults.region||e===faults.partition)),'在分割或區域故障時，入口需達 '+rate(s.rps*s.peak)+' '+s.unit+'。','請讓題面尖峰流量與網路分割或區域故障同時發生，才能驗證極端狀況下的剩餘容量。');
 
- add('throughput','120 秒'+quantity(id)+'可完成',run.completed>=run.offered*.99&&run.remaining===0,rate(run.completed)+' / '+rate(run.offered)+' '+quantity(id)+' 完成，結束剩餘 '+rate(run.remaining)+' '+quantity(id),'提高瓶頸節點在故障後的容量，或調整實測入場預算與恢復速度。');
- add('loss','已接受的'+quantity(id)+'沒有遺失',run.lost===0,rate(run.lost)+' '+quantity(id)+' 遺失，'+rate(run.rejected)+' '+quantity(id)+' 明確拒絕','使用可恢復的持久佇列並在接受前背壓；增加故障後處理容量。');
- add('duplicate',writes?'重送沒有重複效果':'查詢重送沒有寫入副作用',run.duplicates===0,rate(run.duplicates)+(id==='training'?' tokens 重複訓練':' 次重複副作用'),'用相同操作 ID 原子保存去重結果與業務效果。');
- add('partition',writes?'分割時遵守提交規則':'查詢的讀寫語意',run.unsafeWrites===0,rate(run.unsafeWrites)+' '+quantity(id)+' 在缺少 quorum 政策下完成','為權威寫入啟用多數提交，並配置足夠的副本與故障域。');
- add('wait','最老等待不超過 10 秒',run.oldest<=10,'最老等待 '+run.oldest+' 秒，尖峰佇列 '+rate(run.peakBacklog)+' '+quantity(id),'增加淨處理容量，縮短延遲事件，並在期限內拒絕無法完成的工作。');
+ add('throughput','120 秒'+quantity(id)+'可完成',run.completed>=run.offered*.99&&run.remaining===0,rate(run.completed)+' / '+rate(run.offered)+' '+quantity(id)+' 完成，結束剩餘 '+rate(run.remaining)+' '+quantity(id),'拉高瓶頸節點在故障後的處理容量，或調整入場預算與恢復速度。');
+ add('loss','已接受的'+quantity(id)+'沒有遺失',run.lost===0,rate(run.lost)+' '+quantity(id)+' 遺失，'+rate(run.rejected)+' '+quantity(id)+' 明確拒絕','換成可恢復的持久佇列，並在接納請求前做好背壓控制；同時補足故障後的處理容量。');
+ add('duplicate',writes?'重送沒有重複效果':'查詢重送沒有寫入副作用',run.duplicates===0,rate(run.duplicates)+(id==='training'?' tokens 重複訓練':' 次重複副作用'),'用相同的操作 ID 原子保存去重紀錄與業務結果。');
+ add('partition',writes?'分割時遵守提交規則':'查詢的讀寫語意',run.unsafeWrites===0,rate(run.unsafeWrites)+' '+quantity(id)+' 在缺少 quorum 政策下完成','為權威寫入開啟多數副本提交（quorum），並配置足夠的副本與跨故障域部署。');
+ add('wait','最老等待不超過 10 秒',run.oldest<=10,'最老等待 '+run.oldest+' 秒，尖峰佇列 '+rate(run.peakBacklog)+' '+quantity(id),'增加淨處理容量、縮短延遲事件時間，並在超過期限前直接拒絕消化不完的工作。');
  return{valid:true,rateUnit:s.unit,quantityUnit:quantity(id),passed:checks.every(c=>c.pass),score:checks.filter(c=>c.pass).length/checks.length,checks,run,capacity:throughput(state,id),lesson:s.lesson};
 }
 
@@ -204,19 +204,19 @@ function mount(container,options={}){
    '<h4>連線</h4><ul class="aw-edge-list">'+state.edges.map((e,i)=>'<li><span>'+esc(e.from)+' → '+esc(e.to)+'</span><button type="button" data-aw-remove-edge="'+i+'" aria-label="移除連線 '+esc(e.from)+' 到 '+esc(e.to)+'">移除</button></li>').join('')+'</ul>'+
    '<form class="aw-add-edge"><label>從<select name="from">'+state.nodes.map(n=>'<option value="'+esc(n.id)+'">'+esc(n.label)+' ('+esc(n.id)+')</option>').join('')+'</select></label><label>到<select name="to">'+state.nodes.map(n=>'<option value="'+esc(n.id)+'">'+esc(n.label)+' ('+esc(n.id)+')</option>').join('')+'</select></label><button type="submit">加入連線</button></form><p data-aw-error role="alert"></p></section>'+
    '<section data-aw-pane="contract" hidden><div class="aw-contract-grid"><label>API 契約（JSON）<textarea rows="12" data-aw-contract="api" spellcheck="false">'+esc(state.contracts.api)+'</textarea></label><label>資料模型（JSON）<textarea rows="12" data-aw-contract="data" spellcheck="false">'+esc(state.contracts.data)+'</textarea></label></div>'+
-   '<details><summary>契約格式</summary><p>API：method、path、effect（read 或 write）、requestFields、responses；有副作用時加 idempotencyKey。資料：entity、primaryKey、fields、indexes、versionField。租戶資料的主鍵與請求都要說明租戶邊界；公開短網址用 code 查詢。</p><p>成功、拒絕、重試和查詢結果的語意要寫在 responses。每副本容量使用這個場景的工作單位；資料路徑需使用相同量綱。</p></details>'+
-   '<fieldset class="aw-policies"><legend>提交與復原</legend>'+Object.entries({durable:'佇列持久化，已接受工作可恢復',idempotent:'操作 ID 與業務效果原子去重',backpressure:'超過容量時明確拒絕',authorization:'讀取前檢查目前租戶與 ACL',quorum:'權威寫入需多數副本提交'}).map(([k,v])=>'<label><input type="checkbox" data-aw-policy="'+k+'"'+(state.policies[k]?' checked':'')+'>'+v+'</label>').join('')+'</fieldset>'+
-   '<label>設計決策<textarea data-aw-decisions rows="6" placeholder="描述容量依據、取捨、替代方案，以及你會怎麼測。">'+esc(state.decisions)+'</textarea></label>'+
-   '<details><summary>設計評閱準則</summary><p>自動檢查會驗證契約結構、拓撲與演練結果。文字決策依下面四項自評，匯出後可讓同學或 reviewer 挑戰假設。</p><ul class="aw-rubric">'+[
-   ['capacity','容量依據：列出工作負載、量測方法，以及正常與故障後的計算。'],
-   ['tradeoff','取捨：說明這個方案多花哪種成本、換到什麼承諾。'],
-   ['alternative','替代方案：比較一個可行選項，指出何時應改用它。'],
-   ['verification','驗證：給出可重現的事件、觀察指標與失敗門檻。']].map(([k,v])=>'<li><label><input type="checkbox" data-aw-review="'+k+'"'+(state.reviews[k]?' checked':'')+'>'+v+'</label></li>').join('')+'</ul></details></section>'+
+   '<details><summary>契約格式</summary><p>API 契約須包含 method、path、effect（read 或 write）、requestFields 與 responses；有寫入副作用時還要加上 idempotencyKey。資料模型則包含 entity、primaryKey、fields、indexes 與 versionField。多租戶資料的主鍵與請求欄位都必須明確帶出租戶邊界；公開的短網址查詢則改用 code。</p><p>成功、拒絕、重試與查詢結果的語意都要寫進 responses。每台副本的容量請依照本情境的工作單位填寫，整條資料路徑也必須維持相同單位。</p></details>'+
+   '<fieldset class="aw-policies"><legend>提交與復原</legend>'+Object.entries({durable:'佇列持久化，已接受工作可恢復',idempotent:'操作 ID 與業務效果原子去重',backpressure:'超過容量時明確拒絕',authorization:'讀取前檢查目前租戶與 ACL',quorum:'權威寫入須經多數副本同意才提交'}).map(([k,v])=>'<label><input type="checkbox" data-aw-policy="'+k+'"'+(state.policies[k]?' checked':'')+'>'+v+'</label>').join('')+'</fieldset>'+
+   '<label>設計決策<textarea data-aw-decisions rows="6" placeholder="寫下容量依據、取捨、替代方案，以及你會怎麼實測驗證。">'+esc(state.decisions)+'</textarea></label>'+
+   '<details><summary>設計審閱準則</summary><p>自動檢查會先驗證契約結構、拓樸連通性與故障演練結果。文字決策則請依以下四個面向自評，匯出後就能拿去請同事或審閱者一起挑戰假設。</p><ul class="aw-rubric">'+[
+   ['capacity','容量依據：列出工作負載、量測方式，以及正常與故障後的容量算式。'],
+   ['tradeoff','取捨：說清楚這個方案多花了哪些成本、換到什麼產品承諾。'],
+   ['alternative','替代方案：找一個真正可行的替代方案來比較，並指出什麼條件下該改選它。'],
+   ['verification','驗證：設計可重現的故障事件、列出觀察指標與明確的失敗門檻。']].map(([k,v])=>'<li><label><input type="checkbox" data-aw-review="'+k+'"'+(state.reviews[k]?' checked':'')+'>'+v+'</label></li>').join('')+'</ul></details></section>'+
    '<section data-aw-pane="run" hidden><p class="aw-workload-basis">'+esc(spec(id).basis)+'</p><div class="aw-fields"><label>平常流量 '+esc(spec(id).unit)+'<input type="number" min="1" max="10000000" step="any" data-aw-setting="rps" value="'+state.rps+'"></label><label>最多等待 '+quantity(id)+'<input type="number" min="0" max="100000000" data-aw-setting="queueLimit" value="'+state.queueLimit+'"></label></div>'+
-   '<details><summary>演練怎麼計算</summary><p>每秒依事件改變副本容量，再沿你畫的有向圖分配流量。每份工作經過必要服務，節點容量由所有入徑共用。佇列按先進先出處理；滿載時依背壓設定拒絕或遺失。沒有佇列的路徑直接使用當秒容量。暫存佇列的工作平均分配於副本，副本停止會丟失它持有的部分；持久化佇列保留可恢復工作。</p><p>每個節點代表同類副本群，副本平均分布在故障域。區域與分割事件失去最大的單一故障域；單一副本停止減少一個副本；延遲事件把 worker／檢索／模型容量降為 '+Math.round((spec(id).lagFactor||.2)*100)+'%。尖峰事件採題面 '+spec(id).peak+' 倍流量。重送事件讓 10% 的操作再次送達，實際排隊並消耗容量；有副作用而未去重時才計重複效果。容量數字可替換成你的實測值。</p></details>'+
+   '<details><summary>演練怎麼計算</summary><p>系統每秒會依事件動態調整各副本的可用容量，再沿著你畫的有向圖分配流量。每份工作都必須經過所有必要服務，而節點的總容量會由所有進入路徑共同分享。佇列採用先進先出（FIFO）處理；一旦滿載，就會依照背壓設定選擇直接拒絕或遺失。沒有經過佇列的路徑，則直接使用當秒剩餘容量。如果是暫存佇列，工作會平均分散在各副本記憶體裡，當某個副本停機就會弄丟它手上的那一份；換成持久佇列才能確保已接受的工作可恢復。</p><p>每個節點代表一組同類副本，所有副本會平均分散在不同故障域。發生「區域失效」或「網路隔離」事件時，會直接少掉最大的一個單一故障域；「單一副本停止」只會減少一個副本；「消費者延遲」事件則會把 worker、檢索或模型節點的容量降為 '+Math.round((spec(id).lagFactor||.2)*100)+'%。「尖峰流量」事件會套用題面規定的 '+spec(id).peak+' 倍負載。「重送」事件會讓 10% 的操作重新送達，實際進佇列排隊並消耗處理容量；只有在操作具備寫入副作用卻沒做去重時，才會計入重複效果。圖上的容量預設值都可以直接替換成你的實測數據。</p></details>'+
    '<h4>事件序列 · 120 秒</h4><div class="aw-events">'+state.events.map((e,i)=>'<div class="aw-event"><label>第幾秒<input aria-label="事件 '+(i+1)+' 開始秒數" type="number" min="0" max="119" data-aw-event="'+i+'" data-field="time" value="'+e.time+'"></label><label>持續秒數<input type="number" min="1" max="120" data-aw-event="'+i+'" data-field="duration" value="'+e.duration+'"></label><label>事件<select data-aw-event="'+i+'" data-field="type">'+opts(faults,e.type)+'</select></label><label>影響節點<select data-aw-event="'+i+'" data-field="target"><option value="">依事件影響整體</option>'+state.nodes.map(n=>'<option value="'+esc(n.id)+'"'+(e.target===n.id?' selected':'')+'>'+esc(n.label)+'</option>').join('')+'</select></label><button type="button" data-aw-remove-event="'+i+'" aria-label="移除事件 '+(i+1)+'">移除</button></div>').join('')+'</div><button type="button" data-aw-add-event>新增事件</button>'+
    '<div class="aw-run-actions"><button type="button" class="button" data-aw-run>執行 120 秒演練</button><button type="button" data-aw-export>匯出架構與結果</button></div><div data-aw-results aria-live="polite"></div></section>'+
-   '<button type="button" data-aw-reset>重設架構</button><details class="aw-reference"><summary>參考架構</summary><p>先預測哪個節點會在故障時形成瓶頸，再比較這份有故障容量的設計。</p><button type="button" data-aw-reference>套用參考架構</button></details>';
+   '<button type="button" data-aw-reset>重設架構</button><details class="aw-reference"><summary>參考架構</summary><p>先猜看看哪個節點會在故障時成為瓶頸，再把你的設計拿來跟這份具備容錯能力的參考架構比較。</p><button type="button" data-aw-reference>套用參考架構</button></details>';
   bind();show(tab);diagram();if(result)renderResult();
  }
  function show(next){tab=next;container.querySelectorAll('[data-aw-pane]').forEach(p=>p.hidden=p.dataset.awPane!==tab);container.querySelectorAll('[data-aw-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.awTab===tab)));}
@@ -258,7 +258,7 @@ function mount(container,options={}){
   host.innerHTML='<dl>'+values.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>';
   container.querySelector('[data-aw-time]').value=frame;container.querySelector('[data-aw-play]').textContent=timer?'暫停':'播放';
  }
- function invalidated(){stop();save();const host=container.querySelector('[data-aw-results]');if(host)host.innerHTML='<p role="status">設計已更新，重新演練後查看結果。</p>';}
+ function invalidated(){stop();save();const host=container.querySelector('[data-aw-results]');if(host)host.innerHTML='<p role="status">設計已更新，請重新執行演練查看最新結果。</p>';}
  function bind(){
   container.querySelectorAll('[data-aw-tab]').forEach(b=>b.onclick=()=>show(b.dataset.awTab));
   container.querySelectorAll('[data-aw-node]').forEach(el=>el.addEventListener('change',()=>{const n=state.nodes.find(n=>n.id===el.dataset.awNode),key=el.dataset.field;n[key]=['label','type'].includes(key)?el.value:Number(el.value);invalidated();diagram();}));

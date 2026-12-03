@@ -17,7 +17,7 @@ function variant(scenario,state){return scenario.variants[state.round%scenario.v
 function reveal(scenario,state){
  if(state.phase!=='proposal')return copy(state);
  if(!scenario.choices.some(c=>c.id===state.choice))throw Error('選擇你要採取的行動。');
- if(!state.message.trim())throw Error('先寫出你會對對方說的話。');
+ if(!state.message.trim())throw Error('請先寫出你打算對對方說的話。');
  return {...copy(state),phase:'revision',first:{choice:state.choice,message:state.message.trim(),round:state.round}};
 }
 function outcome(scenario,state){
@@ -29,8 +29,8 @@ function outcome(scenario,state){
 function finish(scenario,state,at=Date.now()){
  if(state.phase==='done')return copy(state);
  if(state.phase!=='revision'||!state.first)throw Error('先提出決定，再處理後續變化。');
- if(!state.revision.trim())throw Error('寫出新資訊出現後的決定。');
- if(!state.followup.trim())throw Error('補上接下來要觀察的結果與負責人。');
+ if(!state.revision.trim())throw Error('請寫出掌握新資訊後調整的決定。');
+ if(!state.followup.trim())throw Error('請補上接下來要觀察的結果與負責人。');
  const next=copy(state),attempt={round:state.round,first:copy(state.first),revision:state.revision.trim(),followup:state.followup.trim(),usedExample:!!state.usedExample,at};
  next.attempts.push(attempt);next.phase='done';return next;
 }
@@ -85,9 +85,9 @@ function mount(host,options){
     field(host,scenario.revisionPrompt,'revision',5);field(host,scenario.followupPrompt,'followup',3);
     const coach=el('details',null,'lead-coach');coach.append(el('summary','想一下該怎麼改'),el('p',scenario.debrief));
     const example=el('details');example.append(el('summary','看一個處理方式'),el('p',scenario.example));example.addEventListener('toggle',()=>{if(example.open&&!state.usedExample){state.usedExample=true;save();}});coach.append(example);host.append(coach);
-    host.append(button('把這次決定帶回作品',()=>{try{const next=finish(scenario,state);options.applyArtifact(artifact(scenario,next));state=next;save();render(true);status.textContent='演練已加入下方作品，可以繼續修訂並請人評審。';}catch(error){status.textContent=error.message;status.focus();}},true));
+    host.append(button('把這次決定帶回作品',()=>{try{const next=finish(scenario,state);options.applyArtifact(artifact(scenario,next));state=next;save();render(true);status.textContent='演練紀錄已經加進下方的正式作品了，你可以繼續修改，再拿去給同事審閱。';}catch(error){status.textContent=error.message;status.focus();}},true));
    }else{
-    const done=el('div',null,'lead-done');done.append(el('h5','這次決定已帶回作品'),el('p','往下檢查作品與交接，再請評審用新條件追問。'));
+    const done=el('div',null,'lead-done');done.append(el('h5','這次決定已帶回作品'),el('p','往下檢查你的正式作品與交接內容，接著可以請同事用新條件來追問挑戰。'));
     const compare=el('details');compare.append(el('summary','比較初稿與修訂'),el('h6','首次決定'),el('p',state.first.message,'lead-preserve'),el('h6','修訂後'),el('p',state.revision,'lead-preserve'),el('h6','後續觀察'),el('p',state.followup,'lead-preserve'));done.append(compare);
     const actions=el('div',null,'lead-actions');actions.append(button('換個條件再練',()=>change(()=>nextRound(state))),button('回到正式作品',()=>{const section=host.closest('[data-eng-checkpoint]');const input=section?.querySelector('textarea:not([data-lead-field])');input?.scrollIntoView({block:'center'});input?.focus();}));done.append(actions);host.append(done);
    }

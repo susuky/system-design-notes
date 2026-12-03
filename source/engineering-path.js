@@ -24,11 +24,11 @@
   function validateEvaluation(packet, definition) {
     const rows=packet.evaluation;
     if(!Array.isArray(rows)||rows.length!==definition.criteria.length||rows.some((row,i)=>row?.criterion!==definition.criteria[i]||!Number.isInteger(row.level)||row.level<0||row.level>3||!text(row.evidence).trim()))
-      throw new Error('請逐項評量目前版本的驗收條件，填入具體觀察。');
+      throw new Error('請逐項評量目前版本的驗收條件，並寫下具體觀察。');
     if(!text(packet.defense?.prompt).trim()||!text(packet.defense?.response).trim()||!text(packet.defense?.observation).trim())
-      throw new Error('請補上改變的條件、學員回答與評審觀察。');
+      throw new Error('請補上改變的條件、學員的回答，以及評審觀察。');
     if(packet.application&&(!['simulation','project','workplace'].includes(packet.application.setting)||!text(packet.application.observation).trim()||!text(packet.application.nextStep).trim()))
-      throw new Error('請填入採用情境、觀察結果與下一步。');
+      throw new Error('請填入採用情境、實際觀察結果與下一步安排。');
     if(packet.verdict==='ready'&&rows.some(row=>row.level<2))throw new Error('仍有項目需要提示；請選擇修改後再評審，並指出下一次要驗證的部分。');
   }
   function initial(course, modules) {
@@ -114,7 +114,7 @@
   }
   function finishRound(value, now) {
     const row=exercise(value);
-    if(!row.answer.trim()||!row.reflection.trim())throw new Error('補上解法與修正想法，再完成練習。');
+    if(!row.answer.trim()||!row.reflection.trim())throw new Error('請先補上解法與修正想法，再完成這輪練習。');
     if(row.reviewedAt)return row;
     if(row.runningSince){row.elapsed+=Math.max(0,now-row.runningSince);row.runningSince=0;row.timingAt=now;}
     return {...row,reviewedAt:now,dueAt:now+7*DAY,updatedAt:now};
@@ -203,8 +203,8 @@
     return next;
   }
   function complete(row, now) {
-    if(!row.artifact.trim())throw new Error('寫下作品、執行結果與你的判斷，再完成自查。');
-    if(!row.checks.length||!row.checks.every(Boolean))throw new Error('逐項確認驗收條件，還沒做到的項目可以繼續修改。');
+    if(!row.artifact.trim())throw new Error('寫下作品內容、執行結果與你的判斷，再按下完成自查。');
+    if(!row.checks.length||!row.checks.every(Boolean))throw new Error('請逐項確認驗收條件；還沒做到的項目可以先回去修改。');
     if(row.completedAt)return row;
     return {...row,artifactAt:now,completedAt:now,dueAt:now+7*DAY,scheduleAt:now,updatedAt:now};
   }
@@ -212,9 +212,9 @@
   function latestFeedback(row) {return matchingFeedback(row).sort((a,b)=>b.at-a.at||String(a.reviewer).localeCompare(String(b.reviewer)))[0]||null;}
   function receiveFeedback(state, packet, course, modules, now) {
     const m=modules.find(x=>x.id===packet?.project), c=m?.checkpoints.find(x=>x.id===packet?.checkpoint);
-    if(packet?.format!=='engineering-feedback'||![1,2].includes(packet.version)||packet.course!==course||!c)throw new Error('請選擇這份教材的工程評審回饋檔。');
-    if(!text(packet.reviewer).trim()||!text(packet.comment).trim()||!['ready','revise'].includes(packet.verdict)||!text(packet.artifact).trim()||!time(packet.submittedAt))throw new Error('回饋需要評審姓名、具體意見、結論與對應作品。');
-    if(packet.version===2){validateEvaluation(packet,c);if(reviewChallenges(m,c).some(item=>item.application)&&!packet.application)throw new Error('這項作品需要採用或交接後的觀察與下一步。');}
+    if(packet?.format!=='engineering-feedback'||![1,2].includes(packet.version)||packet.course!==course||!c)throw new Error('請選擇這份教材匯出的工程評審回饋檔。');
+    if(!text(packet.reviewer).trim()||!text(packet.comment).trim()||!['ready','revise'].includes(packet.verdict)||!text(packet.artifact).trim()||!time(packet.submittedAt))throw new Error('回饋必須包含評審姓名、具體意見、結論與對應的作品版本。');
+    if(packet.version===2){validateEvaluation(packet,c);if(reviewChallenges(m,c).some(item=>item.application)&&!packet.application)throw new Error('這項作品還需要補上採用或交接後的觀察與下一步。');}
     const row=checkpoint(state.projects[m.id]?.checkpoints[c.id],c);
     const feedback=feedbackRecord({...packet,reviewer:packet.reviewer.trim(),comment:packet.comment.trim(),at:time(packet.at)||now});
     row.feedback=unique([...row.feedback,feedback]);row.updatedAt=now;
@@ -241,7 +241,7 @@
     const packet={format:'engineering-feedback',version:2,course,project:m.id,checkpoint:c.id,artifact:row.artifact,submittedAt:row.completedAt};
     const challenges=reviewChallenges(m,c),application=challenges.find(item=>item.application)?.application||'';
     const serial=value=>JSON.stringify(value).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
-    const evaluation=c.criteria.map((criterion,i)=>`<fieldset class="criterion"><legend>${esc(criterion)}</legend><label>完成程度<select id="level-${i}" required><option value="">請選擇</option>${reviewLevels.map((label,level)=>`<option value="${level}">${level} · ${label}</option>`).join('')}</select></label><label>你實際看到的證據<textarea id="evidence-${i}" required rows="3" placeholder="指出操作、輸出或決策中的具體位置；需要修改時，說明怎樣才算完成。"></textarea></label></fieldset>`).join('');
+    const evaluation=c.criteria.map((criterion,i)=>`<fieldset class="criterion"><legend>${esc(criterion)}</legend><label>完成程度<select id="level-${i}" required><option value="">請選擇</option>${reviewLevels.map((label,level)=>`<option value="${level}">${level} · ${label}</option>`).join('')}</select></label><label>你實際看到的證據<textarea id="evidence-${i}" required rows="3" placeholder="指出操作、輸出或決策裡的具體位置；如果還需要修改，請寫清楚怎樣才算達標。"></textarea></label></fieldset>`).join('');
     const script=`const base=${serial(packet)},criteria=${serial(c.criteria)},challenges=${serial(challenges)},needsApplication=${Boolean(application)};
 const text=value=>typeof value==='string'?value:'';
 ${validateEvaluation.toString()}
@@ -250,8 +250,8 @@ get('challenge-choice').onchange=()=>{const challenge=challenges[Number(get('cha
 get('challenge-choice').dispatchEvent(new Event('change'));
 form.onsubmit=event=>{event.preventDefault();const evaluation=criteria.map((criterion,i)=>({criterion,level:Number(get('level-'+i).value),evidence:get('evidence-'+i).value.trim()}));const result={...base,reviewer:get('name').value.trim(),comment:get('comment').value.trim(),verdict:get('verdict').value,evaluation,defense:{prompt:get('defense-prompt').value.trim(),response:get('defense-response').value.trim(),observation:get('defense-observation').value.trim()},at:Date.now()};
 if(needsApplication)result.application={setting:get('application-setting').value,observation:get('application-observation').value.trim(),nextStep:get('application-next').value.trim()};
-try{if(!result.reviewer||!result.comment)throw new Error('請填入評審姓名與下一步回饋。');if(criteria.some((_,i)=>get('level-'+i).value===''))throw new Error('請完成每一項評量。');validateEvaluation(result,{criteria});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));a.download=base.project+'-'+base.checkpoint+'-feedback.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);status.textContent='已下載回饋，請交回作品作者匯入。';}catch(error){status.textContent=error.message;status.focus();}};`;
-    return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(m.title)} · 作品評審</title><style>body{max-width:820px;margin:32px auto;padding:0 20px;font:17px/1.7 system-ui;color:#20342e;background:#fbfaf7}*{box-sizing:border-box}h1,h2,legend{line-height:1.4;overflow-wrap:anywhere}h1{font-size:1.8rem}h2{font-size:1.3rem;margin-top:34px}pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:20px;background:#eef3ed}label{display:flex;flex-direction:column;gap:8px;margin:18px 0}input,textarea,select,button{width:100%;font:inherit;padding:12px;min-width:0;min-height:44px;border:1px solid #95aaa2;border-radius:5px;background:#fff;color:inherit}textarea{resize:vertical}button{background:#17655c;color:white;border:0;cursor:pointer}fieldset{min-width:0;border:1px solid #bdccc6;border-radius:8px;padding:14px 18px;margin:22px 0}legend{font-weight:650;padding:0 8px}input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #17655c;outline-offset:2px}#status{color:#17655c;white-space:pre-wrap}small{color:#536b61}ul{padding-left:22px}@media(max-width:420px){body{padding:0 14px;margin:20px auto;font-size:16px}fieldset{padding:10px 12px}h1{font-size:1.5rem}}@media print{button{display:none}}</style></head><body><main><h1>${esc(m.title)}</h1><h2>${esc(c.title)}</h2><p>${esc(c.deliverable)}</p><pre>${esc(row.artifact)}</pre><form id="review"><label>評審姓名<input id="name" required autocomplete="name"></label><h2>逐項看作品</h2><p>2 分：獨立完成並解釋。3 分：遇到改變的條件，能修正方案並驗證結果。</p>${evaluation}<h2>換一個條件，再問一次</h2><label>答辯情境<select id="challenge-choice">${challenges.map((item,i)=>`<option value="${i}">情境 ${i+1}：${esc(item.prompt)}</option>`).join('')}<option value="-1">由評審出題</option></select></label><label>臨時改變的條件<textarea id="defense-prompt" required rows="3" placeholder="給一個作品沒有處理過的限制，例如不同負載、反對理由或資源削減。"></textarea></label><ul id="questions"></ul><label>學員如何回答或操作<textarea id="defense-response" required rows="4" placeholder="保留關鍵推理、修改與實際結果。"></textarea></label><label>評審的觀察<textarea id="defense-observation" required rows="3" placeholder="哪個假設有調整？能否提出反例並驗證？下一次要補什麼？"></textarea></label>${application?`<h2>採用與交接的結果</h2><p>${esc(application)}</p><label>練習情境<select id="application-setting"><option value="simulation">角色扮演</option><option value="project">共同專案</option><option value="workplace">工作現場</option></select></label><label>他人接手後發生了什麼<textarea id="application-observation" required rows="4" placeholder="誰做了哪個決定、遇到什麼阻力、實際結果如何？"></textarea></label><label>下一次要驗證什麼<textarea id="application-next" required rows="3" placeholder="寫出負責人、觀察期限與繼續／調整的條件。"></textarea></label>`:''}<h2>交回下一步</h2><label>具體回饋<textarea id="comment" required rows="4" placeholder="先說最值得保留的做法，再指出最需要修訂的位置與下一次驗收方式。"></textarea></label><label>結論<select id="verdict"><option value="revise">修改後再評審</option><option value="ready">可以進入下一階段</option></select></label><button type="submit">下載回饋 JSON</button><p id="status" role="status" tabindex="-1"></p></form></main><script>${script}<'+'/script></body></html>`.replace("<'+'/script>",'<'+'/script>');
+try{if(!result.reviewer||!result.comment)throw new Error('請填入評審姓名與下一步回饋。');if(criteria.some((_,i)=>get('level-'+i).value===''))throw new Error('請先完成每一項評量。');validateEvaluation(result,{criteria});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));a.download=base.project+'-'+base.checkpoint+'-feedback.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);status.textContent='已下載回饋 JSON，請交還給作品作者匯入。';}catch(error){status.textContent=error.message;status.focus();}};`;
+    return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(m.title)} · 作品評審</title><style>body{max-width:820px;margin:32px auto;padding:0 20px;font:17px/1.7 system-ui;color:#20342e;background:#fbfaf7}*{box-sizing:border-box}h1,h2,legend{line-height:1.4;overflow-wrap:anywhere}h1{font-size:1.8rem}h2{font-size:1.3rem;margin-top:34px}pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:20px;background:#eef3ed}label{display:flex;flex-direction:column;gap:8px;margin:18px 0}input,textarea,select,button{width:100%;font:inherit;padding:12px;min-width:0;min-height:44px;border:1px solid #95aaa2;border-radius:5px;background:#fff;color:inherit}textarea{resize:vertical}button{background:#17655c;color:white;border:0;cursor:pointer}fieldset{min-width:0;border:1px solid #bdccc6;border-radius:8px;padding:14px 18px;margin:22px 0}legend{font-weight:650;padding:0 8px}input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #17655c;outline-offset:2px}#status{color:#17655c;white-space:pre-wrap}small{color:#536b61}ul{padding-left:22px}@media(max-width:420px){body{padding:0 14px;margin:20px auto;font-size:16px}fieldset{padding:10px 12px}h1{font-size:1.5rem}}@media print{button{display:none}}</style></head><body><main><h1>${esc(m.title)}</h1><h2>${esc(c.title)}</h2><p>${esc(c.deliverable)}</p><pre>${esc(row.artifact)}</pre><form id="review"><label>評審姓名<input id="name" required autocomplete="name"></label><h2>逐項看作品</h2><p>2 分：獨立完成並解釋。3 分：遇到條件改變時，能修正方案並驗證結果。</p>${evaluation}<h2>換一個條件，再問一次</h2><label>答辯情境<select id="challenge-choice">${challenges.map((item,i)=>`<option value="${i}">情境 ${i+1}：${esc(item.prompt)}</option>`).join('')}<option value="-1">由評審出題</option></select></label><label>臨時改變的條件<textarea id="defense-prompt" required rows="3" placeholder="出一個作品原本沒處理到的限制，例如不同負載、反對意見或資源砍半。"></textarea></label><ul id="questions"></ul><label>學員如何回答或操作<textarea id="defense-response" required rows="4" placeholder="記下關鍵推理、修改方向與實際執行結果。"></textarea></label><label>評審的觀察<textarea id="defense-observation" required rows="3" placeholder="對方調整了哪個假設？能不能舉出反例並驗證？下次還需要補什麼？"></textarea></label>${application?`<h2>採用與交接的結果</h2><p>${esc(application)}</p><label>練習情境<select id="application-setting"><option value="simulation">角色扮演</option><option value="project">共同專案</option><option value="workplace">工作現場</option></select></label><label>他人接手後發生了什麼<textarea id="application-observation" required rows="4" placeholder="寫出誰做了哪個決定、遇到什麼阻力，以及最後的實際結果。"></textarea></label><label>下一次要驗證什麼<textarea id="application-next" required rows="3" placeholder="寫出負責人、觀察期限，以及繼續推行或調整方案的條件。"></textarea></label>`:''}<h2>交回下一步</h2><label>具體回饋<textarea id="comment" required rows="4" placeholder="先肯定最值得保留的做法，再指出最需要修訂的地方與下次的驗收方式。"></textarea></label><label>結論<select id="verdict"><option value="revise">修改後再評審</option><option value="ready">可以進入下一階段</option></select></label><button type="submit">下載回饋 JSON</button><p id="status" role="status" tabindex="-1"></p></form></main><script>${script}<'+'/script></body></html>`.replace("<'+'/script>",'<'+'/script>');
   }
   function feedbackMarkdown(feedback) {
     const lines=[];
@@ -270,7 +270,7 @@ try{if(!result.reviewer||!result.comment)throw new Error('請填入評審姓名�
     const link=(label,href)=>{const n=el('a',label);n.href=href;return n;};
     const status=(message)=>{if($('eng-status'))$('eng-status').textContent=message;};
     let storageError='',lastStored=null;
-    try{lastStored=win.localStorage.getItem(storageKey);state=restore(JSON.parse(lastStored||'null'),course,modules);}catch(_){storageError='這次先在頁面保留作品，完成後可到「我的進展」匯出。';}
+    try{lastStored=win.localStorage.getItem(storageKey);state=restore(JSON.parse(lastStored||'null'),course,modules);}catch(_){storageError='這次先在頁面上暫存你的作品，完成後再到「我的進展」匯出保存。';}
     function save(preserveNavigation=false){
       try{
         const raw=win.localStorage.getItem(storageKey);let disk=null;
@@ -281,7 +281,7 @@ try{if(!result.reviewer||!result.comment)throw new Error('請填入評審姓名�
         const encoded=JSON.stringify(stored);
         if(raw!==encoded)win.localStorage.setItem(storageKey,encoded);
         lastStored=encoded;storageError='';win.dispatchEvent(new CustomEvent('course:saved'));return true;
-      }catch(_){storageError='瀏覽器未能儲存。請到「我的進展」匯出，保留這次作品。';status(storageError);return false;}
+      }catch(_){storageError='瀏覽器無法寫入儲存空間，請到「我的進展」匯出，以免這次的作品遺失。';status(storageError);return false;}
     }
     function project(m){return state.projects[m.id] ||= {checkpoints:{},exercises:{}};}
     function getCheckpoint(m,c){const p=project(m);return p.checkpoints[c.id] ||= checkpoint(null,c);}
@@ -320,7 +320,7 @@ try{if(!result.reviewer||!result.comment)throw new Error('請填入評審姓名�
       const head=el('div',null,'eng-heading');head.append(el('h2','工程實戰'));
       const output=el('p',storageError,'eng-status');output.id='eng-status';output.setAttribute('role','status');output.setAttribute('aria-live','polite');
       const picker=el('nav',null,'eng-projects');picker.setAttribute('aria-label','工程專題');
-      for(const item of modules){const b=btn(item.title,()=>open(item.id,'learn'),'eng-project');b.dataset.engProject=item.id;b.setAttribute('aria-pressed',String(item.id===m.id));const complete=item.checkpoints.filter(c=>project(item).checkpoints[c.id]?.completedAt).length;b.append(el('span',complete+' / '+item.checkpoints.length+' 自查完成'));picker.append(b);}
+      for(const item of modules){const b=btn(item.title,()=>open(item.id,'learn'),'eng-project');b.dataset.engProject=item.id;b.setAttribute('aria-pressed',String(item.id===m.id));const complete=item.checkpoints.filter(c=>project(item).checkpoints[c.id]?.completedAt).length;b.append(el('span',complete+' / '+item.checkpoints.length+' 項自檢完成'));picker.append(b);}
       const intro=el('div',null,'eng-intro');intro.append(el('span',m.level,'eng-level'),el('h3',m.title),el('p',m.subtitle));
       const actions=el('div',null,'training-actions');const archive=$('eng-download-'+m.id);
       if(archive){const a=link('下載專案 ZIP',archive.href);a.download=archive.download;a.className='button primary';a.dataset.engDownload=m.id;actions.append(a);}
@@ -331,7 +331,7 @@ try{if(!result.reviewer||!result.comment)throw new Error('請填入評審姓名�
       const selected=picker.querySelector('[aria-pressed="true"]');if(selected)picker.scrollLeft=selected.offsetLeft-picker.offsetLeft;
       if(state.tab==='build')renderBuild(m);else if(state.tab==='practice')renderPractice(m);else renderLearn(m);
       const other=course==='dsa'?'../system-design-notes/index.html#engineering-path':'../data-structures-algorithms-notes/index.html#engineering-path';
-      const footer=el('p',null,'eng-cross');footer.append(link(course==='dsa'?'接著做 Raft、服務營運與模型訓練':'補齊並行、效能與程式碼維護',other));host.append(footer);
+      const footer=el('p',null,'eng-cross');footer.append(link(course==='dsa'?'接著挑戰 Raft、服務維運與模型訓練':'補齊並行處理、效能調校與程式碼維護',other));host.append(footer);
     }
     function renderLearn(m){
       const prereq=el('details',null,'eng-prerequisites');prereq.append(el('summary','先備知識與學習成果'));
@@ -340,17 +340,17 @@ try{if(!result.reviewer||!result.comment)throw new Error('請填入評審姓名�
       const source=$('eng-lesson-'+m.id);if(source){const lesson=source.cloneNode(true);lesson.removeAttribute('id');lesson.classList.add('eng-lesson');for(const node of lesson.querySelectorAll('[id]'))node.id='eng-live-'+node.id;for(const a of lesson.querySelectorAll('a[href^="#"]'))a.href='#eng-live-'+a.getAttribute('href').slice(1);host.append(lesson);}
       const actions=el('div',null,'training-actions');actions.append(btn('開始第一項實作',()=>open(m.id,'build'), 'button primary'),btn(m.interview?'開始模擬面試':'用新情境練一次',()=>open(m.id,'practice')));host.append(actions);
     }
-    const checkpointLabel=row=>latestFeedback(row)?.verdict==='revise'?'待修訂':latestFeedback(row)?.verdict==='ready'?'評審通過':row.completedAt?'自查完成':(row.artifact.trim()||row.checks.some(Boolean))?'進行中':'尚未開始';
+    const checkpointLabel=row=>latestFeedback(row)?.verdict==='revise'?'待修訂':latestFeedback(row)?.verdict==='ready'?'評審通過':row.completedAt?'自檢完成':(row.artifact.trim()||row.checks.some(Boolean))?'進行中':'尚未開始';
     function renderBuild(m){
-      const progress=el('p',m.checkpoints.filter(c=>getCheckpoint(m,c).completedAt).length+' / '+m.checkpoints.length+' 項自查完成','eng-progress');host.append(progress);
+      const progress=el('p',m.checkpoints.filter(c=>getCheckpoint(m,c).completedAt).length+' / '+m.checkpoints.length+' 項自檢完成','eng-progress');host.append(progress);
       const next=nextAction(state,[m],Date.now()), wanted=new URL(win.location.href).searchParams.get('projectStep')||next?.checkpoint?.id||m.checkpoints[0]?.id;
       for(const [i,c] of m.checkpoints.entries()){
         let row=getCheckpoint(m,c);const section=el('details',null,'eng-checkpoint');section.open=c.id===wanted;section.dataset.engCheckpoint=c.id;
         const summary=el('summary');summary.append(el('strong',String(i+1).padStart(2,'0')+'　'+c.title),el('span',checkpointLabel(row)));section.append(summary);
         const body=el('div',null,'eng-checkpoint-body');body.append(el('p',c.deliverable));let refreshFeedback=()=>{};
         const studioHost=el('div');body.append(studioHost);
-        const label=el('label','作品與執行結果');const input=el('textarea');input.rows=8;input.value=row.artifact;input.placeholder='貼上程式或作品位置、實際輸出，以及你做這個決定的理由。';input.dataset.engArtifact=c.id;label.append(input);body.append(label);
-        const saved=el('p','草稿會隨輸入儲存。','eng-save');saved.setAttribute('role','status');
+        const label=el('label','作品與執行結果');const input=el('textarea');input.rows=8;input.value=row.artifact;input.placeholder='貼上程式或作品連結、實際執行輸出，以及你做這個決定的理由。';input.dataset.engArtifact=c.id;label.append(input);body.append(label);
+        const saved=el('p','草稿會隨著輸入自動儲存。','eng-save');saved.setAttribute('role','status');
         let visibleArtifact=row.artifact;input.oninput=()=>{saveCheckpoint(m,c,{artifact:input.value},visibleArtifact);visibleArtifact=input.value;summary.lastChild.textContent=checkpointLabel(getCheckpoint(m,c));refreshFeedback();saved.textContent=storageError||'草稿已儲存';};
         win.LeadershipStudio?.mount(studioHost,{project:m.id,checkpoint:c.id,definition:c,artifact:row.artifact,
           getPractice:()=>copy(getCheckpoint(m,c).practice),
@@ -358,10 +358,10 @@ try{if(!result.reviewer||!result.comment)throw new Error('請填入評審姓名�
           applyArtifact:value=>{input.value=value;input.oninput();input.focus();}});
         const checks=el('fieldset',null,'eng-checks');checks.append(el('legend','驗收條件'));
         c.criteria.forEach((criterion,index)=>{const l=el('label'),check=el('input');check.type='checkbox';check.checked=row.checks[index];check.dataset.engCheck=String(index);check.onchange=()=>{const current=getCheckpoint(m,c),values=current.checks.slice();values[index]=check.checked;saveCheckpoint(m,c,{checks:values});summary.lastChild.textContent=checkpointLabel(getCheckpoint(m,c));refreshFeedback();saved.textContent=storageError||'草稿已儲存';};l.append(check,el('span',criterion));checks.append(l);});body.append(checks,saved);
-        const actions=el('div',null,'training-actions');actions.append(btn('完成自查',()=>{try{project(m).checkpoints[c.id]=complete(getCheckpoint(m,c),Date.now());save();render();status('自查完成，七天後回顧這份作品。');}catch(e){saved.textContent=e.message;}} ,'button primary'));
-        actions.append(btn('下載評審頁',()=>{const current=getCheckpoint(m,c);if(!current.completedAt){saved.textContent='完成自查後，就能把這個版本交給評審。';return;}download(m.id+'-'+c.id+'-review.html',reviewPage(course,m,c,current),'text/html;charset=utf-8');saved.textContent='已下載評審頁；評審可離線填寫並下載回饋。';}));body.append(actions);
+        const actions=el('div',null,'training-actions');actions.append(btn('完成自查',()=>{try{project(m).checkpoints[c.id]=complete(getCheckpoint(m,c),Date.now());save();render();status('已完成自檢，七天後再來回顧這份作品。');}catch(e){saved.textContent=e.message;}} ,'button primary'));
+        actions.append(btn('下載評審頁',()=>{const current=getCheckpoint(m,c);if(!current.completedAt){saved.textContent='完成自查後，就可以把這個版本交給評審。';return;}download(m.id+'-'+c.id+'-review.html',reviewPage(course,m,c,current),'text/html;charset=utf-8');saved.textContent='已下載評審頁，評審可以離線填寫並下載回饋檔。';}));body.append(actions);
         const importLabel=el('label','匯入評審回饋','eng-import');const file=el('input');file.type='file';file.accept='.json,application/json';file.dataset.engFeedback=c.id;importLabel.append(file);body.append(importLabel);
-        file.onchange=async()=>{try{const selected=file.files[0];if(!selected)return;const packet=JSON.parse(await selected.text());if(packet.project!==m.id||packet.checkpoint!==c.id)throw new Error('這份回饋屬於另一項作品，請到對應項目匯入。');const result=receiveFeedback(state,packet,course,modules,Date.now());save();open(m.id,'build',c.id);host.querySelector('[data-eng-checkpoint="'+c.id+'"] .eng-feedback')?.scrollIntoView({block:'nearest'});status(result.current?'回饋已加入這個版本。':'回饋已保留在歷史，對應的是較早的作品版本。');}catch(e){saved.textContent=e.message;}};
+        file.onchange=async()=>{try{const selected=file.files[0];if(!selected)return;const packet=JSON.parse(await selected.text());if(packet.project!==m.id||packet.checkpoint!==c.id)throw new Error('這份回饋屬於另一項作品，請切換到對應項目再匯入。');const result=receiveFeedback(state,packet,course,modules,Date.now());save();open(m.id,'build',c.id);host.querySelector('[data-eng-checkpoint="'+c.id+'"] .eng-feedback')?.scrollIntoView({block:'nearest'});status(result.current?'回饋已寫入目前這個版本。':'回饋已保留在歷史紀錄中，對應的是較早的作品版本。');}catch(e){saved.textContent=e.message;}};
         const feedback=el('div',null,'eng-feedback'),latest=latestFeedback(row),headings=[];
         for(const f of row.feedback.slice().sort((a,b)=>b.at-a.at)){
           const entry=el('section'),current=f.artifact===row.artifact&&f.submittedAt===row.completedAt;
@@ -374,7 +374,7 @@ try{if(!result.reviewer||!result.comment)throw new Error('請填入評審姓名�
         }
         refreshFeedback=()=>{const current=getCheckpoint(m,c),latest=latestFeedback(current);for(const {heading,review:f}of headings){const same=f.artifact===current.artifact&&f.submittedAt===current.completedAt,isLatest=same&&f.at===latest?.at&&f.reviewer===latest?.reviewer&&f.comment===latest?.comment;heading.textContent=f.reviewer+' · '+(f.verdict==='ready'?'可以進入下一階段':'建議修改')+(same?(isLatest?'':' · 已有後續評審'):' · 較早版本');}};refreshFeedback();
         if(row.feedback.length)body.append(feedback);
-        if(row.completedAt){const review=el('div',null,'eng-revisit');review.append(el('h4',row.dueAt<=Date.now()?'這份作品到期回顧了':'隔週回顧 · '+new Date(row.dueAt).toLocaleDateString('zh-TW')));const l=el('label','換一個限制：現在會怎麼改？'),area=el('textarea');area.rows=4;area.value=row.reflection;area.oninput=()=>{const r=getCheckpoint(m,c);r.reflection=area.value;r.reflectionAt=Date.now();r.updatedAt=r.reflectionAt;save();};l.append(area);review.append(l,btn('完成這次回顧',()=>{const r=getCheckpoint(m,c),now=Date.now();if(now<r.dueAt){saved.textContent='回顧安排在 '+new Date(r.dueAt).toLocaleDateString('zh-TW')+'，現在可以先補充想法。';return;}if(!r.reflection.trim()){saved.textContent='寫下條件改變後的推理，再完成回顧。';return;}r.revisits.push({at:now,text:r.reflection});r.reflection='';r.reflectionAt=now;r.dueAt=now+14*DAY;r.scheduleAt=now;r.updatedAt=now;save();render();status('回顧已完成，下次安排在兩週後。');}));body.append(review);}
+        if(row.completedAt){const review=el('div',null,'eng-revisit');review.append(el('h4',row.dueAt<=Date.now()?'這份作品到期要回顧了':'隔週回顧 · '+new Date(row.dueAt).toLocaleDateString('zh-TW')));const l=el('label','如果現在換一個限制條件，你會怎麼修改？'),area=el('textarea');area.rows=4;area.value=row.reflection;area.oninput=()=>{const r=getCheckpoint(m,c);r.reflection=area.value;r.reflectionAt=Date.now();r.updatedAt=r.reflectionAt;save();};l.append(area);review.append(l,btn('完成這次回顧',()=>{const r=getCheckpoint(m,c),now=Date.now();if(now<r.dueAt){saved.textContent='回顧排在 '+new Date(r.dueAt).toLocaleDateString('zh-TW')+'，現在可以先記下初步想法。';return;}if(!r.reflection.trim()){saved.textContent='請寫下條件改變後的推理，再完成這次回顧。';return;}r.revisits.push({at:now,text:r.reflection});r.reflection='';r.reflectionAt=now;r.dueAt=now+14*DAY;r.scheduleAt=now;r.updatedAt=now;save();render();status('回顧已完成，下一次排在兩週後。');}));body.append(review);}
         if(row.alternatives.length){const alt=el('details');alt.append(el('summary','其他裝置的草稿'));for(const draft of row.alternatives){const pre=el('pre',draft.artifact);alt.append(pre,btn('使用這份草稿',()=>{const old=getCheckpoint(m,c);const others=old.alternatives.filter(x=>x.artifact!==draft.artifact);if(old.artifact)others.push({artifact:old.artifact,updatedAt:old.updatedAt});saveCheckpoint(m,c,{artifact:draft.artifact,alternatives:unique(others)});render();}));}body.append(alt);}
         section.append(body);host.append(section);
       }
@@ -453,10 +453,10 @@ try{if(!result.reviewer||!result.comment)throw new Error('請填入評審姓名�
           const detail=el('details',null,'eng-followup-answer');
           detail.append(el('summary','追問 '+(index+1)+'：'+(e.followups[index]||'')),el('p',explanation));answer.append(detail);
         }
-        actions.append(btn('對照推導',()=>{if(!row.answer.trim()){status('寫下你的解法後，再展開推導。');area.focus();return;}persist({revealed:true});answer.hidden=false;}));
+        actions.append(btn('對照推導',()=>{if(!row.answer.trim()){status('先寫下你的解法，再展開對照推導。');area.focus();return;}persist({revealed:true});answer.hidden=false;}));
         if(e.followups?.length){
           const questions=el('ol',null,'eng-followups');const show=()=>{questions.replaceChildren(...e.followups.slice(0,row.followups).map(q=>el('li',q)));};show();
-          actions.append(btn('面試官追問',()=>{if(!row.answer.trim()){status('先說明目前解法，再接受追問。');area.focus();return;}persist({followups:Math.min(e.followups.length,row.followups+1)});show();}));section.append(questions);
+          actions.append(btn('面試官追問',()=>{if(!row.answer.trim()){status('先說明目前的解法，再開啟面試官追問。');area.focus();return;}persist({followups:Math.min(e.followups.length,row.followups+1)});show();}));section.append(questions);
         }
         section.append(actions,hint,answer);
         const reflection=el('label',m.interview?'追問後的修正與下一次要練的地方':'和推導相比，你會改哪一步？'),notes=el('textarea');
@@ -465,14 +465,14 @@ try{if(!result.reviewer||!result.comment)throw new Error('請填入評審姓名�
         const roundActions=el('div',null,'training-actions');
         roundActions.append(btn('完成這次練習',()=>{
           try{
-            if(row.reviewedAt){message.textContent='這輪已完成。要重新回想，按「開始新一輪」。';return;}
+            if(row.reviewedAt){message.textContent='這輪已經完成了。如果想重新練習回想，請按「開始新一輪」。';return;}
             row=finishRound(row,Date.now());project(m).exercises[e.id]=row;save();
             if(timerToggle)timerToggle.textContent='繼續計時';tick();
-            message.textContent=(row.revealed||row.hinted||row.viewedHistory?'參考後反思已儲存':'解法與反思已儲存')+'，七天後再練一次。';
+            message.textContent=(row.revealed||row.hinted||row.viewedHistory?'參考提示與推導後的反思已儲存':'解法與反思已儲存')+'，七天後再回來練一次。';
           }catch(error){message.textContent=error.message;}
         }),btn('開始新一輪',()=>{
           project(m).exercises[e.id]=startRound(row,Date.now());save();render();
-          status('已開始新一輪，先前的解法與練習紀錄已保留。');
+          status('已開始新一輪，之前的解法與練習紀錄都保留在歷史區。');
           host.querySelector('[data-eng-answer="'+e.id+'"]')?.focus();
         }));section.append(roundActions,message);
         if(row.reviewedAt)message.textContent='上次完成 '+new Date(row.reviewedAt).toLocaleDateString('zh-TW')+' · '+(row.dueAt<=Date.now()?'今天可以開始新一輪':'下次 '+new Date(row.dueAt).toLocaleDateString('zh-TW'));
@@ -496,7 +496,7 @@ try{if(!result.reviewer||!result.comment)throw new Error('請填入評審姓名�
       }
       if(m.interview)interval=setInterval(()=>{for(const e of visibleExercises){const clock=host?.querySelector('[data-eng-clock="'+e.id+'"]');if(!clock)continue;const s=getExercise(m,e),used=timerSeconds(s,Date.now()),budget=(e.minutes||20)*60,n=used>=budget?used:budget-used;clock.textContent=(used>=budget?'時間到 · 已練習 ':'剩餘 ')+Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}},1000);
     }
-    function exportMarkdown(){const lines=['## 工程實戰作品',''];for(const m of modules){lines.push('### '+m.title,'');for(const c of m.checkpoints){const r=getCheckpoint(m,c);if(!r.artifact&&!r.feedback.length&&!r.practice)continue;lines.push('#### '+c.title,'',r.completedAt?'自查完成：'+new Date(r.completedAt).toLocaleDateString('zh-TW'):'草稿','',r.artifact,'','驗收：',...c.criteria.map((s,i)=>'- ['+(r.checks[i]?'x':' ')+'] '+s),'');for(const f of r.feedback)lines.push('評審：'+f.reviewer+'；'+(f.verdict==='ready'?'進入下一階段':'建議修改')+(matchingFeedback(r).includes(f)?'':'（較早版本）'),'',f.comment,'',...feedbackMarkdown(f),'');const practice=win.LeadershipStudio?.exportPractice(m.id,c.id,r.practice);if(practice)lines.push(practice,'');for(const review of r.revisits)lines.push('隔週回顧：'+new Date(review.at).toLocaleDateString('zh-TW'),'',review.text,'');for(const alternative of r.alternatives)lines.push('另一份草稿：','',alternative.artifact,'');}for(const e of m.exercises){const r=getExercise(m,e);for(const [i,round]of [...r.history,r].entries()){if(!hasRoundWork(round))continue;lines.push('#### '+e.title+' · 第 '+(i+1)+' 輪','',e.prompt,'',round.reviewedAt?'完成：'+new Date(round.reviewedAt).toLocaleDateString('zh-TW'):'草稿','',round.answer,'',round.hinted||round.revealed||round.viewedHistory?'本輪曾參考提示、推導或先前解法':'本輪未開啟提示、推導與先前解法','',round.reflection,'');for(const alternative of round.alternatives)lines.push('另一份解法：','',alternative.answer,'',alternative.reflection,'');}}}return lines.join('\n');}
+    function exportMarkdown(){const lines=['## 工程實戰作品',''];for(const m of modules){lines.push('### '+m.title,'');for(const c of m.checkpoints){const r=getCheckpoint(m,c);if(!r.artifact&&!r.feedback.length&&!r.practice)continue;lines.push('#### '+c.title,'',r.completedAt?'自檢完成：'+new Date(r.completedAt).toLocaleDateString('zh-TW'):'草稿','',r.artifact,'','驗收：',...c.criteria.map((s,i)=>'- ['+(r.checks[i]?'x':' ')+'] '+s),'');for(const f of r.feedback)lines.push('評審：'+f.reviewer+'；'+(f.verdict==='ready'?'進入下一階段':'建議修改')+(matchingFeedback(r).includes(f)?'':'（較早版本）'),'',f.comment,'',...feedbackMarkdown(f),'');const practice=win.LeadershipStudio?.exportPractice(m.id,c.id,r.practice);if(practice)lines.push(practice,'');for(const review of r.revisits)lines.push('隔週回顧：'+new Date(review.at).toLocaleDateString('zh-TW'),'',review.text,'');for(const alternative of r.alternatives)lines.push('另一份草稿：','',alternative.artifact,'');}for(const e of m.exercises){const r=getExercise(m,e);for(const [i,round]of [...r.history,r].entries()){if(!hasRoundWork(round))continue;lines.push('#### '+e.title+' · 第 '+(i+1)+' 輪','',e.prompt,'',round.reviewedAt?'完成：'+new Date(round.reviewedAt).toLocaleDateString('zh-TW'):'草稿','',round.answer,'',round.hinted||round.revealed||round.viewedHistory?'本輪曾參考提示、推導或先前解法':'本輪未開啟提示、推導與先前解法','',round.reflection,'');for(const alternative of round.alternatives)lines.push('另一份解法：','',alternative.answer,'',alternative.reflection,'');}}}return lines.join('\n');}
     function activities(){const events=[];for(const m of modules){for(const c of m.checkpoints){const r=project(m).checkpoints[c.id];if(r?.completedAt)events.push({id:'project-'+m.id+'-'+c.id,when:r.completedAt});for(const v of r?.revisits||[])events.push({id:'project-review-'+m.id+'-'+c.id,when:v.at});}}events.push(...exerciseActivities(state,modules));return events;}
     function summary(){const rows=modules.flatMap(m=>m.checkpoints.map(c=>getCheckpoint(m,c)));return {total:rows.length,completed:rows.filter(r=>r.completedAt).length,reviewed:rows.filter(r=>matchingFeedback(r).length).length,revisions:rows.filter(r=>latestFeedback(r)?.verdict==='revise').length,due:rows.filter(r=>r.completedAt&&r.dueAt<=Date.now()).length};}
     function recommendation(container){const next=nextAction(state,modules,Date.now());if(!next)return;const reviewing=['review','practice'].includes(next.kind),s=el('section');s.append(el('h3',next.kind==='revise'?'依評審意見修訂':reviewing?'回顧工程作品':'把知識做成作品'),el('p',next.module.title+' · '+(next.checkpoint?.title||next.exercise.title)));const b=link(next.kind==='revise'?'修訂這份作品':reviewing?'開始回顧':'繼續工程實戰','#engineering-path');b.onclick=e=>{e.preventDefault();open(next.module.id,next.kind==='practice'?'practice':'build',next.checkpoint?.id,next.exercise?.id);};s.append(b);container.append(s);}
@@ -509,7 +509,7 @@ try{if(!result.reviewer||!result.comment)throw new Error('請填入評審姓名�
         mergeInto(state,JSON.parse(event.newValue),course,modules);save(true);
         const editing=host?.contains(doc.activeElement)&&['TEXTAREA','INPUT'].includes(doc.activeElement?.tagName);
         if(host&&win.location.hash==='#engineering-path'&&!editing)render();
-        else if(editing)status(storageError||'另一分頁的進度已合併，現在可以繼續編輯。');
+        else if(editing)status(storageError||'另一個分頁的進度已經合併進來，現在可以繼續編輯。');
       }catch(_){}
     });
     return {storageKey,mount,open,focusCheckpoint,snapshot:()=>copy(state),merge:(a,b)=>merge(a,b,course,modules),exportMarkdown,activities,summary,recommendation,

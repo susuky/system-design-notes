@@ -1,10 +1,10 @@
 # 上線、觀測與值班：追出延遲，做出可驗證的回復
 
-你的報價服務有一個 `/quote` 端點，會呼叫價格查詢。練習從客戶看到的結果訂 SLO，注入錯誤與延遲，沿著 trace 找到慢的依賴，再用新流量驗證回復。服務、壓測、故障控制與 OTLP 匯出都用 Python 標準函式庫。
+這套報價服務有一個 `/quote` 端點，每次請求都會呼叫價格查詢。你會從客戶端實際體感出發訂定 SLO，手動注入錯誤與延遲，沿著 trace 追出變慢的依賴，最後用新流量驗證系統是否真正恢復。服務本體、壓測工具、故障控制與 OTLP 匯出器都只使用 Python 標準函式庫。
 
 ## 跑一場六秒的事故
 
-Python 3.8 以上，在本目錄執行：
+環境需要 Python 3.8 以上版本，請在本目錄執行：
 
 ```powershell
 python test_service.py
@@ -12,7 +12,7 @@ python test_exercises.py --reference
 python drill.py --output drill-output
 ```
 
-`drill.py` 會開啟獨立服務程序，在隨機本機連接埠送出四組流量，再關閉服務：
+`drill.py` 會啟動一個獨立的服務行程，在隨機挑選的本機連接埠上送出四組流量，跑完後自動關閉服務：
 
 | 階段 | 注入 | 你應看見的變化 |
 |---|---|---|
@@ -21,13 +21,13 @@ python drill.py --output drill-output
 | slow_dependency | 價格查詢 180 ms | 仍回 200，但 30 次都超過 100 ms 的 SLI 門檻 |
 | recovered | 恢復 10 ms 且關閉錯誤 | 30 次回 200，新的延遲樣本恢復 |
 
-`drill-output` 內有每次請求的 JSON、四階段彙總、Prometheus 格式 metrics 與 JSONL traces。先看 `summary.json`，挑一筆慢請求的 `trace_id`，再到 `traces.jsonl` 找同一條 trace。機器忙碌時 baseline 的 p99 會變高；`elapsed_ms` 包含客戶端等待，正好能讓你看到壓測器本身排隊的成本。
+`drill-output` 目錄裡收錄了每次請求的 JSON、四個階段的彙總結果、Prometheus 格式的 metrics 以及 JSONL traces。建議先打開 `summary.json`，挑一筆慢請求的 `trace_id`，再到 `traces.jsonl` 裡搜尋同一條 trace。如果本機剛好忙碌，baseline 階段的 p99 也可能跟著拉高；由於 `elapsed_ms` 從預定發送時間就開始計算，這正好能讓你看清壓測器自己排隊的成本。
 
 ## 從使用者承諾訂 SLI
 
-本課的好事件是「`/quote` 回傳 200，而且客戶端從預定發送時間到收完回應不超過 100 ms」。錯誤、逾時、排隊與慢成功都會消耗額度。服務內部還有自己的 `learning_slo_good_total`；將它和客戶端結果比對，可以找出網路、排隊與回應傳送的成本。
+本課「好事件」的定義是：`/quote` 回傳 200，而且客戶端從預定發送時間到收完回應不超過 100 ms。任何錯誤、逾時、排隊等待或過慢的成功回應，都會消耗錯誤額度。服務內部另外會記錄自己的 `learning_slo_good_total`；把它拿來跟客戶端結果比對，就能拆出網路傳輸、排隊與回應送出佔了多少時間。
 
-假設 SLO 是 99%，一個觀測期間有 10,000 次請求：
+假設 SLO 設定為 99%，在一個觀測期間內共收到 10,000 次請求：
 
 ```
 允許壞事件 = 10,000 × (1 − 0.99) = 100
@@ -35,17 +35,17 @@ python drill.py --output drill-output
 若壞事件為 200：SLI = 98%，剩餘 −100 次額度，burn rate = 2
 ```
 
-每次請求的事件權重相同。若產品要承諾「每月所有分鐘都可用」，應另定以分鐘為分母的 SLI；尖峰與低流量期間的權重會因此改變。不要把 client timeout 從分母刪掉：它恰好是使用者最明確的失敗體驗。
+這種算法讓每次請求的權重完全相同。如果產品承諾的是「每個月所有分鐘都要可用」，就應該改訂以分鐘為分母的 SLI，不過這樣一來尖峰與離峰時段的權重就會不同。千萬別把 client timeout 從分母剔除——對使用者來說，逾時往往就是最明確的失敗體驗。
 
-`load.py` 使用 nearest-rank percentile。30 筆樣本的 p99 是最大值；分析前要看樣本量與流量形狀，將資料拉到數千次、分開比較峰離時段，才能看清尾端分布。
+`load.py` 採用 nearest-rank 計算百分位數，因此只有 30 筆樣本時，p99 等同於最大值。做效能判斷前必須先檢視樣本量與流量形狀，把請求數拉到數千次，並分開比較尖峰與離峰時段，才能看清真正的尾端分布。
 
 ## 指標告訴你範圍，trace 告訴你路徑
 
-`/metrics` 的 counter 使用固定 route/status 標籤，沒有把 user ID 或 trace ID 放進 label。每個請求若都產生新的標籤組合，time series 數量會跟流量一起膨脹。Trace ID 留在 trace 和單次請求結果裡，追特定問題時再使用。
+`/metrics` 裡的 counter 只使用固定的 route 與 status 標籤，刻意不把 user ID 或 trace ID 放進 label。如果每筆請求都產生一組新標籤，time series 數量會跟著流量一路膨脹。Trace ID 應該留在 trace 資料與單次請求紀錄裡，等到要追特定個案時再去查詢。
 
-每條 trace 有 `GET /quote` 父 span 與 `price.lookup` 子 span。負載器送入 W3C `traceparent`，服務沿用 trace ID，建立自己的 span ID，並保存上游 parent ID。注入 180 ms 後，價格查詢占據幾乎整條父 span；若 trace 很短但客戶端很慢，則從負載器排隊、連線與傳送路徑查起。
+每條 trace 都由 `GET /quote` 父 span 與 `price.lookup` 子 span 組成。負載器會在請求裡帶入 W3C `traceparent`，服務接到後沿用同一組 trace ID、產生自己的 span ID，同時記下上游的 parent ID。當價格查詢被注入 180 ms 延遲時，子 span 會占據幾乎整條父 span；相反地，如果 trace 本身很短、客戶端卻等得很久，就該往負載器排隊、TCP 連線建立與回應傳送路徑追查。
 
-`export_traces.py` 將這些資料轉成 OTLP/HTTP JSON，送往 Collector 的 `/v1/traces`。服務的請求執行緒寫本機 trace 檔；匯出在另一個命令完成，便於測量觀測資料處理帶來的成本。
+`export_traces.py` 會把這些紀錄轉成 OTLP/HTTP JSON，送往 Collector 的 `/v1/traces`。服務的請求執行緒只負責把 trace 寫進本機檔案，匯出動作則拆到另一道指令執行，這樣才方便單獨量測觀測資料處理帶來的額外開銷。
 
 ```powershell
 # 已安裝 OpenTelemetry Collector 時：
@@ -54,17 +54,17 @@ otelcol --config collector.yaml
 python export_traces.py --file drill-output/traces.jsonl
 ```
 
-Collector 的 debug exporter 會印出 span；檢查父子 ID、時間、status 與 `service.name`。`test_service.py` 也會啟動真實 HTTP receiver，確認匯出的內容與相關性。
+Collector 的 debug exporter 會印出收到的 span，記得核對父子 ID、時間區間、status 與 `service.name`。`test_service.py` 也會在測試裡啟動真實的 HTTP receiver，檢查匯出的格式與關聯性是否正確。
 
 ## 手動事故演練
 
-終端一：
+在第一個終端機啟動服務：
 
 ```powershell
 python service.py --port 8090 --traces traces.jsonl
 ```
 
-終端二：
+在第二個終端機依序跑完基準、故障注入與恢復驗證：
 
 ```powershell
 python load.py --count 200 --rps 30 --workers 8 --output baseline.json
@@ -75,53 +75,53 @@ Invoke-RestMethod http://127.0.0.1:8090/fault -Method Post -ContentType applicat
 python load.py --count 200 --rps 30 --workers 8 --output recovery.json
 ```
 
-現在把 `workers` 改成 2，保持每秒 30 次、每次依賴耗時 180 ms。需要的平均並行數約為 λW = 30 × 0.18 = 5.4；只有兩個 worker，壓測器佇列會持續變長。`elapsed_ms` 從預定發送時間算起，因此會暴露這個排隊，而不是只呈現請求真正送出後的短時間。比較 offered rate、總時長與 latency，才能辨認瓶頸位置。
+接著把 `workers` 調降成 `2`，維持每秒 30 次請求與每次依賴 180 ms。依 Little's Law 估算，平均需要 `λW = 30 × 0.18 = 5.4` 個並行處理能力；只有兩個 worker 時，壓測器的等待佇列會不斷膨脹。正因為 `elapsed_ms` 從預定發送時間起算，這段排隊延遲會完整浮現出來，不會被「請求真正送出後才計時」的假象掩蓋。同時比對 offered rate、總執行時長與單筆 latency，才能準確辨認瓶頸位置。
 
 ## 值班時先做什麼？
 
-看到高 burn rate，先確認目前短窗口也持續失敗。長窗口還在燃燒、短窗口已恢復，通常需要追蹤與事後分析，不必再次把同一事件叫醒。`exercises.py` 要你實作雙窗口條件，並處理沒有流量時的狀態。
+收到高 burn rate 告警時，先確認目前較短的觀測窗口是否還在持續失敗。如果長窗口仍在燃燒、短窗口已經降回正常，代表情勢已經止血，這時應該進行追蹤與事後分析，不必再反覆發告警叫醒值班人員。`exercises.py` 會要你實作這套雙窗口判斷條件，並妥善處理完全沒有流量的邊界狀態。
 
-一場事故的交付內容應包含：受影響的請求與時間範圍、第一個可信訊號、實際採取的回復動作、恢復後的新流量結果，以及下次能提早發現的具體改動。範例：
+一場完整的事故報告，必須交代受影響的請求範圍與時間區間、第一個可信的告警訊號、實際執行的回復動作、恢復後的新流量實測結果，以及下次能提早偵測的具體改動。你可以參考這個範例：
 
-> 14:03 開始，價格查詢延遲升至 180 ms，報價仍回傳 200，但每次都超過 100 ms。先關閉該次查詢延遲設定，14:07 的 200 次新請求都回傳 200，尾延遲恢復。後續加入「成功但太慢」的客戶端 SLI，並用依賴延遲注入作為發版演練。
+> 14:03 開始，價格查詢延遲升至 180 ms，報價端點雖然持續回傳 HTTP 200，但每一筆都超過 100 ms 門檻。團隊先關閉該次查詢的延遲設定，到了 14:07 打入的 200 次新請求全部回傳 200，尾端延遲也恢復正常。後續在監控裡補上「成功但過慢」的客戶端 SLI，並把依賴延遲注入納入常態發布演練。
 
-這是一個教學事故案例。你的交付要換成自己實驗的樣本量、時間與結果。
+以上只是教學用的示範案例；實際交付時，請換成你自己實驗跑出來的樣本量、時間點與數據。
 
 ## 四個工程交付
 
 ### A. 把 SLO 寫成可以執行的函式
 
-完成 `exercises.py`，執行 `python test_exercises.py`。解釋無流量、503、慢 200、timeout 的處理，以及為什麼短窗口恢復後不再 page。參考答案在 `reference_exercises.py`。
+完成 `exercises.py` 後執行 `python test_exercises.py`。說明你是如何處理無流量、503 錯誤、慢速 200 與逾時的判斷，並解釋為什麼短窗口恢復後就不再觸發 page。參考答案放在 `reference_exercises.py`。
 
 ### B. 從 trace 找到根因
 
-交出一組 baseline／incident／recovery 的測試檔，列出三個真實 trace ID。從父子 span 的時間關係解釋依賴佔比；再用兩個 worker 製造壓測器排隊，比較「服務內部慢」和「服務外部等待」的形狀。
+交出一組包含 baseline、incident 與 recovery 的測試輸出檔，並挑出三條真實的 trace ID。利用父子 span 的時間比例解釋依賴耗時占比；接著把壓測器調成兩個 worker 刻意製造排隊，比較「服務內部處理變慢」與「服務外部排隊等待」在數據形狀上有什麼差異。
 
 ### C. 部署並演練回復
 
-有 Docker 的環境可使用附帶 Dockerfile：
+如果本機裝有 Docker，可以用隨附的 Dockerfile 實際包成映像檔執行：
 
 ```powershell
 docker build -t learning-quote:lab .
 docker run --rm --name learning-quote -p 127.0.0.1:8090:8090 learning-quote:lab
 ```
 
-容器以 UID 10001 執行，健康檢查呼叫 `/healthz`；trace 寫入容器 `/tmp/traces.jsonl`。用 `docker cp learning-quote:/tmp/traces.jsonl ./traces-container.jsonl` 取出觀測資料。停止容器後，以同一個映像重新啟動，跑相同負載，確認你的啟動與回復流程可重現。
+容器會以 UID 10001 的非 root 身分運行，健康檢查端點是 `/healthz`，trace 則會寫入容器內的 `/tmp/traces.jsonl`。可以用 `docker cp learning-quote:/tmp/traces.jsonl ./traces-container.jsonl` 把觀測資料複製出來。把容器停掉之後，用同一份映像檔重新啟動並打入相同負載，確認整套啟動與回復流程可以穩定重現。
 
-在設計審查中回答：readiness 應該檢查哪些依賴？若非關鍵依賴變慢，整個實例退出流量池會不會把負載推給更少的實例？將健康訊號、業務 SLI 與回復條件寫清楚。
+在設計審查中，請回答這幾個關鍵問題：readiness probe 到底該檢查哪些依賴？萬一某個非關鍵依賴變慢，讓整個實例直接退出流量池，會不會反而把流量推給更少實例而造成雪崩？請把健康檢查訊號、業務 SLI 與回復條件之間的界線寫清楚。
 
-### D. 決定能不能擴大發版
+### D. 決定能不能擴大發布
 
-假設 baseline 有 1000 次成功 995 次，canary 有 1000 次成功 998 次。練習的最小 gate 會讓它通過。把 canary 改成只有 2 次都成功，gate 要等更多樣本。再加入業務切片：地區、請求大小、付費方案，避免全站平均掩蓋單一重要群體的回歸。
+假設 baseline 跑了 1,000 次成功 995 次，canary 跑了 1,000 次成功 998 次，練習裡附的最小 gate 會讓這次發布通過。但如果把 canary 改成只跑了 2 次而且全數成功，gate 就應該要求繼續等待更多樣本。進一步地，請在決策裡加入業務切片（例如地區、請求大小、付費方案），避免全站平均值掩蓋了單一重要客群的指標退化。
 
-Principal 延伸：寫出誰能停止發版、錯誤額度耗盡後哪些變更仍可上線、跨團隊依賴由誰回復，以及下週用哪個實驗判斷改善有效。評閱者應能用你的數字與操作步驟重現判斷。
+Principal 延伸題：明確寫出誰有權限喊停發布、錯誤額度耗盡後還有哪些變更允許上線、跨團隊依賴故障時由誰動手回復，以及下週要用哪一項實驗驗證改善真的有效。審閱者應該只要拿著你的數字與操作步驟，就能獨立重現相同的發布判斷。
 
 ## 原始資料與延伸閱讀
 
-- [Google SRE Workbook：Alerting on SLOs](https://sre.google/workbook/alerting-on-slos/)：burn rate 與多窗口告警。
-- [OpenTelemetry：Traces](https://opentelemetry.io/docs/concepts/signals/traces/)：span、context propagation 與 trace 結構。
-- [OTLP 規格](https://opentelemetry.io/docs/specs/otlp/)：HTTP JSON 編碼與 trace ID 格式。
-- [OpenTelemetry Collector 設定](https://opentelemetry.io/docs/collector/configuration/)：receiver、exporter 與 pipeline。
-- [Google SRE Workbook：Canarying Releases](https://sre.google/workbook/canarying-releases/)：比較新舊版本與發版決策。
+- [Google SRE Workbook：Alerting on SLOs](https://sre.google/workbook/alerting-on-slos/)：說明 burn rate 的推導與多窗口告警設計。
+- [OpenTelemetry：Traces](https://opentelemetry.io/docs/concepts/signals/traces/)：介紹 span、context propagation 與 trace 的基本結構。
+- [OTLP 規格](https://opentelemetry.io/docs/specs/otlp/)：定義 HTTP JSON 編碼方式與 trace ID 格式。
+- [OpenTelemetry Collector 設定](https://opentelemetry.io/docs/collector/configuration/)：說明 receiver、exporter 與 pipeline 的串接方式。
+- [Google SRE Workbook：Canarying Releases](https://sre.google/workbook/canarying-releases/)：示範如何比較新舊版本指標並做出發布決策。
 
-測試程式以真實 HTTP、實際服務程序、故障後的新請求，以及 Collector 接收格式檢查流程。`drill-output/` 為個人實驗資料，已排除於 Git。
+這套專題的測試程式會透過真實 HTTP 連線、實際服務行程、故障恢復後的新請求，以及 Collector 接收格式來驗證整條流程。`drill-output/` 屬於個人執行實驗時產生的資料，已經排除在 Git 追蹤之外。

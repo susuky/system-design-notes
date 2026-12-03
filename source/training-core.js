@@ -23,7 +23,7 @@
     }
     const raw = String(input ?? '').trim();
     if (!raw || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw) || !Number.isFinite(Number(raw))) {
-      return {valid: false, message: '請輸入有限數值；例如 0、2.5 或 1e3。'};
+      return {valid: false, message: '請輸入有效的有限數值，例如 0、2.5 或 1e3。'};
     }
     const value = Number(raw);
     return {valid: true, correct: Math.abs(value - question.answer) <= (question.tolerance ?? 1e-9), answer: value};
@@ -113,10 +113,10 @@
     if (!item) return null;
     const row = byId.get(item.id), score = rank(item);
     const reason = score === 0 ? '延續上次還沒解開的地方' :
-      score === 1 ? '隔了一週，重新驗證能否獨立完成' :
-      score === 2 ? '把已會的方法用在延伸題' :
-      score === 3 ? '把剛練過的觀念用進完整任務' :
-      row?.independent ? '重新實作，檢查還記得哪些取捨' : '完成一個可以驗收的實作';
+      score === 1 ? '已經隔了一週，再做一次確認自己還能獨立完成' :
+      score === 2 ? '把已經掌握的方法拿來挑戰延伸題' :
+      score === 3 ? '把剛練過的觀念整合進完整任務' :
+      row?.independent ? '隔一陣子重新實作，檢查自己還記不記得關鍵取捨' : '挑一個可以具體驗收的實作來做';
     return {...item, reason, revisit: score === 1};
   }
 
@@ -200,14 +200,14 @@
     return Object.assign({}, state, {work: Object.assign({}, state.work, {[detail.id]: item}), workHistory: (state.workHistory || []).concat({id: detail.id, ...(assessment ? {assessment} : {}), kind: detail.kind, when: now, score: score, passed: !!detail.passed, assisted: !!detail.assisted}).slice(-2000)});
   }
   function restore(payload, course, questions) {
-    if (!payload || payload.version !== 1 || payload.course !== course || !payload.cards || typeof payload.cards !== 'object') throw new Error('這份進度檔不屬於本課程，或格式不完整。');
+    if (!payload || payload.version !== 1 || payload.course !== course || !payload.cards || typeof payload.cards !== 'object') throw new Error('這份進度檔不是本課程的格式，或內容不完整。');
     const result = initial(course), allowed = new Set(questions.map(q => q.id));
     if ([5, 15, 30].includes(payload.settings?.minutes)) result.settings.minutes = payload.settings.minutes;
     if (['all', 'ai'].includes(payload.settings?.track)) result.settings.track = payload.settings.track;
     for (const id of allowed) {
       const c = payload.cards[id];
       if (!c) continue;
-      if (!Number.isInteger(c.attempts) || c.attempts < 1 || !Number.isInteger(c.stage) || c.stage < 0 || c.stage >= INTERVALS.length || !Number.isFinite(c.due) || !Number.isFinite(c.last) || ![0, 1].includes(c.lastScore) || !Number.isInteger(c.correct) || c.correct < 0 || !Number.isInteger(c.lapses) || c.lapses < 0) throw new Error('進度中的複習資料有誤。');
+      if (!Number.isInteger(c.attempts) || c.attempts < 1 || !Number.isInteger(c.stage) || c.stage < 0 || c.stage >= INTERVALS.length || !Number.isFinite(c.due) || !Number.isFinite(c.last) || ![0, 1].includes(c.lastScore) || !Number.isInteger(c.correct) || c.correct < 0 || !Number.isInteger(c.lapses) || c.lapses < 0) throw new Error('這份進度檔裡的複習紀錄格式有誤。');
       result.cards[id] = {attempts: c.attempts, correct: c.correct, lapses: c.lapses, stage: c.stage, due: c.due, last: c.last, lastDay: dayKey(c.last), lastScore: c.lastScore, assisted: !!c.assisted, confidence: ['sure', 'unsure'].includes(c.confidence) ? c.confidence : 'unsure'};
     }
     result.history = Array.isArray(payload.history) ? payload.history.filter(h => h && allowed.has(h.id) && Number.isFinite(h.when) && typeof h.correct === 'boolean').slice(-2000).map(h => ({id: h.id, chapter: String(h.chapter || ''), skill: String(h.skill || ''), when: h.when, correct: h.correct, assisted: !!h.assisted, confidence: h.confidence === 'sure' ? 'sure' : 'unsure', answer: h.answer})) : [];

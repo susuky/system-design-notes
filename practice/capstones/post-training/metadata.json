@@ -56,72 +56,72 @@
     {
       "id": "reference-zero",
       "title": "同樣的模型為何還有梯度",
-      "prompt": "policy 與 reference 相同，beta=0.2；margin、loss、chosen gradient 是多少？",
-      "hint": "先代入兩組 log probability 的差。",
-      "answer": "margin=0、loss=log 2≈0.693147、chosen gradient=−0.1；偏好配對仍推動相對機率。"
+      "prompt": "當 policy 與 reference 完全相同且 beta=0.2 時，margin、loss 與 chosen gradient 各是多少？",
+      "hint": "先把兩組 log probability 的差代入公式。",
+      "answer": "margin=0、loss=log 2≈0.693147、chosen gradient=−0.1；只要偏好配對存在，還是會推動相對機率。"
     },
     {
       "id": "stable-large",
       "title": "logits 很大時怎麼算",
-      "prompt": "logits=[10000,9999]，如何避免 exp 溢位？",
+      "prompt": "面對 logits=[10000, 9999] 這種極端輸入，要怎麼避免 exp 直接溢位？",
       "hint": "先減去最大值。",
-      "answer": "計算 [0,−1] 的 log normalizer，再得到約 [−0.313262,−1.313262]。"
+      "answer": "先算出 [0, −1] 的 log normalizer，再得出約 [−0.313262, −1.313262] 的結果。"
     },
     {
       "id": "response-only",
       "title": "prompt 要算進去嗎",
-      "prompt": "三個 prompt tokens、兩個答案 tokens；每個 token 機率1/2，答案 log probability 是多少？",
-      "hint": "response mask 決定哪些位置進入加總。",
-      "answer": "2 log(1/2)≈−1.386294；prompt 位置 mask 為0。"
+      "prompt": "序列中有三個 prompt tokens、兩個答案 tokens，每個 token 的機率都是 1/2，這段答案的 log probability 是多少？",
+      "hint": "response mask 會決定哪些位置要加進總和。",
+      "answer": "結果為 2 log(1/2)≈−1.386294；prompt 位置的 mask 設為 0，不計入加總。"
     },
     {
       "id": "sum-not-mean",
       "title": "長度平均改了什麼",
-      "prompt": "七個答案 token 各自機率1/2，原始 DPO 需要加總還是平均？",
-      "hint": "從整段答案的聯合機率出發。",
-      "answer": "加總為−7 log2；平均會改成長度正規化的目標。"
+      "prompt": "七個答案 token 各自的機率都是 1/2，原始 DPO 需要的是加總還是平均？",
+      "hint": "從整段答案的聯合機率去推。",
+      "answer": "必須加總為 −7 log2；改成平均的話，就等於換了一個帶長度正規化的目標函數。"
     },
     {
       "id": "group-weight",
       "title": "重複版本主導了平均",
-      "prompt": "A有十筆都改善+1，B有一筆退步−1；等來源權重的平均差？",
-      "hint": "先在來源內平均。",
-      "answer": "(1−1)/2=0；逐筆平均則是9/11，對應另一種流量權重。"
+      "prompt": "來源 A 有十筆資料全都改善 +1，來源 B 只有一筆卻退步 −1；在等來源權重下的平均差是多少？",
+      "hint": "先在每個來源內部取平均。",
+      "answer": "(1−1)/2=0；如果直接逐筆平均會變成 9/11，這對應的是另一種流量加權方式。"
     },
     {
       "id": "paired-controls",
       "title": "配對與排序",
-      "prompt": "baseline=[10,20,30]，candidate=[11,21,31]；把 candidate 反過來排會怎樣？",
-      "hint": "比較每個來源內的差。",
-      "answer": "原本差都是1；反排後為21、1、−19，平均不變但變異增大。"
+      "prompt": "原本 baseline=[10, 20, 30]、candidate=[11, 21, 31]；如果把 candidate 的順序倒過來排會發生什麼事？",
+      "hint": "看看每個來源內部的差值怎麼變。",
+      "answer": "原本每組差都是 1；反排後變成 21、1、−19，平均值雖然沒變，變異量卻大幅放大。"
     },
     {
       "id": "new-sources",
       "title": "區間很寬該加什麼",
-      "prompt": "只有兩個來源，bootstrap從2,000加到200,000，會增加新的使用情境嗎？",
-      "hint": "重抽資料來自哪裡？",
-      "answer": "它會更精細描述同一經驗分布；增加獨立來源才能加入新的情境。"
+      "prompt": "樣本裡只有兩個來源時，把 bootstrap 次數從 2,000 拉高到 200,000，會因此增加新的使用情境嗎？",
+      "hint": "想想重抽的樣本池原本是從哪裡來的。",
+      "answer": "不會，增加次數只會讓同一個經驗分布的估計更平滑；要納入新的使用情境，只能靠蒐集更多獨立來源。"
     },
     {
       "id": "length-shortcut",
-      "title": "loss低但重要切片退步",
-      "prompt": "一般品質差+0.46，長答案切片−0.40，發布政策最多允許退步0.05；怎麼決定？",
-      "hint": "檢查最重要的限制。",
-      "answer": "reject，先處理長度捷徑；保留平均改善與切片失敗兩者，再設計單因素修正。"
+      "title": "loss 低但重要切片退步",
+      "prompt": "一般品質平均改善 +0.46，但長答案切片退步 −0.40，發布政策最多只允許退步 0.05；這版該怎麼決定？",
+      "hint": "先對照最重要的切片限制。",
+      "answer": "直接 reject，先把長度捷徑解掉；報告裡要同時保留整體改善與切片失敗兩項數字，再針對單一變因設計修正。"
     },
     {
       "id": "price",
       "title": "算每千次請求成本",
-      "prompt": "平均25個輸出token、每百萬token $4，每千次請求多少錢？",
-      "hint": "25×1000×4/1000000。",
-      "answer": "$0.10；要另加入輸入token、快取與實際服務成本時，明列價格與使用量假設。"
+      "prompt": "平均每次生成 25 個輸出 token，費率為每百萬 token $4，換算每千次請求要多少錢？",
+      "hint": "計算 25×1000×4/1000000。",
+      "answer": "$0.10；如果之後要加上輸入 token、快取與實際服務開銷，記得把單價與用量假設一併列清楚。"
     },
     {
       "id": "selection",
-      "title": "test能拿來選beta嗎",
-      "prompt": "validation選beta=0.5，test發現1.0較好；這輪報告怎麼寫？",
-      "hint": "選擇與確認的資料用途不同。",
-      "answer": "保留0.5的本輪確認結果；探索新設定時開新protocol，使用新的確認來源。"
+      "title": "test 能拿來選 beta 嗎",
+      "prompt": "用 validation 選了 beta=0.5，結果打開 test 卻發現 1.0 成績更好；這一輪的報告要怎麼寫？",
+      "hint": "「挑選設定」與「最終確認」的資料用途不能混用。",
+      "answer": "這一輪必須維持 0.5 的確認結果；想探索新設定的話，請另開新的 protocol 並用新的確認來源重測。"
     }
   ],
   "checkpoints": [

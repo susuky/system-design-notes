@@ -24,7 +24,7 @@ python train.py --module learner --corpus documents.jsonl --steps 300 --output r
 <h3>2．寫出 byte-level BPE</h3>
 <p>train_bpe 從 256 種 byte 出發，找全語料最常見的相鄰 pair，合併成新 token；同次數時按 pair 的數值字典序選。每份文件各自計數，不能把文件 A 最後一個 byte 與文件 B 第一個 byte 合併。</p>
 <p>encode 依學到的 merge 順序處理新文字；decode 把所有 token 還原 bytes，合併後才解碼 UTF-8。繁中、emoji 和重音字母都是測試輸入。若逐 token 解成字串，一個 token 可能只是多位元字元的一部分，因此會出錯。</p>
-<p>BPE 改變序列長度和 vocabulary 大小。比較兩組 tokenizer 時，同時報原始 bytes、encoded token 數、訓練吞吐和記憶體；只比「每 token loss」會混入單位不同的影響。延伸實驗用相同原始文件計算總負 log likelihood / 原始 byte 數，再除以 ln(2)，得到 bits per byte。原理來源：<a href="https://aclanthology.org/P16-1162/">Sennrich 等人的 subword 論文</a>。</p>
+<p>BPE 會同時改變序列長度與詞表大小。比較兩組 tokenizer 時，務必把原始 bytes、encoded token 數、訓練吞吐量與記憶體占用一起列出來；只比「每 token loss」會混進計數單位不同的影響。延伸實驗可以用同一批原始文件算出「總負 log likelihood / 原始 byte 數」再除以 ln(2)，得到公平的 bits per byte。演算法背景可參考 <a href="https://aclanthology.org/P16-1162/">Sennrich 等人的 subword 論文</a>。</p>
 <h3>3．讓每一條梯度都能檢查</h3>
 <p>layer_norm 對最後一維求平均與 population variance，再乘可學的 weight、加 bias。令 z=x−mean(x)，r=1/sqrt(mean(z²)+epsilon)。對 loss 傳回的梯度 g，先乘 weight 得 h，則：</p>
 <p>dx = r × [h − mean(h) − z × r² × mean(hz)]</p>
@@ -58,7 +58,7 @@ python distributed.py --module learner --world 2 --device cpu --report runs/ddp-
 torchrun --standalone --nproc_per_node=2 distributed.py --module learner --device cuda --report runs/ddp-gpu.json
 </code></pre>
 <p>跨兩台主機時，在兩邊使用相同 --master_addr、--master_port 和 --nnodes=2，分別設定 --node_rank=0 與 1，--nproc_per_node 等於每台卡數。腳本讀取 torchrun 的 RANK、WORLD_SIZE 與 LOCAL_RANK。測這份八筆微型 batch 時 world size 以 2 或 4 為主；擴大實驗時把 global batch 一起調整。</p>
-<p>量 slowest backward、有效 tokens、各 rank 工作量與通訊時間。固定 global token budget 比較 1→2→4 ranks，再固定每 rank 工作量比較吞吐。對齊梯度是正確性，速度與成本是下一個決策。<a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html">DistributedDataParallel 語義</a>。</p>
+<p>實驗時要記錄 slowest backward、有效 token 數、各 rank 工作量與通訊耗時。先在固定 global token budget 下比較 1→2→4 ranks，再改固定每個 rank 的工作量去比較整體吞吐量——對齊梯度只是基本正確性，跑得多快與算力成本才是下一個系統決策。<a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html">DistributedDataParallel 語義</a>。</p>
 <h3>8．寫一個 GPU kernel，再判斷它值不值得用</h3>
 <pre><code>
 python train.py --module learner --steps 30 --device cuda --output runs/cuda

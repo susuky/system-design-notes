@@ -1,8 +1,8 @@
 # 從 tokenizer 寫到可訓練的 Transformer
 
-你要交付一個能訓練、續跑、比較資料切分、驗證梯度並測量推論成本的研究原型。starter.py 的九個函式直接接進 model.py 和 train.py；修好的程式會真的改變 loss、模型參數與 KV cache 輸出。
+這個專題要交出一個能訓練、能斷點續跑、能比較資料切分、能驗算梯度，而且還能量測推論成本的研究原型。`starter.py` 裡的九個函式會直接接進 `model.py` 與 `train.py`，只要你補好它們，loss、模型參數跟 KV cache 的輸出都會實際跟著改變。
 
-建議分八次，每次約一小時。先讀原有「從反向傳播到分散式訓練」，再完成本專案。環境使用 Python 3.9 以上與 PyTorch 2.0 以上，安裝版本依 [PyTorch 官方頁面](https://pytorch.org/get-started/locally/) 選擇。
+建議分成八次實作、每次約一小時。開始前先讀完前面的「從反向傳播到分散式訓練」講義，再進這個專案。執行環境需要 Python 3.9 以上與 PyTorch 2.0 以上，安裝版本可依 [PyTorch 官方頁面](https://pytorch.org/get-started/locally/) 挑選。
 
 ```powershell
 Copy-Item starter.py learner.py
@@ -11,15 +11,15 @@ python train.py --module learner --steps 30 --output runs/first
 python test_project.py
 ```
 
-evaluate.py 逐項列出失敗介面；可以先完成資料與 tokenizer，再往模型與 optimizer 前進。test_project.py 檢查參考實作、starter 的失敗，以及完整訓練與續跑流程。要對照參考解，使用 --module reference；你的作品保留在 learner.py。
+`evaluate.py` 會逐項列出還沒通過的介面，建議順著「資料切分與 tokenizer → 模型層與 optimizer」的順序慢慢補齊。`test_project.py` 則會一起驗證參考實作是否過關、未動工的 starter 是否正常報錯，以及完整訓練加斷點續訓的流程。想看參考解的跑法就把參數換成 `--module reference`，你自己的程式則留在 `learner.py`。
 
 ## 1．先建立資料邊界
 
-documents 是一串 {group,text}。group 表示同一來源的不同版本、同一段對話或同一份程式庫。group_split 必須把整組放到同一切分；完全相同的文件若跨了來源，先把這些來源連成同一群組。這是 union-find 與資料科學真正會交會的地方。
+輸入的 `documents` 是一串 `{group, text}`，其中 `group` 代表來自同一個來源的不同版本、同一段對話或同一座程式碼庫。`group_split` 必須把同一組文件放進同一個切分；要是兩份文字內容一模一樣卻掛了不同來源名稱，得先把這幾個來源串成同一群組再切分——這裡正是 union-find 演算法與資料工程交會的實戰點。
 
-按照群組切 train／validation／test，再只用 train 訓練 BPE。驗證集決定設定；保留測試集在 --evaluate-test 時才計算。檢查兩種反例：同一文章修改一個字後落在兩邊、完全相同內容換了 group 名稱。前者依來源分組，後者用內容相等關係連結來源。
+照著群組切好 train／validation／test 之後，只能拿 train 來訓練 BPE；接著靠 validation 決定超參數設定，直到最後下 `--evaluate-test` 才打開 test 計算分數。動手時要檢查兩種常見的資料洩漏反例：同一篇文章改了一個字後掉進兩邊，以及內容完全相同卻換了 group 名稱。前者靠來源分組擋掉，後者則靠內容相等關係把來源連起來。
 
-附帶 corpus.py 產生 30 個服務來源、每個 3 個版本，共 90 篇原創維運短文。接自己的資料時，以 JSONL 一行一份文件：
+專案附帶的 `corpus.py` 會生成 30 個服務來源、每個來源 3 個版本，總共 90 篇原創的維運短文。想接進自己的語料時，用 JSONL 一行放一份文件即可：
 
 ```json
 {"group":"incident-014","text":"The worker committed the result before the lease expired."}
@@ -30,43 +30,43 @@ documents 是一串 {group,text}。group 表示同一來源的不同版本、同
 python train.py --module learner --corpus documents.jsonl --steps 300 --output runs/my-corpus
 ```
 
-至少準備三組獨立來源；本課預設約 60%／20%／20% 群組切分。短於兩個 encoded tokens 的文件不產生 next-token target；每個 split 都需要保有可評估文件。實際專題應再檢查語言、時間、來源和任務難度的分布，而不是只看文件數量。
+自備語料至少要準備三組獨立來源，本課預設依約 60%／20%／20% 的比例做群組切分。短於兩個 encoded tokens 的文件因為沒有 next-token target 可算會略過，但每個 split 都必須保留足夠評估的有效文件。真正在做專題研究時，還得一起檢查語言、時間區間、來源與任務難度的分布，不能只看文件筆數過關就算數。
 
 ## 2．寫出 byte-level BPE
 
-train_bpe 從 256 種 byte 出發，找全語料最常見的相鄰 pair，合併成新 token；同次數時按 pair 的數值字典序選。每份文件各自計數，不能把文件 A 最後一個 byte 與文件 B 第一個 byte 合併。
+`train_bpe` 從基礎的 256 種 byte 出發，掃遍語料找出出現次數最多的相鄰 pair 並合併成新 token；次數平手時，挑 pair 數值字典序較小者。計數必須以單份文件為界，絕對不能把文件 A 的最後一個 byte 跟文件 B 的第一個 byte 硬湊在一起合併。
 
-encode 依學到的 merge 順序處理新文字；decode 把所有 token 還原 bytes，合併後才解碼 UTF-8。繁中、emoji 和重音字母都是測試輸入。若逐 token 解成字串，一個 token 可能只是多位元字元的一部分，因此會出錯。
+`encode` 會照著學到的 merge 順序替新文字編碼；`decode` 則是先把全部 token 還原回原始 bytes、全部接好之後才一次做 UTF-8 解碼。繁體中文、emoji 與重音符號都會出現在測試裡——要是你一個個 token 單獨解成字串，只要碰到橫跨多個 token 的多位元字元就一定會炸掉。
 
-BPE 改變序列長度和 vocabulary 大小。比較兩組 tokenizer 時，同時報原始 bytes、encoded token 數、訓練吞吐和記憶體；只比「每 token loss」會混入單位不同的影響。延伸實驗用相同原始文件計算總負 log likelihood / 原始 byte 數，再除以 ln(2)，得到 bits per byte。原理來源：[Sennrich 等人的 subword 論文](https://aclanthology.org/P16-1162/)。
+換不同的 BPE 會同時改變序列長度跟詞表大小。比較兩組 tokenizer 時，務必把原始 bytes、encoded token 數、訓練吞吐量與記憶體占用一起列出來；如果只看「每 token loss」，會把計數單位不同的偏差混進比較裡。延伸實驗可以用同一批原始文件算出「總負 log likelihood / 原始 byte 數」再除以 `ln(2)`，換算出公平的 bits per byte。演算法背景可對照 [Sennrich 等人的 subword 論文](https://aclanthology.org/P16-1162/)。
 
 ## 3．讓每一條梯度都能檢查
 
-layer_norm 對最後一維求平均與 population variance，再乘可學的 weight、加 bias。令 z=x−mean(x)，r=1/sqrt(mean(z²)+epsilon)。對 loss 傳回的梯度 g，先乘 weight 得 h，則：
+`layer_norm` 對最後一維求平均值與母體變異數（population variance），再乘上可學習的 weight 並加上 bias。令 `z = x − mean(x)`、`r = 1 / sqrt(mean(z²) + epsilon)`；若 loss 傳回來的上游梯度為 `g`，先乘上 weight 得到 `h`，則輸入梯度為：
 
-dx = r × [h − mean(h) − z × r² × mean(hz)]
+`dx = r × [h − mean(h) − z × r² × mean(hz)]`
 
-你可以手寫 backward 做進階練習，再用 finite difference 和 torch.autograd.gradcheck 檢驗。checks.py 同時對照 PyTorch LayerNorm 的前向值、x／weight／bias 梯度；常數輸入、很小 variance、非單位 weight 都值得加入。
+進階練習可以試著自己手寫 backward，再拿 finite difference 與 `torch.autograd.gradcheck` 核對。`checks.py` 會同步對照 PyTorch 內建 `LayerNorm` 的前向輸出以及 x／weight／bias 的梯度，建議自己也補測常數輸入、極小 variance 與非單位 weight 等邊界狀況。
 
-causal_attention 接收 B×H×T×D 的 Q、K、V，先把分數除以 sqrt(D)，再遮住未來位置，最後 softmax。測試既改寫未來 V 來比較 prefix，也確認 prefix loss 對未來 V 的梯度為 0。這兩種反例會直接抓到「先 softmax 才遮罩」的錯誤。
+`causal_attention` 接收形狀為 `B×H×T×D` 的 Q、K、V，先把內積分數除以 `sqrt(D)`、遮掉未來位置，最後才做 softmax。測試一邊會改動未來位置的 V 來確認 prefix 輸出沒變，另一邊也會驗證 prefix loss 對未來 V 的梯度是不是零——這兩種反例能精準抓出「先 softmax 才補遮罩」的實作錯誤。
 
-model.py 是兩層 pre-norm decoder。embedding 加 position 後依序經過 attention、殘差、feed-forward、殘差；最後正規化並投影到 vocabulary。你寫的 normalization 和 attention 在每層被呼叫，模型沒有偷偷換回 framework 版本。[PyTorch SDPA](https://docs.pytorch.org/tutorials/intermediate/scaled_dot_product_attention_tutorial.html) 作為獨立數值對照。
+`model.py` 實作了一座兩層的 pre-norm decoder：embedding 加上 position 之後，依序穿過 attention、殘差連接、feed-forward 與殘差連接，最後正規化再投影到詞表空間。每一層都會直接呼叫你自己寫的 normalization 與 attention，模型背後沒有偷偷切回框架內建版本。數值上可以拿 [PyTorch SDPA](https://docs.pytorch.org/tutorials/intermediate/scaled_dot_product_attention_tutorial.html) 當獨立對照基準。
 
 ## 4．KV cache 的位置不能從零重算
 
-完整前向的第 i 個 query 只看 key≤i。逐 token 生成時，query 長度為 1，key 已累積到 i+1；因此可見範圍要加上 cache offset。若每次都重建 1×(i+1) 的左上角 causal mask，只會看第一個 key。
+完整前向運算裡的第 i 個 query 只能看見 `key ≤ i`。換成逐 token 生成時，每次送進來的 query 長度是 1，但 cache 裡的 key 已經累積到 `i + 1` 個了，所以可見範圍必須加上 cache offset。如果每次都傻傻重建一個 `1 × (i + 1)` 的左上角 causal mask，模型每一步就都只看得到第 0 個 key。
 
-cached_decoding 測試同一批 token 的全序列 logits，與逐 token 使用 cache 的 logits，要求相同數值。兩層 cache 分別保存各層的 K、V；position embedding 也從 offset 開始。改掉 prefix 之後，舊 cache 就不再對應新輸入。
+`cached_decoding` 會拿同一批 token 跑全序列前向得到的 logits，去跟逐 token 搭配 cache 生成的 logits 比對，要求兩邊數值完全對齊。兩層的 cache 分別存著各自的 K 與 V，position embedding 也得從對應的 offset 往下算；只要動手改掉前面的 prefix，舊的 cache 就立刻失效、不能再沿用。
 
-進階實作把 cache 的反覆 cat 改成預先配置，觀察 peak memory 與生成每 token latency；再測不同 prefix 長度和 batch size。報告必須保持同一組模型權重和輸入。
+進階實作可以把一直重複呼叫 `cat` 的寫法改成預先配置好整塊空間，觀察 peak memory 與每生成一個 token 的 latency 差異，接著再測不同 prefix 長度與 batch size 的表現——比對效能時記得固定同一組模型權重與輸入序列。
 
 ## 5．自己更新 AdamW
 
-adamw_step 要保存每個參數的一階、二階動量與步數，修正初始偏差，再更新參數。weight decay 直接作用在參數，梯度的 m、v 只吸收 loss gradient。若把 decay 混進 gradient，再讓它進動量，演算法會改變。
+`adamw_step` 必須保存每個參數的一階動量、二階動量與累計步數，做完初始偏差修正後再更新權重。注意 weight decay 要直接作用在參數本身，動量 `m` 與 `v` 只能吸收單純的 loss gradient；要是把 decay 先混進 gradient 裡一起進動量計算，跑出來的就不是 AdamW 演算法了。
 
-測試用八次不同梯度與 PyTorch AdamW 逐步比較。只測第一步會漏掉 bias correction 和 state 不持久的問題。零梯度時也值得比較 decay；grad=None 的參數則保持不動。完整公式見 [AdamW 官方文件](https://docs.pytorch.org/docs/stable/generated/torch.optim.AdamW.html)。
+測試會連續餵八組不同梯度，逐步跟 PyTorch 的 `AdamW` 比對數值。只測第一步的話很容易漏掉 bias correction 跟 state 沒有正確存留的 bug；另外建議多測幾組零梯度下的衰減行為，而 `grad=None` 的參數則應該原封不動。完整更新公式可查閱 [AdamW 官方文件](https://docs.pytorch.org/docs/stable/generated/torch.optim.AdamW.html)。
 
-masked_loss 以有效 target tokens 平均。兩段序列長度為 3 與 7 時，分母是 10，不是 batch_size×padding_length。全空 mask 回傳可微的 0，讓沒有有效 target 的資料分片也能參加相同 collective。
+`masked_loss` 以實際有效的 target tokens 總數做平均。假設兩段序列有效長度各是 3 與 7，分母就要是 10，而不是 `batch_size × padding_length`。遇到整批都是無效 token 的全空 mask 時，回傳可微分的 0，這樣沒有有效 target 的資料分片才能跟大家一起跑完 collective 通訊。
 
 ## 6．完整訓練、續跑與反駁實驗
 
@@ -76,11 +76,11 @@ python train.py --module learner --seed 17 --steps 120 --resume runs/60/checkpoi
 python train.py --module learner --seed 17 --steps 150 --resume runs/120/checkpoint.pt --evaluate-test --output runs/final
 ```
 
---steps 是累計步數。checkpoint 包含模型、手寫 optimizer、取樣器狀態、原資料切分與 merges。test_project.py 比較 12 步一次訓練和 5→12 步續訓的每個參數。文件視窗不跨文件；短序列以 mask 補齊 batch。
+這裡的 `--steps` 指的是累計總步數。checkpoint 會一併存下模型參數、手寫 optimizer 狀態、取樣器位置、原本的資料切分與 BPE merges；`test_project.py` 會直接核對「一次連續跑 12 步」跟「跑 5 步後斷開再續跑至 12 步」的所有參數是不是分毫不差。訓練時的滑動視窗不會跨越不同文件，較短的序列則用 mask 補齊成同一個 batch。
 
-寫下假設再開始，例如「64 次 merge 在相同原始 byte 預算下，會讓 validation bits per byte 下降」。固定原始資料、模型參數預算與訓練預算，用 seeds 17、31、73 各做一次。若改 tokenizer，也要調整詞表參數量或把差異列入比較。
+開跑前先寫下一條可驗證的假說，例如「做滿 64 次 merge 後，在相同原始 byte 預算下能讓 validation 的 bits per byte 下降」。固定好原始資料、模型參數量預算與訓練步數，拿 seeds 17、31、73 各跑一次；如果改動 tokenizer 順帶改變了詞表大小，也得同步調整詞表參數量，或是在比較裡交代這個差異。
 
-report.md 提供假設、計算預算、各 seed 結果、失敗切片和撤回條件。reviewer 要能改一個語料分布或拿掉一項特徵，再重跑你的判斷。
+`report.md` 裡要記下假說、計算預算、每個 seed 的實際結果、失敗切片與撤回條件。寫出來的東西要能讓 reviewer 隨手抽換一種語料分布或拿掉一個特徵，重新跑完一次驗證你的判斷。
 
 ## 7．不等長 token 的分散式更新
 
@@ -88,17 +88,17 @@ report.md 提供假設、計算預算、各 seed 結果、失敗切片和撤回�
 python distributed.py --module learner --world 2 --device cpu --report runs/ddp-cpu.json
 ```
 
-這個命令啟動兩個真實程序。每份資料的有效 token 數不同，DDP 會平均各 rank 的梯度，因此 local mean loss 必須乘 world_size×local_tokens/total_tokens。兩個 ranks 若分別有 25 與 34 個有效 tokens，權重應為 50/59 與 68/59。所有參數的梯度會與同一模型一次讀取全 batch 的梯度比較。
+這行指令會真的拉起兩個獨立程序。因為每個程序分到的有效 token 數不一定相同，而 DDP 預設會把各 rank 的梯度直接取平均，所以 `local mean loss` 必須先乘上 `world_size × local_tokens / total_tokens`。舉例來說，兩個 ranks 如果分別有 25 與 34 個有效 tokens，兩邊的乘數權重就該是 `50/59` 與 `68/59`。跑完後所有參數的梯度都會拿去跟單一模型一次吞下整個 batch 的梯度逐項比對。
 
-用 Linux 多 GPU 主機時，每個 rank 綁定一張卡：
+在 Linux 多 GPU 主機上，可以讓每個 rank 各綁一張顯示卡來跑：
 
 ```bash
 torchrun --standalone --nproc_per_node=2 distributed.py --module learner --device cuda --report runs/ddp-gpu.json
 ```
 
-跨兩台主機時，在兩邊使用相同 --master_addr、--master_port 和 --nnodes=2，分別設定 --node_rank=0 與 1，--nproc_per_node 等於每台卡數。腳本讀取 torchrun 的 RANK、WORLD_SIZE 與 LOCAL_RANK。測這份八筆微型 batch 時 world size 以 2 或 4 為主；擴大實驗時把 global batch 一起調整。
+如果想跨兩台主機執行，只要兩邊帶上相同的 `--master_addr`、`--master_port` 與 `--nnodes=2`，再分別指定 `--node_rank=0` 與 `1`，並把 `--nproc_per_node` 設成每台主機的 GPU 張數即可，腳本會自己讀取 `torchrun` 注入的 `RANK`、`WORLD_SIZE` 與 `LOCAL_RANK`。測試這份八筆微型 batch 時，`world_size` 以 2 或 4 為主；打算擴大實驗規模時，記得把 global batch 一起調大。
 
-量 slowest backward、有效 tokens、各 rank 工作量與通訊時間。固定 global token budget 比較 1→2→4 ranks，再固定每 rank 工作量比較吞吐。對齊梯度是正確性，速度與成本是下一個決策。[DistributedDataParallel 語義](https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html)。
+實驗時要同步記錄 `slowest backward`、有效 token 數、各 rank 的實際工作量與通訊耗時。先在固定 global token budget 下比較 1→2→4 ranks 的擴展性，再改固定每個 rank 的工作量去比整體吞吐量——對齊梯度只是基本正確性，跑得有多快、算力花得值不值得才是接下來的系統決策。細節可參考 [DistributedDataParallel 語義](https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html)。
 
 ## 8．寫一個 GPU kernel，再判斷它值不值得用
 
@@ -107,9 +107,9 @@ python train.py --module learner --steps 30 --device cuda --output runs/cuda
 python gpu_benchmark.py --module eager --report runs/eager.json
 ```
 
-eager 版本用 max、exp、sum 和除法組成 softmax；與 torch.softmax 比較不規則、strided 和大 logits 輸入。GPU event 計時包含 warm up，報中位數和 speedup。
+eager 版本只用 `max`、`exp`、`sum` 與除法組出 softmax，拿來跟 `torch.softmax` 比較在不規則形狀、strided tensor 與超大 logits 輸入下的表現。GPU event 計時會先把 warm up 跑過一遍，最後報告中位數耗時與加速比（speedup）。
 
-Windows 上可直接使用隨 PyTorch CUDA 或 CUDA Toolkit 安裝的 NVRTC，編譯本專案的 CUDA C：
+在 Windows 環境上，可以直接透過 PyTorch CUDA 或 CUDA Toolkit 內附的 NVRTC 現場編譯本專案的 CUDA C 原始碼：
 
 ```powershell
 Copy-Item softmax_starter.cu softmax_learner.cu
@@ -118,19 +118,19 @@ python gpu_benchmark.py --module kernel_cuda --report runs/cuda-reference.json
 python test_cuda.py
 ```
 
-softmax_reference.cu 每列由 256 個 threads 處理，支援 1～4096 欄 float32、非連續 stride。每個 thread 保存最多 16 個值，透過 shared memory 先歸約最大值、再歸約 exp 總和，最後寫回正規化結果。兩輪歸約之間的同步要讓所有 thread 都讀到同一個最大值。
+`softmax_reference.cu` 會用 256 個 threads 處理每一列，支援 1 到 4096 欄的 float32 與非連續 stride。每個 thread 手上最多留 16 個數值，先透過 shared memory 歸約出整列最大值，再歸約一次 exp 總和，最後除完寫回正規化結果；兩輪歸約中間的同步障壁非常重要，得確保所有 thread 都讀到同一個最大值才能往下算。
 
-kernel_cuda.py 透過既有 NVRTC 編譯 PTX，並在目前 PyTorch CUDA stream 啟動 kernel。test_cuda.py 也用非預設 stream、轉置矩陣、均勻輸入與 4096 欄測試。要接進訓練，下一步實作 softmax backward：dx = y × [dy − sum(dy×y)]，再與 autograd 比較梯度。參考 [NVIDIA NVRTC](https://docs.nvidia.com/cuda/nvrtc/index.html) 與 [CUDA Driver Launch](https://docs.nvidia.com/cuda/cuda-driver-api/group__CUDA__EXEC.html)。
+`kernel_cuda.py` 會呼叫現成的 NVRTC 把程式編譯成 PTX，並在目前 PyTorch 的 CUDA stream 上啟動 kernel。`test_cuda.py` 還會專挑非預設 stream、轉置矩陣、完全均勻的輸入與滿載 4096 欄來測試邊界。如果想接進訓練流程，下一步就是補完 softmax backward：`dx = y × [dy − sum(dy×y)]`，再跟 autograd 算出來的梯度逐一比對。相關 API 可查閱 [NVIDIA NVRTC](https://docs.nvidia.com/cuda/nvrtc/index.html) 與 [CUDA Driver Launch](https://docs.nvidia.com/cuda/cuda-driver-api/group__CUDA__EXEC.html)。
 
-Triton 實作在 Linux CUDA 環境使用，依 [Triton 官方安裝說明](https://triton-lang.org/main/getting-started/installation.html) 安裝。把 kernel_starter.py 複製為 kernel_learner.py，完成每列一個 program、FP32 reduction、尾端遮罩與 stride。gpu_benchmark.py 支援 --module kernel_learner；kernel_reference.py 提供可重跑的對照。
+Linux CUDA 環境還能進一步試 Triton 實作（安裝步驟見 [Triton 官方安裝說明](https://triton-lang.org/main/getting-started/installation.html)）。把 `kernel_starter.py` 複製為 `kernel_learner.py` 後，實作出「每列配一個 program」、FP32 精度的 reduction、尾端遮罩與 stride 處理。`gpu_benchmark.py` 本身支援 `--module kernel_learner`，同時也提供 `kernel_reference.py` 當作可重跑的對照組。
 
 ```bash
 python gpu_benchmark.py --module kernel_learner --report runs/learner-kernel.json
 python gpu_benchmark.py --module kernel_reference --report runs/reference-kernel.json
 ```
 
-先通過 columns=1、31、129、1003 的數值測試，再比較 2048×1003 的速度。row 長到放不進合適的片上工作集時，選分塊或直接用框架實作。選擇必須跟 shape、dtype、硬體和 latency 一起呈現。設計背景：[Triton fused softmax](https://triton-lang.org/main/getting-started/tutorials/02-fused-softmax.html)。
+先確保 `columns = 1, 31, 129, 1003` 的數值驗算全部過關，再去跑 `2048 × 1003` 的速度比較。一旦列長超過晶片上高速暫存的工作集容量，就得考慮切塊處理，或是乾脆改回框架內建實作。要採用哪條路徑，結論一定要連著 shape、dtype、硬體型號與實際 latency 一起交代。背景觀念可看 [Triton fused softmax](https://triton-lang.org/main/getting-started/tutorials/02-fused-softmax.html)。
 
 ## 交付
 
-提交 learner.py、實際使用的資料規則、primitive／training／distributed／kernel 四種階段報告，以及 report.md。每份 JSON 的 stage 清楚標出這次測到的範圍。讓 reviewer 拿未見過的資料、不同 padding 比例和另一個 batch shape，重跑後提出一個需要改變架構的條件。
+結案請提交 `learner.py`、實際使用的資料切分規則、primitive／training／distributed／kernel 四個階段的 JSON 報告，以及完整寫好的 `report.md`（每份 JSON 的 `stage` 欄位都要清楚標出這次測到的範圍）。最後要請 reviewer 拿沒看過的新資料、換掉 padding 比例或改一組 batch shape 重跑一次，並丟出一個逼得你必須改架構的新條件來收尾。

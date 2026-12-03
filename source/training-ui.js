@@ -30,10 +30,10 @@
   try {
     const saved = localStorage.getItem(storageKey);
     if (saved) state = core.restore(JSON.parse(saved), data.course, questions);
-  } catch (error) { storageMessage('這次先在頁面中保留進度；可到「我的進展」匯出。' + (error instanceof SyntaxError ? ' 儲存的進度檔格式有誤。' : '')); }
+  } catch (error) { storageMessage('這次先幫你把進度留在目前頁面，記得等一下到「我的進展」匯出備份。' + (error instanceof SyntaxError ? '（原本存下來的進度檔格式有誤，所以沒有自動載入。）' : '')); }
   function save() {
     try { localStorage.setItem(storageKey, JSON.stringify(state)); window.dispatchEvent(new CustomEvent('course:saved')); storageMessage(''); return true; }
-    catch (_) { storageMessage('瀏覽器未能保存這次進度。請到「我的進展」匯出，保留作答與筆記。'); return false; }
+    catch (_) { storageMessage('瀏覽器目前存不進這次的進度，請到「我的進展」匯出檔案，才不會遺失作答跟筆記。'); return false; }
   }
   function formatDue(time) {
     const diff = time - Date.now();
@@ -92,7 +92,7 @@
     const body = $('training-evidence-list');
     const rows = evidence.rows.filter(row => row.independent).sort((a,b)=>b.lastIndependent-a.lastIndependent);
     if (!rows.length) {
-      body.replaceChildren(el('p', '完成第一個實作後，這裡會留下獨立通過與隔週重練的成果。','training-small'));
+      body.replaceChildren(el('p', '完成第一個實作後，這裡就會顯示你獨立通過和隔週重練的成果。','training-small'));
       return;
     }
     body.replaceChildren(...rows.map(row => {
@@ -163,12 +163,12 @@
     const container = $('training-growth'); if (!container) return;
     const recall = window.RecallPractice?.summary() || {due:0, written:0};
     const first = el('section'), second = el('section');
-    first.append(el('h3','把原理說清楚'),el('p',recall.due ? recall.due+' 個閉卷練習到期' : '用自己的推理、條件變更與反例，檢查這次學會了什麼。'));
+    first.append(el('h3','把原理說清楚'),el('p',recall.due ? recall.due+' 個閉卷練習到期' : '試著用自己的話走一遍推理、改變條件或找反例，檢查這次到底學會了多少。'));
     const recallLink=link(recall.due?'回顧到期單元':'開始閉卷回想','recall-practice');
     recallLink.onclick=event=>{event.preventDefault();window.RecallPractice?.open();}; first.append(recallLink);
     const dsa=data.course==='dsa';
     const revisit=window.PrincipalLab?.progress?.().due||[];
-    second.append(el('h3',dsa?'陌生題與工程實作':'Principal Engineer'),el('p',dsa?'構造反例、診斷程式，完成可執行工程專題。':'在成本、事故與需求變動中，交付可評審的技術決策。'),link(dsa?'挑戰陌生題':'進入進階課程',dsa?'transfer-lab':'principal-lab'));
+    second.append(el('h3',dsa?'陌生題與工程實作':'Principal Engineer'),el('p',dsa?'自己構造反例、抓出程式毛病，完成能真正跑起來的工程專題。':'在成本、線上事故與需求變動的夾擊下，寫出一份經得起審閱的技術決策。'),link(dsa?'挑戰陌生題':'進入進階課程',dsa?'transfer-lab':'principal-lab'));
     if(revisit.length){const resume=link('回顧 '+revisit[0].title,'principal-lab');resume.onclick=event=>{event.preventDefault();window.PrincipalLab.open({caseId:revisit[0].id,tab:'cases'});setHash('principal-lab');};second.replaceChildren(el('h3','Principal Engineer'),el('p',revisit.length+' 個決策案例到期回顧'),resume);}
     container.replaceChildren(first,second);
     window.EngineeringPath?.recommendation(container);
@@ -183,12 +183,12 @@
     $('training-day').textContent = new Date().toLocaleDateString('zh-TW', {month: 'long', day: 'numeric', weekday: 'short'});
     $('training-metrics').replaceChildren(metric('到期複習', summary.due), metric('練過的題目', summary.practiced + ' / ' + pool.length), metric('曾獨立通過實作', learned));
     const ongoing = unfinished(state.session) && sessionFits(state.session);
-    $('training-plan-title').textContent = ongoing ? '接著完成這一組' : summary.due ? '把上次學的，再解一次' : '從一小組題目開始';
-    $('training-plan-copy').textContent = ongoing ? '已完成 ' + state.session.cursor + ' / ' + state.session.ids.length + ' 題，答案與草稿已保留。' : summary.repair ? '先練尚未解開的觀念，再穿插新的應用題。每題都有推導和對應單元。' : '作答後看推導、回到實驗驗證；到期的題目會優先出現。';
+    $('training-plan-title').textContent = ongoing ? '繼續完成這一組' : summary.due ? '把上次學過的觀念再解一次' : '先從一小組題目開始';
+    $('training-plan-copy').textContent = ongoing ? '你已經完成 ' + state.session.cursor + ' / ' + state.session.ids.length + ' 題，之前的答案與草稿都還留著。' : summary.repair ? '先回頭補上之前卡住的觀念，再穿插新的應用題；每一題都有推導和對應單元。' : '作答完先看推導，再回互動實驗驗證；到複習時間的題目會優先跳出來。';
     $('training-start').textContent = ongoing ? '繼續這一組' : '開始今天的訓練';
     $('training-minutes').value = String(state.settings.minutes); $('training-track').value = state.settings.track;
     const future = pool.map(q=>state.cards[q.id]).filter(c => c && c.due > now).sort((a, b) => a.due - b.due);
-    $('training-next-review').textContent = summary.due ? summary.due + ' 題已到複習時間。' : future.length ? '下一次複習：' + formatDue(future[0].due) + '。' : '做完第一組，就會排好下次複習。';
+    $('training-next-review').textContent = summary.due ? summary.due + ' 題已到複習時間。' : future.length ? '下一次複習：' + formatDue(future[0].due) + '。' : '做完第一組題目，系統就會幫你排好下次複習時間。';
     const paused = $('training-paused');
     if (paused) {
       const otherTrack=unfinished(state.session)&&!sessionFits(state.session);
@@ -227,7 +227,7 @@
       const row = el('div', null, 'training-weak-row');
       row.append(link(q.skill, q.lesson), button('再練', () => start('wrong', q.chapter), 'small-button'));
       return row;
-    }) : [el('p', summary.practiced ? '目前沒有待修正的題目。試試工程挑戰，把解題方法接成完整功能。' : '做一次能力診斷，就能從最值得補強的地方開始。', 'training-small')]));
+    }) : [el('p', summary.practiced ? '目前沒有卡住待修正的題目，去挑個工程挑戰，把學到的方法串成完整設計吧。' : '先做一次能力診斷，就能找出最值得優先補強的地方。', 'training-small')]));
     window.GrowthPath?.daily({data,meta,state,start,startQuestions,openWork});
   }
   function answerFeedback(q, answer) {
@@ -254,7 +254,7 @@
     const body = $('practice-content'), s = state.session;
     body.replaceChildren();
     if (!s) {
-      body.append(el('p', '選一個起點。每次作答都會保留推導、錯題與下次複習時間。'));
+      body.append(el('p', '挑一個起點開始吧，每次作答的推導、錯題跟下次複習時間都會幫你留著。'));
       const actions = el('div', null, 'training-actions');
       actions.append(button('開始今天的訓練', () => start('daily'), 'button primary'), button('到期複習', () => start('due')), button('重練錯題', () => start('wrong')), button('能力診斷', () => start('diagnostic')));
       body.append(actions);
@@ -265,8 +265,8 @@
     if (s.cursor >= s.ids.length || !s.ids.length) {
       const answers = Object.values(s.answers), independent = answers.filter(a => !a.assisted);
       body.append(el('h3', s.ids.length ? '這一組完成了' : '目前沒有符合的題目'));
-      body.append(el('p', s.ids.length ? '作答 ' + answers.length + ' 題，其中 ' + independent.filter(a => a.correct).length + ' 題獨立答對。' : '可以改練新題，或到工作室做一個完整的工程挑戰。'));
-      if (answers.some(a => a.assisted)) body.append(el('p', '看過提示的題目已排入短期複習。', 'training-small'));
+      body.append(el('p', s.ids.length ? '這組共作答 ' + answers.length + ' 題，其中有 ' + independent.filter(a => a.correct).length + ' 題是靠自己獨立答對的。' : '目前這類都練完了，可以改練新題，或到工作室挑一個完整的工程挑戰。'));
+      if (answers.some(a => a.assisted)) body.append(el('p', '看過提示才答對的題目，已經排進短期複習清單。', 'training-small'));
       const actions = el('div', null, 'training-actions');
       actions.append(button('看看我的進展', () => setHash('learning-progress'), 'button primary'), button('選其他練習', () => {state.session = null; save(); renderPractice();}), link('做工程挑戰', 'engineering-workshop'));
       const nextWork = core.recommendWork(catalogue(),state,questions,{chapters:[...new Set(s.ids.map(id=>byQuestion.get(id)?.chapter))]});
@@ -314,7 +314,7 @@
     for (const [value, text] of [['unsure', '還在推理'], ['sure', '有把握']]) { const option = el('option', text); option.value = value; confidenceInput.append(option); }
     confidenceInput.value = answered?.confidence || draft.confidence || 'unsure'; confidenceInput.disabled = !!answered;
     confidence.append(confidenceInput); form.append(confidence);
-    const hint = el('details', null, 'practice-hint'); hint.append(el('summary', '需要提示'), el('p', q.hint || '先回想這個方法保證的不變量，再代入題目的數字。'));
+    const hint = el('details', null, 'practice-hint'); hint.append(el('summary', '需要提示'), el('p', q.hint || '先想一下這個方法保證什麼不變量，再把題目的數字代進去試算。'));
     hint.open = !!draft.hint || !!answered?.assisted;
     let assisted = hint.open;
     const error = el('p', '', 'practice-error'); error.setAttribute('role', 'alert'); error.hidden = true;
@@ -378,7 +378,7 @@
     const engineering=window.EngineeringPath?.summary?.();
     let projectProgress=$('learning-engineering-progress');
     if(!projectProgress){projectProgress=el('p',null,'training-small');projectProgress.id='learning-engineering-progress';advanced.after(projectProgress);}
-    if(engineering){projectProgress.replaceChildren(document.createTextNode('工程作品：'+engineering.completed+' / '+engineering.total+' 項自查完成 · '+engineering.reviewed+' 項有本版回饋 · '+engineering.due+' 項到期回顧。 '),link('繼續工程實戰','engineering-path'));}
+    if(engineering){projectProgress.replaceChildren(document.createTextNode('工程作品：'+engineering.completed+' / '+engineering.total+' 項自我檢查完成 · '+engineering.reviewed+' 項有本版回饋 · '+engineering.due+' 項到期回顧。 '),link('繼續工程實戰','engineering-path'));}
     const work = Object.values(state.work).sort((a, b) => b.last - a.last);
     $('training-work-progress').replaceChildren(...(work.length ? work.map(item => {
       const row = el('div', null, 'training-work-row');
@@ -389,7 +389,7 @@
       if(principalWork)target.textContent='開啟決策演練';
       row.append(el('strong', item.skill || item.id), el('span', principalWork ? '曾提交討論 · 計算通過／理由自評' : (item.passed ? '通過' : '繼續調整') + (item.assisted ? ' · 參考解答後' : '') + ' · ' + Math.round(item.score * 100) + '%'), target);
       return row;
-    }) : [el('p', '從第一個工程挑戰開始，通過的案例和最近一次評分會出現在這裡。')]));
+    }) : [el('p', '從第一個工程挑戰開始吧，之後通過的案例與最近一次評分都會顯示在這裡。')]));
   }
   function download(filename, text, type) {
     const blob = new Blob([text], {type: type || 'text/plain;charset=utf-8'}), url = URL.createObjectURL(blob);
@@ -432,7 +432,7 @@
       }
     } catch (error) {
       for (const key of changed.reverse()) {try {if (before[key] == null) localStorage.removeItem(key); else localStorage.setItem(key, before[key]);} catch (_) {}}
-      throw new Error('瀏覽器未能保存進度。同步檔已保留，可稍後再匯入。');
+      throw new Error('瀏覽器存不進這份進度。同步檔還沒動到，等空間清出來或換個環境再匯入就好。');
     }
     state = next; window.dispatchEvent(new CustomEvent('course:import')); location.reload();
   }
@@ -585,7 +585,7 @@
         location.reload();
       }, 'button secondary');
       replace.dataset.importReplace = 'true';
-      preview.append(el('p', '合併會保留兩台裝置的作答與筆記；使用「匯入這份進度」則整份取代目前資料。'), keepBoth, replace, button('取消', () => {restoreCandidate = null; preview.hidden = true; output.textContent = '已取消匯入。';}));
+      preview.append(el('p', '「合併兩份進度」會把兩台裝置的作答和筆記都留下來；選「匯入這份進度」則會整份覆蓋掉目前的資料。'), keepBoth, replace, button('取消', () => {restoreCandidate = null; preview.hidden = true; output.textContent = '已取消匯入。';}));
       preview.hidden = false;
     } catch (error) { output.textContent = '匯入失敗：' + error.message; }
   });

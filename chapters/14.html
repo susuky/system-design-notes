@@ -1,27 +1,27 @@
 <article id="chapter-14" class="chapter" aria-labelledby="chapter-14-title">
 <h2 id="chapter-14-title">把架構圖帶進會失敗的情境</h2>
-<p class="chapter-intro">到這裡，快取、複本、佇列與分區都已各自上場。現在把它們接在一起：挑一個使用者承諾，算出容量與失敗預算，再用會打破設計的情境檢查整條路徑。</p>
+<p class="chapter-intro">前面幾章把快取、複本、佇列和分區各自拆開講過一輪。到了這一章，我們要把它們串回同一張架構圖：先挑一個對使用者的明確承諾，接著把容量和失敗預算算出來，最後拿最容易把系統打壞的極端情境，把整條路徑從頭驗過一遍。</p>
 <section class="lesson-unit" data-lesson="c14-the-end">
 <h3 id="c14-the-end" data-syllabus="The end (but not quite)">一百個依賴，誰會拖慢整個頁面？</h3>
-<p>一個頁面同時問 100 個服務，再等全部回來。每個服務有 1% 機率超過延遲門檻，整個頁面至少碰到一次慢回應的機率有多高？先從畫面中的 20 個下游走一次，再把扇出數調到 100，看局部的尾端延遲如何變成使用者的等待。</p>
+<p>想像一個頁面同時向 100 個服務發請求，非得等全部回應齊了才算載入完成。假設每個服務只有 1% 的機率超過延遲門檻，整個頁面至少撞到一次慢回應的機率有多高？你可以先從互動畫面裡的 20 個下游開始體驗，接著把扇出數（fan-out）拉到 100，親眼看局部的尾端延遲怎麼累積成使用者的體感卡頓。</p>
 <div class="sd-scene" data-sd-scene="fanout"></div>
-<p>在每次呼叫彼此獨立的模型中，100 個都準時的機率是 <code>0.99¹⁰⁰ ≈ 36.6%</code>，至少一個慢回應約為 <strong>63.4%</strong>。依賴越多，等最慢一個的代價越明顯。接下來可以降低必要扇出、讓部分結果先呈現，或把期限分配給真正影響使用者結果的操作。</p>
+<p>如果把每次呼叫視為彼此獨立的事件，100 個服務剛好全部準時的機率只剩 <code>0.99¹⁰⁰ ≈ 36.6%</code>，換句話說，至少遇到一個慢回應的機率高達 <strong>63.4%</strong>。當依賴越多，「等最慢那一個」的代價就會越明顯。面對這種情況，實務上通常是壓低必要扇出數、讓已經回來的部分結果先顯示，或是把時間預算優先留給真正影響使用者結果的操作。</p>
 <figure class="visual-explainer" id="visual-14-loop"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" role="img" aria-labelledby="visual-14-loop-title visual-14-loop-desc"><title id="visual-14-loop-title">需求、設計與驗證形成回饋循環</title><desc id="visual-14-loop-desc">每項架構選擇都要能回答：因為什麼需求、付出什麼成本、怎麼知道失效？</desc><defs><marker id="visual-14-loop-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#127c79"/></marker></defs><rect width="960" height="100%" rx="16" fill="#fff"/><text x="32" y="42" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="26" font-weight="700" text-anchor="start" fill="#163b42">需求、設計與驗證形成回饋循環</text><text x="32" y="76" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="17" font-weight="400" text-anchor="start" fill="#587078">每項架構選擇都要能回答：因為什麼需求、付出什麼成本、怎麼知道失效？</text><rect x="32" y="130" width="260" height="100" rx="12" fill="#e5f5f1" stroke="#127c79" stroke-width="1.5"/><text x="50" y="162" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="21" font-weight="700" text-anchor="start" fill="#127c79">1 · 需求</text><text x="50" y="189" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="17" font-weight="400" text-anchor="start" fill="#163b42">例如 p99 &lt; 300 ms</text><rect x="350" y="130" width="260" height="100" rx="12" fill="#e5f5f1" stroke="#127c79" stroke-width="1.5"/><text x="368" y="162" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="21" font-weight="700" text-anchor="start" fill="#127c79">2 · 假設與設計</text><text x="368" y="189" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="17" font-weight="400" text-anchor="start" fill="#163b42">容量／一致性／故障邊界</text><rect x="668" y="130" width="260" height="100" rx="12" fill="#e5f5f1" stroke="#127c79" stroke-width="1.5"/><text x="686" y="162" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="21" font-weight="700" text-anchor="start" fill="#127c79">3 · 驗證</text><text x="686" y="189" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="17" font-weight="400" text-anchor="start" fill="#163b42">壓測＋故障演練＋觀測</text><path d="M292 177 L347 177" fill="none" stroke="#127c79" stroke-width="2.5" marker-end="url(#visual-14-loop-arrow)"/><path d="M610 177 L665 177" fill="none" stroke="#127c79" stroke-width="2.5" marker-end="url(#visual-14-loop-arrow)"/><path d="M800 231 L800 319 L162 319 L162 233" fill="none" stroke="#127c79" stroke-width="2.5" marker-end="url(#visual-14-loop-arrow)"/><text x="480" y="306" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="16" font-weight="400" text-anchor="middle" fill="#163b42">量測不符 → 修正假設、取捨或需求</text><rect x="24" y="368" width="912" height="44" rx="12" fill="#f0f5f6" stroke="none" stroke-width="1.5"/><text x="42" y="397" font-family="Noto Sans CJK TC, Microsoft JhengHei, sans-serif" font-size="18" font-weight="700" text-anchor="start" fill="#127c79">以端到端延遲、錯誤率與復原時間驗證假設。</text></svg><figcaption>量測不符時，先找出失效的假設，再調整設計或需求。</figcaption></figure>
 <h4>把「可靠」換成能計數的承諾</h4>
-<p>文件平台可以定義：「有效受理的工作，有 99% 在受理後五分鐘內完成。」統計一個時窗時，以<strong>完成期限落在該時窗</strong>的工作為分母；準時完成為成功，期限已到卻仍未完成就記為失敗。期限尚未到的工作進下一個時窗，避免把仍在等待的工作悄悄漏掉。</p>
-<p>若這個時窗有一千萬份符合條件的工作，99% 目標容許十萬份未準時完成。把失敗依排隊、轉檔、結果提交與通知階段拆開，就知道下一次改善應該花在哪裡。端到端 SLO 直接由工作時間戳計算，各服務的 p99 則用來定位原因。</p>
+<p>以文件平台為例，我們可以這樣定義承諾：「有效受理的工作，有 99% 會在受理後五分鐘內完成。」算一個統計時窗時，分母要取<strong>完成期限落在這個時窗內</strong>的工作：準時做完算成功，期限到了還沒做完就計為失敗。至於期限還沒到的工作就交給下一個時窗追蹤，才不會因為它們還在跑，就把還沒結算的任務悄悄漏掉。</p>
+<p>假設這個時窗有一千萬份符合條件的工作，99% 的目標代表你最多容許十萬份逾期。把逾時案件照排隊、轉檔、結果提交跟通知四個階段拆開來看，就能一眼看出瓶頸卡在哪、下一次要優先修哪裡。端到端 SLO 直接拿工作紀錄的時間戳來算，各服務自己的 p99 則是幫你縮小範圍、抓出元兇的工具。</p>
 <h4>挑出必須一直成立的業務規則</h4>
 <table><thead><tr><th>規則</th><th>最有價值的故障情境</th><th>要看到的結果</th></tr></thead><tbody>
 <tr><td>同一付款意圖只記一筆扣款</td><td>供應商成功後，回應丟失</td><td>重試查回同一筆結果</td></tr>
 <tr><td>完成進度不跨過未完成工作</td><td>同批工作亂序完成後重啟</td><td>從第一個未完成位置恢復</td></tr>
 <tr><td>舊 owner 失去提交權</td><td>分區交接後，舊 worker 才寫入</td><td>舊 epoch 更新被儲存端拒絕</td></tr>
 <tr><td>撤銷在指定時間內生效</td><td>某個節點保留舊權限快取</td><td>到期限後回到有效權限判斷</td></tr></tbody></table>
-<p>這張表可以直接變成故障演練：在最窄的時間窗口切斷回應、終止程序或延遲一個分區，觀察持久狀態如何收斂。每次選一條規則，測試結果就比較容易解讀。</p>
+<p>這張表寫完其實就能直接拿去當故障演練劇本。刻意挑最敏感的時間點切斷回應、殺掉程序，或是把某個分區延遲幾秒，再觀察持久狀態能不能正確收斂。建議每次只壓測一條規則，出問題時才容易看出因果。</p>
 <h4>恢復與更新也放進時間線</h4>
-<p>RPO 描述最多能接受多少資料回退，RTO 描述恢復到可服務狀態能花多久。若要從備份讀回 1 TB，以 100 MB／秒持續傳輸，光搬資料就要 <code>1,000,000 MB ÷ 100 = 10,000 秒</code>，約 2 小時 46 分 40 秒。索引重建、重播日誌與驗證服務就緒再接在後面，與恢復目標一起比較。</p>
-<p>部署時則讓新舊版本有一段可共存的資料格式：先加新欄位與相容讀取，再逐步寫入與回填，確認讀者切換後才移除舊欄位。回滾路徑沿著同一條時間線檢查，特別看舊程式能否讀取新版本已寫下的資料。</p>
-<details class="exercise"><summary>權限副本平均五秒追上主庫，需求是撤銷後立即生效，讀取放哪裡？</summary><p>把受保護操作的授權判斷送到能看見撤銷順序的權威路徑，或使用與該順序一致的授權版本檢查。副本可以繼續服務允許舊值的資料讀取。驗證時特別延遲權限複製，讓撤銷之後的新操作經過這條授權路徑，確認觀察到正確版本。</p></details>
-<details class="exercise"><summary>只有三分鐘介紹設計，先講哪三件事？</summary><p>先說使用者承諾與量級，例如「每日百萬份文件，99% 五分鐘內完成」。接著走一份工作從受理到結果提交的路徑，指出穩定識別與正式完成點。最後挑最有風險的故障：結果已提交但確認丟失，示範重播如何回到同一份結果，並帶出需要驗證的容量與恢復時間。</p></details>
+<p>RPO 講的是「最多能接受遺失多少時間內的資料」，RTO 則是「從故障到恢復可服務狀態最多能花多久」。算算帳就知道這件事多現實：如果要從備份讀回 1 TB，就算傳輸穩定維持在 100 MB／秒，光把資料搬回來就要 <code>1,000,000 MB ÷ 100 = 10,000 秒</code>，約 2 小時 46 分 40 秒。別忘了後面還有重建索引、重播交易日誌，以及確認服務就緒的時間，全部加起來再去跟你的恢復目標比對才算數。</p>
+<p>上線部署時，資料格式最好留一段新舊共存的過渡期。實務上會先把新欄位和相容讀取邏輯放上去，接著才開啟新寫入與舊資料回填，等確定所有讀取端都切換過去，最後再清掉舊欄位。萬一需要回滾，也要沿著這條時間線倒推一次，特別確認舊版程式能不能正常讀懂新版已經寫進去的資料。</p>
+<details class="exercise"><summary>權限副本平均五秒追上主庫，需求是撤銷後立即生效，讀取放哪裡？</summary><p>受保護操作的授權檢查一定要走看得到撤銷順序的權威路徑，或是搭配與該順序一致的授權版本號。至於可以容忍短暫舊值的一般資料讀取，依然可以交給副本分擔。測試驗證時，可以刻意拉長權限複製的延遲，讓剛撤銷後的請求走一遍授權路徑，確認系統真的拿得到最新版本。</p></details>
+<details class="exercise"><summary>只有三分鐘介紹設計，先講哪三件事？</summary><p>開場先交代對使用者的承諾與量級，例如「每天一百萬份文件，99% 在五分鐘內完成」。接著順著一份任務的生命週期，講清楚從受理到結果提交的路徑，並點出穩定識別碼和正式認定的完成點在哪裡。最後挑一個最致命的故障情境來收尾：假設結果已經寫入但確認回應弄丟了，說明系統怎麼靠重播回到同一份結果，順勢帶出後續要壓測驗證的容量上限與恢復時間。</p></details>
 </section>
 <footer class="references"><h4 id="ch14-sources">來源與延伸閱讀</h4><ul><li><a href="https://sre.google/workbook/implementing-slos/">Google SRE Workbook：Implementing SLOs</a>。</li><li><a href="https://research.google/pubs/the-tail-at-scale/">Jeffrey Dean、Luiz André Barroso：The Tail at Scale</a>。</li></ul></footer>
 </article>

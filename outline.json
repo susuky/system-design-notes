@@ -34,7 +34,7 @@
       "topics": [
         "Regions, availability zones, data centers, racks, servers",
         "Physical servers, virtual machines, containers, serverless",
-        "區域故障後，RPO 與 RTO 如何落到步驟"
+        "區域故障後，如何把 RPO 與 RTO 拆成具體復原步驟"
       ]
     },
     {
@@ -47,7 +47,7 @@
         "Blocking vs non-blocking I/O",
         "Data encoding formats",
         "Message acknowledgment",
-        "欄位改名，如何讓滾動發布可以回退"
+        "欄位改名時，如何確保滾動更新能安全退版"
       ]
     },
     {
@@ -83,7 +83,7 @@
         "RocksDB",
         "LSM-tree vs B-tree",
         "Page cache",
-        "同一張快照，兩個交易仍會違反規則"
+        "讀取同一張快照，兩個並行交易仍可能違反一致性規則"
       ]
     },
     {
@@ -114,9 +114,9 @@
         "How to retry",
         "Message delivery guarantees",
         "Consumer offsets",
-        "Raft 與 Paxos：網路分成兩半，誰可以提交",
-        "兩個離線編輯，誰先誰後",
-        "扣款成功，庫存失敗：把補償也當成工作"
+        "Raft 與 Paxos：網路斷成兩半時，哪一邊能繼續提交",
+        "兩個離線編輯衝突時，該如何決定先後順序",
+        "扣款成功但扣庫存失敗：把補償流程也當成獨立任務"
       ]
     },
     {
@@ -184,7 +184,7 @@
         "Fraud detection system",
         "Authentication and authorization system",
         "Monitoring system",
-        "角色相同，為什麼這份文件仍然不能讀"
+        "角色權限明明相同，為什麼還是讀不到這份文件"
       ]
     },
     {
@@ -203,7 +203,7 @@
         "Training Memory and Compute",
         "Distributed Training Parallelism",
         "Checkpoint and Scheduling",
-        "GPU 很忙，為什麼每一步都在等網路"
+        "GPU 明明很忙，為什麼每一步還是在等網路"
       ]
     },
     {

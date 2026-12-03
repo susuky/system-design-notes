@@ -1,28 +1,28 @@
 <section class="engineering-lesson" aria-labelledby="raft-kv-lesson-title">
   <h3 id="raft-kv-lesson-title">讓成功回覆的資料活過 leader 故障</h3>
-  <p>A、B、C 三個程序各自保存日誌。客戶剛收到「stock=7 寫入成功」，A 就斷線。你要回答兩個問題：誰能繼續接單？它從哪個值繼續？下載實驗後跑 <code>python cluster.py demo</code>，會真正選舉、隔離、寫入、恢復與殺掉程序。</p>
+  <p>A、B、C 三個獨立行程各自保存一份日誌。客戶端剛收到「<code>stock=7</code> 寫入成功」的回覆，A 就立刻斷線了。你要回答兩個問題：誰有資格接手繼續服務？新 leader 又該從哪一個值接下去？把實驗下載後執行 <code>python cluster.py demo</code>，程式就會真實跑過選主、網路隔離、寫入、恢復與強制終止行程。</p>
   <h4>從「寫了三份」走到「同一個提交順序」</h4>
-  <p>一次寫入依序經過本地落盤、複寫、取得多數派、提交、套用狀態機、回覆客戶。只有前兩步完成時，leader 故障後該項目可能被覆寫。把 <code>log length</code>、<code>commitIndex</code>、<code>lastApplied</code> 放在同一條時間線，才能說清楚某個成功回應的依據。</p>
-  <p>三節點的多數派是兩票；任何兩個多數派至少共享一個節點。選舉還要求候選人的日誌夠新：比較最後一項的任期，任期相同才比較索引。<code>(term=3,index=2)</code> 比 <code>(term=2,index=100)</code> 新。較長的歷史可能只是舊 leader 在少數分區接收了很多未提交請求。</p>
+  <p>一筆寫入會依序經過本地寫入磁碟、複寫到其他節點、取得多數派確認、推進提交、套用進狀態機，最後才回覆客戶端。如果只走到前兩步，leader 一旦故障，該筆紀錄仍可能被新 leader 覆寫。把 <code>log length</code>、<code>commitIndex</code> 與 <code>lastApplied</code> 畫在同一條時間線上，才能說清楚某個成功回應背後的保證到哪裡。</p>
+  <p>三節點的多數派是兩票，因此任意兩個多數派之間至少會共享一個節點。選舉規則還會檢查候選人的日誌是否夠新：先比較最後一筆紀錄的任期，任期相同時才比索引長度。所以 <code>(term=3, index=2)</code> 比 <code>(term=2, index=100)</code> 更新；較長的歷史紀錄，很可能只是舊 leader 在少數分區時累積了一堆未提交請求。</p>
   <table><thead><tr><th>要守住的條件</th><th>故障實驗</th><th>觀察結果</th></tr></thead><tbody>
-    <tr><td>每個任期只投一票</td><td>投票後重建程序狀態，再問它投另一位候選人</td><td>同任期拒絕第二票；下一任期可重新選擇</td></tr>
-    <tr><td>成功回覆必須取得多數派</td><td>隔離原 leader，再寫入新值</td><td>少數派 504，多數派可選出新 leader</td></tr>
-    <tr><td>已提交前綴保持一致</td><td>恢復網路，讓新 leader 修復舊後綴</td><td>未提交衝突消失，共同已提交前綴相同</td></tr>
-    <tr><td>業務讀取經過最新領導權確認</td><td>向隔離的舊 leader 讀取</td><td>讀取等不到多數派而逾時</td></tr>
+    <tr><td>每個任期只投一票</td><td>投票後重啟行程狀態，再要求它改投另一位候選人</td><td>同一任期內會拒絕第二張選票；等到下一個任期才能重新投票</td></tr>
+    <tr><td>成功回覆必須取得多數派</td><td>隔離原本的 leader，再送出新寫入</td><td>少數分區回傳 504，多數分區能順利選出新 leader</td></tr>
+    <tr><td>已提交前綴保持一致</td><td>恢復網路連線，讓新 leader 修復舊的日誌後綴</td><td>未提交的衝突紀錄被清除，所有節點的已提交前綴完全一致</td></tr>
+    <tr><td>業務讀取經過最新領導權確認</td><td>直接向被隔離的舊 leader 發送讀取請求</td><td>舊 leader 湊不齊多數派，讀取最終逾時</td></tr>
   </tbody></table>
   <h4>為什麼讀取也要問多數派？</h4>
-  <p>A、B 已提交 7，C 還停在 6。隔離 A 後，B、C 選出新 leader 並提交 8。A 的記憶體有一份完整的 7，卻已經過時。本實作把讀取排進日誌，讓它取得多數派之後才回傳，因此 A 無法直接用舊記憶體回答。</p>
-  <p>這個做法把讀取的線性化位置變得容易觀察，代價是每次讀取都增加日誌與落盤。延伸題是 ReadIndex：確認當前任期已建立、法定多數仍承認 leader、狀態機已套用到讀取索引後，省去逐筆讀取日誌。提出優化時，把這三個條件對應到故障測試。</p>
+  <p>假設 A、B 已經提交了 <code>7</code>，而 C 還停在 <code>6</code>。此時把 A 隔離出去，B 和 C 會選出新 leader 並提交 <code>8</code>。A 的記憶體裡確實留著一份完整的 <code>7</code>，但那已經是過時資料了。這套實作把讀取也放進日誌裡排隊，必須取得多數派確認後才回傳，因此被隔離的 A 沒辦法直接拿舊記憶體來敷衍客戶端。</p>
+  <p>這個做法讓讀取的線性一致點非常容易觀察，代價是每次讀取都會額外增加日誌與寫入磁碟的開銷。進階的改良方向是 ReadIndex：先確認目前任期已經建立完成、法定多數節點仍承認這個 leader，並且狀態機已經套用到讀取索引，這樣就能省去每筆讀取都寫日誌的成本。設計這項改進時，要把這三個條件逐一對應到故障測試上。</p>
   <h4>日誌修復的細節決定資料會不會消失</h4>
-  <p><code>AppendEntries</code> 先核對 <code>prevLogIndex</code> 與 <code>prevLogTerm</code>。不匹配就拒絕，leader 往前找共同前綴。匹配之後，只刪除真正出現任期衝突的後綴；空心跳不會任意截短 follower 的日誌。這次 RPC 的提交上限是它已確認的最後索引。</p>
-  <p>leader 依副本數直接推進提交時，還要檢查候選項目屬於自己的任期。當前任期的項目一旦提交，前面的項目隨之提交。練習把這個條件刪掉，觀察單元測試如何抓住它；再讀論文 §5.4 的反例，說明哪個未來選舉可能改寫舊項目。</p>
+  <p><code>AppendEntries</code> 收到請求時會先核對 <code>prevLogIndex</code> 與 <code>prevLogTerm</code>。只要對不上就直接拒絕，讓 leader 一步步往前找回共同前綴。確認前綴對齊後，follower 只會刪掉真正發生任期衝突的後綴；空的心跳訊息不會隨便截斷 follower 後面已經收到的日誌，而這次 RPC 能推進的提交上限，也只到它實際確認過的那一筆索引為止。</p>
+  <p>當 leader 依副本數量直接推進 <code>commitIndex</code> 時，還必須檢查候選項目是否屬於自己的目前任期。只要目前任期的那一筆提交了，前面所有尚未提交的舊項目也會跟著一起提交。練習時試著把這條檢查刪掉，看看單元測試怎麼抓出問題；再回頭對照論文 §5.4 的反例，推演後續選舉為什麼有機會改寫舊項目。</p>
   <h4>把實驗整理成可以審查的作品</h4>
   <ol>
-    <li>完成 <code>exercises.py</code>，跑 <code>python test_exercises.py</code>。題目涵蓋日誌新舊、當前任期提交與回退索引。</li>
-    <li>跑 <code>python test_raft.py</code>。測試會真的啟動三程序、並行送出 24 筆寫入、殺掉 leader、全部關機重啟，並檢查已提交前綴。</li>
-    <li>交出一次少數派隔離的事件時間線，標出成功、失敗與結果未知的請求。重試沿用同一個 request ID 與內容。</li>
-    <li>選 ReadIndex、批次落盤、snapshot 或成員異動寫設計變更；附上會被該改動影響的不變量與 crash test。</li>
+    <li>完成 <code>exercises.py</code> 後執行 <code>python test_exercises.py</code>，這組題目涵蓋日誌新舊比較、目前任期提交限制以及索引回退邏輯。</li>
+    <li>執行 <code>python test_raft.py</code>。測試會啟動三個真實行程，並行送出 24 筆寫入，中途強制終止 leader，甚至把整個叢集關機重啟，最後核對已提交前綴是否一致。</li>
+    <li>整理一份少數分區隔離的事件時間線，標出哪些請求確定成功、哪些失敗、哪些結果未知，並說明重試時如何沿用同一個 request ID 與內容。</li>
+    <li>從 ReadIndex、批次寫入磁碟、snapshot 或成員異動中選一個寫成設計變更提案，並附上會受影響的不變量與 crash test 設計。</li>
   </ol>
-  <p>Staff／Principal 討論：慢磁碟如何影響多數派延遲？把三節點改成五節點，容錯增加多少、提交需要幾票？一次成功回覆需要跨過哪些持久化邊界？讓評閱者依照你的步驟，重現同一個故障並解讀結果。</p>
-  <p>原始資料：<a href="https://raft.github.io/raft.pdf" target="_blank" rel="noopener">Raft 論文，Figure 2、§5.4、§8</a>；<a href="https://raft.github.io/" target="_blank" rel="noopener">作者提供的互動與進階資料</a>。完整操作、解答與除錯流程隨專案下載。</p>
+  <p>在 Staff 或 Principal 等級的討論裡，可以進一步追問：慢速磁碟會怎麼拉高多數派的寫入延遲？把三節點換成五節點時，容錯能力增加多少、每次提交需要幾票？一次成功回覆到底跨越了哪些持久化邊界？讓審閱者照著你的步驟，就能親手重現同一個故障並解讀測試輸出。</p>
+  <p>原始資料：<a href="https://raft.github.io/raft.pdf" target="_blank" rel="noopener">Raft 論文，Figure 2、§5.4、§8</a>；<a href="https://raft.github.io/" target="_blank" rel="noopener">作者提供的互動與進階資料</a>。完整操作流程、參考解答與除錯指引都會隨專案一起下載。</p>
 </section>

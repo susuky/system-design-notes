@@ -5,14 +5,14 @@
   "level": "Senior → Frontier AI",
   "minutes": 720,
   "prerequisites": [
-    "可訓練的 Transformer",
-    "梯度、LayerNorm與AdamW",
-    "平均數、抽樣與信賴區間"
+    "熟悉可訓練的 Transformer 基礎架構",
+    "理解梯度、LayerNorm 與 AdamW 的運作",
+    "具備平均數、抽樣與信賴區間概念"
   ],
   "outcomes": [
-    "重現Pre-LN/Post-LN的具體機制並比較warmup",
-    "凍結protocol後跑配對多seed與保留測試",
-    "以反例、消融和成本提出下一個研究方法"
+    "重現 Pre-LN／Post-LN 的機制並交叉比較 warmup 效果",
+    "先凍結 protocol 再執行配對多 seed 實驗與保留測試",
+    "用反例、消融結果與計算成本提出下一個研究設計"
   ],
   "commands": [
     "Copy-Item starter.py learner.py",
@@ -39,81 +39,81 @@
     {
       "id": "normalization-order",
       "title": "Jacobian 的順序",
-      "prompt": "寫出x+F(LN(x))與LN(x+F(x))對x的Jacobian。",
-      "hint": "residual identity路徑在哪裡？",
-      "answer": "Pre-LN為I+J_F J_LN；Post-LN為J_LN(I+J_F)，乘法順序改變深層梯度路徑。"
+      "prompt": "寫出 x + F(LN(x)) 與 LN(x + F(x)) 各自對 x 的 Jacobian。",
+      "hint": "看看 residual 的 identity 路徑出現在哪裡？",
+      "answer": "Pre-LN 是 I + J_F J_LN；Post-LN 則是 J_LN(I + J_F)，矩陣乘法順序不同會直接改變深層的梯度傳遞尺度。"
     },
     {
       "id": "factorial",
       "title": "拆開兩個因素",
-      "prompt": "只比pre-constant與post-warmup，哪個結論難以辨識？",
-      "hint": "同時改了哪兩件事？",
-      "answer": "normalization位置與warmup效果混在一起；跑完整2×2並比較同因素配對。"
+      "prompt": "如果只比較 pre-constant 與 post-warmup，哪一個結論會混在一起講不清楚？",
+      "hint": "這兩格之間其實同時動了哪兩件事？",
+      "answer": "normalization 位置與 warmup 效果混在一起了；必須跑完完整的 2×2 四格實驗並做同因素配對比較。"
     },
     {
       "id": "paired-seeds",
       "title": "配對差的區間",
-      "prompt": "baseline=[10,20,30]、candidate=[9,19,29]，每個seed差多少？",
-      "hint": "先在同一seed內相減。",
-      "answer": "每個差都是1，經驗配對bootstrap均值與兩端點皆1。"
+      "prompt": "若 baseline=[10, 20, 30]、candidate=[9, 19, 29]，每個 seed 的配對差是多少？",
+      "hint": "先在同一個 seed 內部相減。",
+      "answer": "每個配對差都是 1，所以經驗配對 bootstrap 的平均值與上下界全都是 1。"
     },
     {
       "id": "data-leak",
       "title": "同來源的三個版本",
-      "prompt": "同一篇文件的三個版本可以隨機分到train與test嗎？",
-      "hint": "估計對象是新來源還是同來源新版本？",
-      "answer": "本protocol評估新來源，整個group要同split；測試刻意跨split移動一個版本來抓洩漏。"
+      "prompt": "同一份文件的三個改寫版本，可以直接隨機打散分到 train 與 test 嗎？",
+      "hint": "這次評估想推論的對象是全新來源，還是同一份來源的另一種寫法？",
+      "answer": "本 protocol 要評估的是泛化到新來源的能力，所以同一個 group 必須進同一個 split；驗收測試會故意把一個版本移到另一邊來抓洩漏。"
     },
     {
       "id": "negative-result",
       "title": "結果與預期相反",
-      "prompt": "Post-LN在5個seed裡4次較好，報告該怎麼改？",
-      "hint": "保留全部runs並檢查適用條件。",
-      "answer": "報實際方向、配對差和條件，撤回原方向主張；用depth或learning rate的新protocol檢驗原因。"
+      "prompt": "跑完 5 個 seed 後發現 Post-LN 有 4 次反而比較好，這時研究報告該怎麼改？",
+      "hint": "把全部 runs 完整留著，並回頭檢查機制的適用條件。",
+      "answer": "如實報告實際方向、配對差與實驗條件，並撤回原本「Pre-LN 較優」的主張；接著另外開一份新 protocol 調整 depth 或 learning rate 查明原因。"
     },
     {
       "id": "test-selection",
-      "title": "何時開啟test",
-      "prompt": "validation選定pre-warmup後，test發現post看起來較好，可以換selected嗎？",
-      "hint": "換選擇就把test變成調參資料。",
-      "answer": "本次保留validation選擇；新的研究問題用新protocol與新的確認資料。"
+      "title": "何時開啟 test",
+      "prompt": "靠 validation 選定了 pre-warmup 之後，打開 test 卻發現 post 看起來表現更好，可以回頭換掉 selected 嗎？",
+      "hint": "一但回頭換選擇，就等於把 test 當成調參資料在用了。",
+      "answer": "不行，這一輪必須守住 validation 的選擇；如果有新的研究假說想驗證，請開新 protocol 並換用新的確認資料。"
     },
     {
       "id": "compute-budget",
       "title": "算實驗成本",
-      "prompt": "60steps×batch12×length12、5seeds×4configs，總訓練tokens多少？",
-      "hint": "每個run先算，再乘runs。",
-      "answer": "每run8640；20runs合計172800 tokens。"
+      "prompt": "60 steps × batch 12 × length 12，總共 5 個 seeds × 4 種 configs，整場實驗共訓練了多少 tokens？",
+      "hint": "先算出單一個 run 的量，再乘上總 run 數。",
+      "answer": "單一個 run 是 8,640 tokens；20 個 runs 合計共 172,800 tokens。"
     },
     {
       "id": "interaction",
       "title": "消融交互作用",
-      "prompt": "如何量warmup的效果是否依normalization位置改變？",
-      "hint": "比較兩組warmup收益的差。",
-      "answer": "逐seed計算(post-constant−post-warmup)−(pre-constant−pre-warmup)，再對此差做區間估計。"
+      "prompt": "要怎麼量測 warmup 的收益會不會隨著 normalization 位置不同而改變？",
+      "hint": "比較兩邊各自的 warmup 收益差值。",
+      "answer": "逐個 seed 算出 (post-constant − post-warmup) − (pre-constant − pre-warmup)，再針對這組差中之差做區間估計。"
     }
   ],
   "checkpoints": [
     {
       "id": "hypothesis",
       "title": "從原文提出可反駁假說",
-      "deliverable": "hypothesis.md與公式推導",
+      "deliverable": "hypothesis.md 與公式推導",
       "criteria": [
-        "指出原文機制與章節",
-        "預先指定主指標及反例",
-        "說明本任務與原文任務差異"
+        "明確指出原論文對應的機制與章節出處",
+        "在實驗前指定主指標與會推翻假說的反例條件",
+        "交代清楚本專案任務與原論文實驗任務的差異"
       ],
       "reviewChallenges": [
         {
-          "prompt": "一個未納入原報告的深度設定出現相反結果。",
+          "prompt": "在一個原報告沒涵蓋到的網路深度設定下，跑出了完全相反的結果。",
           "questions": [
-            "原主張哪個機制預測了這個結果？如何提出可反駁的新假說？"
+            "原論文的理論中哪個機制其實早就能預測這個現象？要怎麼寫出可反駁的新假說？"
           ]
         },
         {
-          "prompt": "評審要求把「效果比較好」改成一個可否證的定量預測。",
+          "prompt": "評審要求把「效果比較好」這種模糊說法改成可否證的定量預測。",
           "questions": [
-            "指定比較對象、主要指標與會推翻假說的結果。"
+            "明確寫出比較對象、主要評估指標，以及看到什麼數字就算推翻假說。"
           ]
         }
       ]
@@ -121,23 +121,23 @@
     {
       "id": "protocol",
       "title": "固定資料與比較條件",
-      "deliverable": "learner.py、implementation.json與protocol.json",
+      "deliverable": "learner.py、implementation.json 與 protocol.json",
       "criteria": [
-        "群組分離且不漏資料",
-        "normalization前向/梯度正確",
-        "配對區間通過控制案例"
+        "做好來源群組隔離，絕不讓同一來源跨 split 洩漏",
+        "normalization 的前向輸出與梯度回傳皆通過檢查",
+        "配對信賴區間函式通過各項控制案例測試"
       ],
       "reviewChallenges": [
         {
-          "prompt": "新增資料來自相同使用者、不同日期，訓練與測試可能相關。",
+          "prompt": "新蒐集的資料來自同一批使用者在不同日期的紀錄，訓練集與測試集之間可能有時間關聯。",
           "questions": [
-            "重新決定切分單位，說明評估想推廣到哪個群體。"
+            "重新定義資料的切分單位，並說明你的評估究竟想推廣到哪一個群體。"
           ]
         },
         {
-          "prompt": "計算預算只剩一半，原本實驗全部跑不完。",
+          "prompt": "手上的計算預算突然只剩一半，原本規劃的四格實驗全部跑不完。",
           "questions": [
-            "縮小問題並重新固定規則，保留主要比較所需的控制。"
+            "在保留主要比較所需控制條件的前提下，重新縮小問題並凍結新規則。"
           ]
         }
       ]
@@ -145,23 +145,23 @@
     {
       "id": "paired-study",
       "title": "執行完整配對實驗",
-      "deliverable": "results.json、curves.svg、heldout.json",
+      "deliverable": "results.json、curves.svg 與 heldout.json",
       "criteria": [
-        "四配置至少五個seeds",
-        "相同初始權重與batch/token預算",
-        "validation選定後才開test"
+        "四種配置至少跑滿五個配對 seeds",
+        "每個 seed 共用相同的初始權重以及 batch／token 預算",
+        "確認是由 validation 拍板配置之後，才打開 test 計算最終分數"
       ],
       "reviewChallenges": [
         {
-          "prompt": "五個 seed 中只有一個大幅改善，平均值仍為正。",
+          "prompt": "五個 seed 裡面只有一個大幅改善，但拉起來平均值還是正的。",
           "questions": [
-            "逐一解釋配對差、不確定性與下一輪值得投資的實驗。"
+            "逐一拆解配對差、不確定性區間，以及下一輪最值得投入算力的驗證實驗。"
           ]
         },
         {
-          "prompt": "評審提供新的 seed 與另一組 depth，要求重跑。",
+          "prompt": "評審另外指定了一組新 seed 與不同的網路深度，要求現場重跑。",
           "questions": [
-            "沿用哪些凍結條件？如何報告失敗結果與成本？"
+            "哪些凍結條件必須沿用？失敗的 runs 與實際計算成本要怎麼完整揭露？"
           ]
         }
       ]
@@ -169,23 +169,23 @@
     {
       "id": "ablation",
       "title": "用消融挑戰自己的方法",
-      "deliverable": "第二份protocol與逐seed比較",
+      "deliverable": "第二份 protocol 與逐 seed 比較",
       "criteria": [
-        "至少一個單因素改動",
-        "量交互作用或移除元件",
-        "保留負面結果與成本"
+        "至少設計一組只改動單一變因的對照實驗",
+        "實際量出交互作用或拆掉關鍵元件後的差異",
+        "完整保留負面結果與計算成本，不報喜不報憂"
       ],
       "reviewChallenges": [
         {
-          "prompt": "移除一個元件後分數上升，推翻了原先的機制解釋。",
+          "prompt": "拔掉某個元件後分數反而上升，直接推翻了你原先的機制解釋。",
           "questions": [
-            "先提出兩個競爭解釋，再用單因素實驗區分。"
+            "先提出兩個彼此競爭的可能解釋，再設計單因素實驗把它們區分開來。"
           ]
         },
         {
-          "prompt": "兩個單獨有效的改動合在一起反而退步。",
+          "prompt": "兩個單獨測試都有效的改動疊在一起後，整體反而退步了。",
           "questions": [
-            "計算交互作用，說明原消融設計缺了什麼對照。"
+            "算出兩者的交互作用，並檢討原本的消融設計漏掉了哪一組對照。"
           ]
         }
       ]
@@ -193,26 +193,26 @@
     {
       "id": "research-review",
       "title": "交付可重跑的研究論證",
-      "deliverable": "研究報告、reviewer反例與修訂",
+      "deliverable": "研究報告、reviewer 反例與修訂",
       "criteria": [
-        "每個結論連到實際數字",
-        "新seed或新depth由同儕重跑",
-        "提出下一次實驗的機制與撤回條件"
+        "報告裡的每一個結論都能連回具體的實驗數字",
+        "新 seed 或新 depth 能交由同儕在乾淨環境獨立重跑",
+        "清楚寫出下一個實驗要驗證的機制與停損撤回條件"
       ],
       "reviewChallenges": [
         {
-          "prompt": "另一位工程師在新環境重跑得到相反結論。",
+          "prompt": "另一位工程師換到新環境重跑，卻得到方向相反的結論。",
           "questions": [
-            "逐步排查資料、設定與實作；寫出需要撤回或縮小的主張。"
+            "依序排查資料切分、超參數設定與實作細節，並寫明哪些主張必須撤回或縮小適用範圍。"
           ],
-          "application": "讓同儕選新條件重跑並留下命令與原始結果，再修訂研究結論。"
+          "application": "請同儕自己挑一組新條件重跑並留下完整指令與原始結果，再根據這些數據修訂研究結論。"
         },
         {
-          "prompt": "研究主管只給下一週的算力，要求決定繼續或停止。",
+          "prompt": "研究主管只再給下一週的算力預算，要求你決定這條線要繼續衝還是喊停。",
           "questions": [
-            "用五分鐘說清最重要的不確定性與資訊價值最高的實驗。"
+            "用五分鐘講清楚目前最大的不確定性在哪裡，以及哪個實驗能換回最高資訊價值。"
           ],
-          "application": "讓另一位研究者評估下一步是否可執行，保留其反例與你修改後的計畫。"
+          "application": "請另一位研究者評估你的下一步計畫到底可不可行，保留他提出的反例與你修正後的實驗設計。"
         }
       ]
     }

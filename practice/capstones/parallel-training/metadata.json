@@ -9,10 +9,10 @@
     "矩陣乘法、反向傳播與 PyTorch 2.0 以上"
   ],
   "outcomes": [
-    "推導並實作tensor parallel通訊的前反向",
-    "驗證不等長microbatch與token權重",
-    "跨rank派送expert tokens並還原結果",
-    "在真實程序故障後恢復相同參數與optimizer"
+    "推導並實作 tensor parallel 在前向與反向傳播的通訊邏輯",
+    "驗證不等長 microbatch 與有效 token 權重的梯度累積",
+    "跨 rank 派送 expert tokens 並依原順序還原結果",
+    "在真實程序故障中斷後恢復一模一樣的參數與 optimizer 狀態"
   ],
   "commands": [
     "Copy-Item starter.py learner.py",
@@ -45,109 +45,109 @@
   "exercises": [
     {
       "id": "tp-backward",
-      "title": "哪個方向需要all-reduce",
-      "prompt": "W1按欄、W2按列切成兩份，各rank算相同loss。column輸入和row輸出各在哪個方向加總？",
-      "hint": "兩份loss是複製；dX則來自不同shard。",
-      "answer": "column輸入前向copy、反向加總dX；row輸出前向加總局部Y，反向把同一份dY傳給各shard。"
+      "title": "哪個方向需要 all-reduce",
+      "prompt": "W1 按欄、W2 按列各切成兩份，兩個 rank 都算出相同的 loss。請問 column 的輸入與 row 的輸出各在哪個方向加總？",
+      "hint": "兩邊的 loss 是複製的；dX 則來自不同的 shard。",
+      "answer": "column 輸入在前向直接複製、反向加總 dX；row 輸出則是在前向把局部 Y 加總，反向再把同一份 dY 傳給各 shard。"
     },
     {
       "id": "microbatch-weight",
-      "title": "2、3、2三個microbatches",
-      "prompt": "七筆資料每筆3個輸出，三批size=[2,3,2]。每批loss的正確分母？",
-      "hint": "累積後要等於完整batch的mean。",
-      "answer": "各批squared-error sum都除以21，再累加梯度。各批mean再平均會使兩筆的小批次單樣本權重偏大。"
+      "title": "2、3、2 三個 microbatches",
+      "prompt": "七筆資料每筆有 3 個輸出，切成 size=[2, 3, 2] 三個 microbatch。每批 loss 的正確分母應該是多少？",
+      "hint": "梯度累加後必須等於完整 batch 的 mean。",
+      "answer": "三批的 squared-error sum 都要除以 21，再把梯度累加起來。如果先各自取 mean 再平均，會讓只有兩筆的小批次獲得過大的單樣本權重。"
     },
     {
       "id": "expert-capacity",
-      "title": "容量是每rank還是每expert",
-      "prompt": "路由[0,1,1,0,0,1]，每expert capacity=2，依全域token順序接收。哪些overflow？",
-      "hint": "同一expert不因資料起點不同就多一份capacity。",
-      "answer": "token0、3送expert0；token1、2送expert1；token4、5 overflow，以residual bypass。"
+      "title": "容量是每 rank 還是每 expert",
+      "prompt": "路由結果為 [0, 1, 1, 0, 0, 1]，每個 expert 的 capacity=2，並依全域 token 順序接收。哪些 token 會 overflow？",
+      "hint": "同一個 expert 不會因為資料起點不同就多出一份 capacity。",
+      "answer": "token 0、3 送進 expert 0；token 1、2 送進 expert 1；token 4、5 則會 overflow，改走 residual bypass。"
     },
     {
       "id": "dp-weight",
       "title": "兩筆與五筆如何同權",
-      "prompt": "兩rank各算local mean，再平均梯度；有效token為2與5，各乘多少？",
-      "hint": "world_size乘local_count除global_count。",
-      "answer": "分別乘4/7和10/7，最後每個token權重都是1/7。"
+      "prompt": "兩個 rank 各自算出 local mean 後再把梯度平均；兩邊的有效 token 數分別是 2 與 5，各自該乘多少？",
+      "hint": "公式為 world_size × local_count / global_count。",
+      "answer": "分別乘上 4/7 與 10/7，這樣算下來每個 token 的權重都是 1/7。"
     },
     {
       "id": "recovery-state",
-      "title": "loss恢復但軌跡不同",
-      "prompt": "續訓載入相同model與step，卻沒載入momentum，結果為何不同？",
-      "hint": "下一次更新同時使用目前gradient與歷史動量。",
-      "answer": "SGD momentum狀態被重設，下一步的更新方向不同。需恢復optimizer、資料位置及決定隨機運算的狀態。"
+      "title": "loss 恢復但軌跡不同",
+      "prompt": "續訓時載入了相同的 model 與 step，卻漏掉 momentum 狀態，為什麼接下來的訓練軌跡會走偏？",
+      "hint": "下一次更新會同時用到目前的 gradient 與歷史動量。",
+      "answer": "因為 SGD 的 momentum 狀態被歸零了，下一步的更新方向自然不同。續訓必須一併恢復 optimizer、資料讀取位置與決定隨機運算的狀態。"
     }
   ],
   "checkpoints": [
     {
       "id": "tensor",
       "title": "對齊切分模型的前反向",
-      "deliverable": "TP數值報告與shape推導",
+      "deliverable": "TP 數值報告與 shape 推導",
       "criteria": [
-        "output、dX、局部dW都對齊完整模型",
-        "至少兩個新seeds",
-        "說明copy與sum兩個autograd primitive"
+        "output、dX 與局部 dW 都對齊完整模型",
+        "至少通過兩組新的 seed 驗證",
+        "能清楚說明 copy 與 sum 兩個 autograd primitive 的角色"
       ],
       "reviewChallenges": [
         {
-          "prompt": "模型寬度無法被 rank 數整除，並且含一個共享權重。",
+          "prompt": "模型寬度無法被 rank 數整除，而且裡面包含一個共享權重。",
           "questions": [
-            "定義切分或 padding 的行為，逐層核對輸出與梯度。"
+            "定義切分或 padding 的行為，並逐層核對輸出與梯度。"
           ]
         },
         {
-          "prompt": "各 rank 使用不同 batch 大小，要求對齊全域平均梯度。",
+          "prompt": "各 rank 使用不同的 batch 大小，但要求對齊全域平均梯度。",
           "questions": [
-            "應用樣本數還是 rank 數加權？用兩個小 batch 直接計算。"
+            "這時應該用樣本數還是 rank 數加權？拿兩個小 batch 直接算一遍驗證。"
           ]
         }
       ]
     },
     {
       "id": "pipeline",
-      "title": "完成不等長microbatch管線",
-      "deliverable": "PP報告與訊息時間線",
+      "title": "完成不等長 microbatch 管線",
+      "deliverable": "PP 報告與訊息時間線",
       "criteria": [
-        "真正跨程序傳activation和gradient",
-        "2/3/2微批次梯度等於全batch",
-        "分析bubble與最慢stage"
+        "實際跨程序傳送 activation 與 gradient",
+        "2／3／2 微批次累加後的梯度等於全 batch",
+        "分析 pipeline bubble 與最慢 stage 的成因"
       ],
       "reviewChallenges": [
         {
-          "prompt": "最後一個 microbatch 只有一筆，其他都是四筆。",
+          "prompt": "最後一個 microbatch 只有一筆資料，其餘都是四筆。",
           "questions": [
-            "核對累積梯度的權重，追蹤每個 stage 的空閒時間。"
+            "核對累積梯度的權重，並追蹤每個 stage 的空閒等待時間。"
           ]
         },
         {
-          "prompt": "某一個 stage 的計算時間變為原本三倍。",
+          "prompt": "其中一個 stage 的計算時間突然變成原本的三倍。",
           "questions": [
-            "比較重新切層、增加 microbatch 與重算，指出記憶體代價。"
+            "比較重新切層、增加 microbatch 數與重算三種對策，並指出各自增加的記憶體代價。"
           ]
         }
       ]
     },
     {
       "id": "experts",
-      "title": "完成expert dispatch和combine",
-      "deliverable": "EP容量與回傳順序案例",
+      "title": "完成 expert dispatch 和 combine",
+      "deliverable": "EP 容量與回傳順序案例",
       "criteria": [
-        "跨rank實際傳送activation、dY與dX",
-        "output、input gradient、各expert dW及optimizer更新對齊完整模型",
-        "不同owners與capacity下overflow residual正確"
+        "實際跨 rank 傳送 activation、dY 與 dX",
+        "output、input gradient、各 expert dW 與 optimizer 更新都對齊完整模型",
+        "在不同 owners 與 capacity 設定下，overflow residual 都能正確運作"
       ],
       "reviewChallenges": [
         {
-          "prompt": "七成 token 被路由到同一個 expert。",
+          "prompt": "有七成的 token 全被路由到同一個 expert。",
           "questions": [
-            "報告負載、丟棄或重路由政策，並確認 combine 還原原順序。"
+            "報告負載狀況以及丟棄或重路由策略，並確認 combine 後能還原原本的 token 順序。"
           ]
         },
         {
-          "prompt": "兩個 expert 的 top-k 分數平手，某 rank 沒有收到 token。",
+          "prompt": "兩個 expert 的 top-k 分數平手，導致某個 rank 完全沒收到 token。",
           "questions": [
-            "你採什麼穩定規則？空分片的前反向與 collective 如何結束？"
+            "你會採用什麼穩定規則？空分片的前反向運算與 collective 通訊要怎麼正常結束？"
           ]
         }
       ]
@@ -155,23 +155,23 @@
     {
       "id": "topology",
       "title": "選擇並量測訓練拓樸",
-      "deliverable": "記憶體/通訊推導與多主機執行紀錄",
+      "deliverable": "記憶體／通訊推導與多主機執行紀錄",
       "criteria": [
-        "列明DP/TP/PP群組與有效token分母",
-        "比較頻寬和延遲主導的案例",
-        "報告實際hostname、rank與backend"
+        "列明 DP／TP／PP 群組配置與有效 token 分母",
+        "比較頻寬主導與延遲主導的通訊案例",
+        "報告中附上實際的 hostname、rank 與通訊 backend"
       ],
       "reviewChallenges": [
         {
-          "prompt": "把一組 GPU 搬到跨主機慢連線，總 GPU 數維持不變。",
+          "prompt": "總 GPU 數不變，但把其中一組 GPU 搬到跨主機的慢速連線上。",
           "questions": [
-            "哪種平行方式最受影響？用通訊量與實測解釋拓撲選擇。"
+            "哪一種平行切分最先受到衝擊？用通訊量與實測數據解釋你的拓樸選擇。"
           ]
         },
         {
-          "prompt": "量測發現 all-reduce 與計算重疊不如預期。",
+          "prompt": "量測發現 all-reduce 與計算的重疊程度不如預期。",
           "questions": [
-            "先提出可被 trace 推翻的假說，避免只看平均 GPU 利用率。"
+            "先提出一個能被 trace 推翻的假說，別只看平均 GPU 利用率下結論。"
           ]
         }
       ]
@@ -179,23 +179,23 @@
     {
       "id": "recovery",
       "title": "故障後恢復同一條訓練軌跡",
-      "deliverable": "故障退出、checkpoint與resumed report",
+      "deliverable": "故障退出、checkpoint 與 resumed report",
       "criteria": [
-        "使用learner進行真實rank故障與恢復",
-        "參數與momentum對齊連續訓練及獨立full-batch optimizer",
-        "錯token_weight明確失敗，說明資料位置和分片ownership"
+        "使用 learner 完成真實的 rank 故障與恢復流程",
+        "參數與 momentum 對齊連續訓練以及獨立的 full-batch optimizer",
+        "故意給錯 token_weight 時能明確失敗，並說明資料位置與分片 ownership"
       ],
       "reviewChallenges": [
         {
-          "prompt": "在 optimizer 更新後、checkpoint 完成前中止一個 rank。",
+          "prompt": "在 optimizer 完成更新後、checkpoint 還沒寫完之前中止一個 rank。",
           "questions": [
-            "定義各 rank 恢復到哪一步，對照連續訓練的參數與資料位置。"
+            "定義各 rank 該恢復到哪一步，並對照連續訓練的參數與資料位置。"
           ]
         },
         {
-          "prompt": "恢復時 world size 改變，但要求保留訓練樣本語義。",
+          "prompt": "恢復續訓時 world size 改變了，但仍要求保留原本的訓練樣本語義。",
           "questions": [
-            "哪些狀態可重新切分？哪些隨機性與順序必須明確處理？"
+            "哪些狀態可以直接重新切分？哪些隨機性與資料順序必須明確處理？"
           ]
         }
       ]

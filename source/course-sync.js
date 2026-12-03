@@ -49,7 +49,7 @@
         }
         await remember(handle);
         const latest=window.CourseTraining.mergeBundle(window.CourseTraining.buildBundle(),saved);
-        const message=sameWork(saved,latest)?'已同步到 '+handle.name+'。':'同步期間的新修改已保留在本機；再按一次「同步進度」即可寫入檔案。';
+        const message=sameWork(saved,latest)?'已同步到 '+handle.name+'。':'同步期間有新的修改，目前已先留在本機；再按一次「同步進度」就能寫入檔案。';
         say(message);
         if(raw.trim()) {try{sessionStorage.setItem(course+'-sync-notice',message);}catch(_){}window.CourseTraining.applyBundle(latest);}
       } catch(error){if(error.name!=='AbortError')say('同步未完成：'+error.message);}
@@ -58,7 +58,7 @@
     add('建立同步檔',async()=>{try{await sync(await showSaveFilePicker({suggestedName:course+'-learning-progress.json',types}));}catch(error){if(error.name!=='AbortError')say(error.message);}});
     add('選擇同步檔',async()=>{try{const [picked]=await showOpenFilePicker({types,multiple:false});await sync(picked);}catch(error){if(error.name!=='AbortError')say(error.message);}});
     const again=add('同步進度',()=>sync());again.disabled=true;
-    const explanation=document.createElement('p');explanation.textContent='也可以把同步檔放進常用的雲端資料夾；換裝置後選同一份檔案，再按「同步進度」。';
+    const explanation=document.createElement('p');explanation.textContent='你也可以把同步檔放在常用的雲端資料夾裡；換台裝置時挑同一份檔案，再按一次「同步進度」就能接上。';
     controls.append(explanation,actions);
     remember().then(saved=>{if(saved){handle=saved;again.disabled=false;if(!status.textContent)say('同步檔：'+saved.name);}});
   }
