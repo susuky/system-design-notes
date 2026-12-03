@@ -1,3 +1,4 @@
+// This HTML-only fixture serves the complete single-file edition.
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
@@ -5,11 +6,11 @@ const root=path.resolve(__dirname,'..'),data=require('../source/practice-data.js
 const core=require('../source/training-core.js');
 const shots=process.env.COURSE_TEST_ARTIFACT_DIR||path.join(root,'docs','review','upgrade-20261202');fs.mkdirSync(shots,{recursive:true});
 (async()=>{
- const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(fs.readFileSync(path.join(root,'index.html')));});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(fs.readFileSync(path.join(root,'offline.html')));});await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const url='http://127.0.0.1:'+server.address().port+'/index.html';
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
  const context=await browser.newContext({viewport:{width:1280,height:900},acceptDownloads:true});
- await context.route('**/index.html*',r=>r.fulfill({status:200,contentType:'text/html; charset=utf-8',body:fs.readFileSync(path.join(root,'index.html'))}));
+ await context.route('**/index.html*',r=>r.fulfill({status:200,contentType:'text/html; charset=utf-8',body:fs.readFileSync(path.join(root,'offline.html'))}));
  const page=await context.newPage(),errors=[],checks=[];page.on('pageerror',e=>errors.push(String(e)));
  const check=async(name,run)=>{await run();checks.push(name);console.log('PASS '+name);};
  const snapshot=()=>page.evaluate(()=>CourseTraining.snapshot());
@@ -29,7 +30,11 @@ const shots=process.env.COURSE_TEST_ARTIFACT_DIR||path.join(root,'docs','review'
  };
  try {
  await page.goto(url);await page.waitForFunction(()=>!!window.CourseTraining);
- await check('first visit opens one learning plan and a visible primary action',async()=>{
+ await check('reading home leads to Today and its visible primary action',async()=>{
+   assert(await page.locator('#course-home').isVisible());
+   assert(await page.locator('[data-home-overview]').first().isVisible());
+   await page.locator('#sidebar a[href="#learning-hub"]').click();
+   await page.locator('#learning-today').waitFor({state:'visible'});
    assert(await page.locator('#learning-today').isVisible());assert(await page.locator('[data-home-overview]').first().isHidden());
    const box=await page.locator('#training-start').boundingBox();assert(box&&box.y+box.height<900);await capture('today-desktop');
  });
@@ -101,11 +106,16 @@ const shots=process.env.COURSE_TEST_ARTIFACT_DIR||path.join(root,'docs','review'
    const s=await page.evaluate(()=>CourseReaderState.snapshot());assert(s.unitRead[first].done);assert.deepEqual(errors,[]);
  });
  const recommendation=page.locator('#training-recommendation a').first();
+ const openRecommendation=async()=>{
+   const options=page.locator('.training-personalize');
+   if(!await options.evaluate(el=>el.open))await options.locator('summary').click();
+   await recommendation.waitFor({state:'visible'});
+ };
  const tracked=meta.flatMap(c=>c.topics.map(t=>({...t,chapter:c.id,questions:data.questions.filter(q=>q.lesson===t.id&&core.matchesTrack(q,course,'ai'))}))).filter(t=>t.questions.length);
  const fresh=()=>{const s=core.initial(course);s.settings.track='ai';return s;};
  const loadTraining=async s=>{
    await page.evaluate(s=>localStorage.setItem(CoursePractice.course+'-training-v1',JSON.stringify(s)),s);
-   await page.reload();await page.waitForFunction(()=>!!window.CourseTraining);await go('learning-hub');await recommendation.waitFor({state:'visible'});
+   await page.reload();await page.waitForFunction(()=>!!window.CourseTraining);await go('learning-hub');await openRecommendation();
  };
  const submitCorrect=async q=>{
    if(q.type==='choice')await page.locator('.practice-form input[name="answer"][value="'+q.answer+'"]').check();
@@ -127,7 +137,7 @@ const shots=process.env.COURSE_TEST_ARTIFACT_DIR||path.join(root,'docs','review'
    assert.equal(tracked[0].chapter,course==='dsa'?'chapter-03':'chapter-17');
    assert.equal(await recommendation.getAttribute('href'),'#'+tracked[0].id);
    assert.equal(await page.locator('#training-recommendation strong').innerText(),tracked[0].text);
-   await page.reload();await recommendation.waitFor({state:'visible'});
+   await page.reload();await openRecommendation();
    assert.equal(await page.locator('#training-track').inputValue(),'ai');assert.equal(await recommendation.getAttribute('href'),'#'+tracked[0].id);
  });
  await check('independently answering all recommended lesson questions advances to the next lesson',async()=>{
@@ -187,7 +197,7 @@ const shots=process.env.COURSE_TEST_ARTIFACT_DIR||path.join(root,'docs','review'
    assert.deepEqual(errors,[]);
  });
  const readerContext=await browser.newContext({viewport:{width:1280,height:900}});
- await readerContext.route('**/index.html*',r=>r.fulfill({status:200,contentType:'text/html; charset=utf-8',body:fs.readFileSync(path.join(root,'index.html'))}));
+ await readerContext.route('**/index.html*',r=>r.fulfill({status:200,contentType:'text/html; charset=utf-8',body:fs.readFileSync(path.join(root,'offline.html'))}));
  const readerA=await readerContext.newPage(),readerB=await readerContext.newPage();
  const readerKey=course==='dsa'?'dsa-course-state-v1':'system-design-textbook-v1';
  const unitA=meta[0].topics[0].id,unitB=meta[1].topics[0].id,chapterA=meta[0].id,chapterB=meta[1].id;

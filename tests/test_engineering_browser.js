@@ -16,7 +16,9 @@ async function download(page,action,filename){const event=page.waitForEvent('dow
   const context=await browser.newContext({viewport:{width,height:900},offline:true,acceptDownloads:true}),page=await context.newPage(),errors=[],requests=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
   await page.goto(base);await wait(page);
-  await page.locator('.training-nav a[href="#engineering-path"]').click();
+  assert(await page.locator('#course-home').isVisible());
+  await page.locator('.chapter-directory a[href="#practice-library"]').click();
+  await page.locator('.practice-catalogue a[href="#engineering-path"]').click();
   await page.locator('#engineering-path-content .eng-project').first().waitFor({state:'visible'});
   const modules=await page.evaluate(()=>window.EngineeringData.modules.map(m=>({id:m.id,title:m.title,checkpoints:m.checkpoints,exercises:m.exercises,interview:!!m.interview})));
   assert.deepEqual(modules.map(m=>m.id).sort(),expectedModules);
@@ -24,7 +26,7 @@ async function download(page,action,filename){const event=page.waitForEvent('dow
   for(const m of modules){
    await page.locator('[data-eng-project="'+m.id+'"]').click();
    assert.equal(await page.evaluate(()=>window.EngineeringPath.snapshot().selected),m.id);
-   assert.equal(await page.locator('.training-nav a[href="#engineering-path"]').getAttribute('aria-current'),'page');
+   assert.equal(await page.locator('.training-nav a[href="#practice-library"]').getAttribute('aria-current'),'page');
    assert(await page.locator('#engineering-path-content .eng-lesson').textContent());
    assert(!(/undefined|\[object Object\]/.test(await page.locator('#engineering-path-content').innerText())));
    await fits(page,m.id+' lesson');
@@ -38,7 +40,7 @@ async function download(page,action,filename){const event=page.waitForEvent('dow
   await page.locator('#search-results a').filter({hasText:first.title}).first().click();
   await page.locator('#engineering-path-content').waitFor({state:'visible'});
   assert.equal(await page.locator('#reader').isVisible(),false);
-  assert.equal(await page.locator('.training-nav a[href="#engineering-path"]').getAttribute('aria-current'),'page');
+  assert.equal(await page.locator('.training-nav a[href="#practice-library"]').getAttribute('aria-current'),'page');
   await page.locator('[data-eng-tab="build"]').click();
   const c=first.checkpoints[0],section=page.locator('[data-eng-checkpoint="'+c.id+'"]');await opened(section);
   await section.getByRole('button',{name:'完成自查',exact:true}).click();
@@ -83,7 +85,8 @@ async function download(page,action,filename){const event=page.waitForEvent('dow
   await fresh.waitForFunction(([id,cp])=>window.EngineeringPath.snapshot().projects[id]?.checkpoints[cp]?.artifact.includes('版本 B'),[first.id,c.id]);
   assert.equal(await fresh.evaluate(()=>window.EngineeringPath.summary().reviewed),0);await freshContext.close();groups++;
   // Reference viewing, a clean new round, timer, and reload all preserve their meaning.
-  await page.locator('.training-nav a[href="#engineering-path"]').click();
+  await page.locator('.training-nav a[href="#practice-library"]').click();
+  await page.locator('.practice-catalogue a[href="#engineering-path"]').click();
   await page.locator('[data-eng-project="career"]').click();await page.locator('[data-eng-tab="practice"]').click();
   const e=modules.find(m=>m.id==='career').exercises[0],exercise=page.locator('[data-eng-exercise="'+e.id+'"]');
   await exercise.getByRole('button',{name:'對照推導',exact:true}).click();assert.equal(await exercise.locator('.eng-answer').isVisible(),false);

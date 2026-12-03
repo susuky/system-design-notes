@@ -1,3 +1,4 @@
+// This HTML-only fixture serves the complete single-file edition.
 'use strict';
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -5,7 +6,7 @@ const path=require('node:path');
 const root=path.resolve(__dirname,'..');
 const recall=require('../source/recall-practice.js');
 const data=require('../source/practice-data.js');
-const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const html=fs.readFileSync(path.join(root,'offline.html'),'utf8');
 const meta=JSON.parse(html.match(/<script id="course-meta" type="application\/json">([\s\S]*?)<\/script>/)[1]);
 const tasks=recall.catalogue(data,meta);
 assert.equal(tasks.length,meta.reduce((n,c)=>n+c.topics.length,0));

@@ -42,13 +42,14 @@ async function run(){
  pass('Standalone home, chapter and unit inventory');
  await go('course-home');
  if(kind==='sd'){
-  await page.locator('.hero-actions a[href="#system-labs"]').click();
+  await page.locator('.chapter-directory a[href="#practice-library"]').click();
+  await page.locator('.practice-catalogue a[href="#system-labs"]').click();
   await page.waitForURL(/#system-labs$/);
   await waitUnit('sim-sd-routing');
   assert.ok(await page.locator('#sim-sd-routing').isVisible());
   await go('course-home');
  }
- await page.locator('.hero-actions').getByRole('link',{name:'系統設計基礎'}).click();
+ await page.locator('.chapter-map a[href="#chapter-01"]').click();
  await page.waitForURL(/#chapter-01$/);await waitUnit(topics[0].id);
  assert.deepEqual(await visibleUnits(),[topics[0].id]);
  await page.locator('#next-chapter').click();await page.waitForURL(new RegExp('#'+topics[1].id+'$'));await waitUnit(topics[1].id);

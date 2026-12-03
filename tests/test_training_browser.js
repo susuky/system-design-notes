@@ -15,7 +15,7 @@ fs.mkdirSync(shots,{recursive:true});
  let server;
  if(!url){
   server=http.createServer((req,res)=>{
-   if(req.url.split('?')[0]==='/index.html'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(fs.readFileSync(path.join(root,'index.html')));}
+   if(req.url.split('?')[0]==='/index.html'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(fs.readFileSync(path.join(root,'offline.html')));}
    else{res.writeHead(404);res.end();}
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -24,8 +24,8 @@ fs.mkdirSync(shots,{recursive:true});
  const origin=new URL(url).origin;
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
  const context=await browser.newContext({viewport:{width:1280,height:900},acceptDownloads:true});
- // Serve the built artifact directly so host traffic filters cannot inject HTML into the fixture.
- await context.route('**/index.html',route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:fs.readFileSync(path.join(root,'index.html'))}));
+ // Serve the complete single-file edition on an isolated origin for durable storage tests.
+ await context.route('**/index.html',route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:fs.readFileSync(path.join(root,'offline.html'))}));
  const page=await context.newPage(),errors=[],requests=[],checks=[];
  page.on('pageerror',e=>errors.push(String(e)));
  page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+'/'))requests.push(r.url());});
@@ -42,7 +42,11 @@ fs.mkdirSync(shots,{recursive:true});
  }
  try{
  await page.goto(url); await page.waitForFunction(()=>!!window.CourseTraining);
- await check('first visit has a direct training entry and empty-state metrics',async()=>{
+ await check('reading home opens Today through the visible sidebar and shows empty-state metrics',async()=>{
+  assert.equal(await page.locator('#course-home').isVisible(),true);
+  assert.equal(await page.locator('#learning-hub').isVisible(),false);
+  await page.locator('#sidebar a[href="#learning-hub"]').click();
+  await page.locator('#learning-today').waitFor({state:'visible'});
   assert.equal(await page.locator('#learning-hub').isVisible(),true);
   assert.equal(await page.locator('#training-start').innerText(),'開始今天的訓練');
   assert.equal(await page.locator('#engineering-workshop').isVisible(),false);
@@ -155,15 +159,16 @@ fs.mkdirSync(shots,{recursive:true});
   assert.equal(await page.getByRole('button',{name:'選其他練習',exact:true}).isVisible(),true);
  });
  await check('training navigation highlights its page and the sidebar keeps its learning parent',async()=>{
-  await page.locator('.training-nav a[href="#engineering-workshop"]').click();
+  await page.locator('.training-nav a[href="#practice-library"]').click();
+  await page.locator('.practice-catalogue a[href="#engineering-workshop"]').click();
   await page.locator('#engineering-workshop').waitFor({state:'visible'});
-  assert.equal(await page.locator('.training-nav a[href="#engineering-workshop"]').getAttribute('aria-current'),'page');
-  assert.equal(await page.locator('#sidebar a[href="#learning-hub"]').getAttribute('aria-current'),'page');
+  assert.equal(await page.locator('.training-nav a[href="#practice-library"]').getAttribute('aria-current'),'page');
+  assert.equal(await page.locator('#sidebar a[href="#practice-library"]').getAttribute('aria-current'),'page');
   await page.locator('#sidebar a[href="#learning-hub"]').click();
   await page.locator('#learning-today').waitFor({state:'visible'});
   assert.equal(await page.locator('#sidebar a[href="#learning-hub"]').getAttribute('aria-current'),'page');
   assert.equal(await page.locator('.training-nav a[href="#learning-hub"]').getAttribute('aria-current'),'page');
-  assert.equal(await page.locator('.training-nav a[href="#engineering-workshop"]').getAttribute('aria-current'),null);
+  assert.equal(await page.locator('.training-nav a[href="#practice-library"]').getAttribute('aria-current'),null);
   await page.locator('#sidebar a[href="#course-home"]').click();
   await page.locator('#sidebar a[href="#course-home"][aria-current="page"]').waitFor({state:'attached'});
   assert.equal(await page.locator('#sidebar a[href="#course-home"]').getAttribute('aria-current'),'page');
@@ -275,7 +280,7 @@ fs.mkdirSync(shots,{recursive:true});
  });
  await check('blocked browser storage keeps the notebook usable with honest status',async()=>{
   const blocked=await browser.newContext({viewport:{width:390,height:844}});
-  await blocked.route('**/index.html',route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:fs.readFileSync(path.join(root,'index.html'))}));
+  await blocked.route('**/index.html',route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:fs.readFileSync(path.join(root,'offline.html'))}));
   await blocked.addInitScript(()=>{Storage.prototype.setItem=function(){throw new DOMException('Full','QuotaExceededError');};});
   const p=await blocked.newPage();p.on('pageerror',e=>errors.push(String(e)));
   await p.goto(url+'#'+data.questions[0].lesson);await p.waitForFunction(()=>!!window.CourseTraining);

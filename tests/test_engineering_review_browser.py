@@ -35,6 +35,8 @@ def main():
             portable = temp / (root.name + '-source')
             (portable / 'docs').mkdir(parents=True)
             shutil.copyfile(root / 'index.html', portable / 'index.html')
+            shutil.copytree(root / 'assets', portable / 'assets')
+            shutil.copytree(root / 'downloads', portable / 'downloads')
             shutil.copyfile(root / 'docs' / 'career-specializations.html',
                             portable / 'docs' / 'career-specializations.html')
             guide_markdown = (root / 'docs' / 'career-specializations.md').read_text(encoding='utf-8')

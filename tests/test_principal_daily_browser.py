@@ -20,7 +20,10 @@ def main():
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(url)
-            page.locator(".training-nav a[href='#learning-hub']").click()
+            expect(page.locator("#course-home")).to_be_visible()
+            if page.locator("#menu-button").is_visible():
+                page.locator("#menu-button").click()
+            page.locator("#sidebar a[href='#learning-hub']").click()
             page.locator("#training-start").click()
             page.locator(".practice-form").wait_for()
             assert not errors, errors

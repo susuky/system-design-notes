@@ -19,6 +19,16 @@ try {
     const course=await page.locator('body').getAttribute('data-course');
     const capture=async step=>{if(artifactDir)await page.screenshot({path:path.join(artifactDir,course+'-'+width+'-'+theme+'-'+step+'.jpg'),quality:85})};
     const fits=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal page overflow');
+    assert.equal(await page.locator('#course-home').isVisible(),true,'first visit opens reading');
+    const reading=page.locator('#resume-link'),readingBox=await reading.boundingBox();
+    assert(readingBox&&readingBox.y>=64&&readingBox.y+readingBox.height<=height,'reading action fits the first viewport');
+    assert(readingBox.height>=44,'reading touch target');
+    const readingColors=await reading.evaluate(el=>({foreground:getComputedStyle(el).color,background:getComputedStyle(el).backgroundColor}));
+    assert(contrast(readingColors.foreground,readingColors.background)>=4.5,'reading action text contrast');
+    await fits();await capture('home');
+    if(await page.locator('#menu-button').isVisible())await page.locator('#menu-button').click();
+    await page.locator('#sidebar a[href="#learning-hub"]').click();
+    await page.locator('#learning-today').waitFor({state:'visible'});
     const start=page.locator('#training-start'),startBox=await start.boundingBox();
     assert(startBox.y>=64&&startBox.y+startBox.height<=height,'daily action must fit the first viewport');
     assert(startBox.height>=44,'daily touch target');
@@ -36,7 +46,8 @@ try {
     await page.locator('#practice-pause').click();
     await page.locator('.training-nav a[href="#learning-path"]').click();
     await page.locator('#learning-path').waitFor({state:'visible'});
-    await page.locator('.training-nav a[href="#engineering-path"]').click();
+    await page.locator('.training-nav a[href="#practice-library"]').click();
+    await page.locator('.practice-catalogue a[href="#engineering-path"]').click();
     await page.locator('#engineering-path').waitFor({state:'visible'});
     assert(await page.locator('#engineering-path .eng-project').count()>=3,'engineering projects remain discoverable');
     await page.locator('.training-nav a[href="#learning-hub"]').click();
@@ -44,10 +55,6 @@ try {
     await page.locator('.brand').click();
     await page.locator('.course-overview').waitFor({state:'visible'});
     assert.equal(await page.locator('#learning-hub').isVisible(),false,'course map must lead directly to chapters');
-    if(course==='sd'){
-      const color=await page.locator('.hero-labs').evaluate(el=>getComputedStyle(el).color);
-      assert(contrast(color,'rgb(16,36,43)')>=4.5&&contrast(color,'rgb(32,71,74)')>=4.5,'lab link contrast on both gradient stops');
-    }
     assert(await page.locator('.chapter-map .map-content').evaluateAll(cards=>cards.every(card=>{const title=card.querySelector('strong').getBoundingClientRect(),summary=card.querySelector('.map-summary')?.getBoundingClientRect();return !title.width||!summary||summary.top>=title.bottom-1;})),'chapter descriptions must sit below their titles');
     await fits();await capture('map');
     const firstId=await page.evaluate(()=>JSON.parse(document.getElementById('course-meta').textContent)[0].topics[0].id);

@@ -5,7 +5,7 @@ const {chromium}=require('playwright');
 const root=process.env.COURSE_ROOT?path.resolve(process.env.COURSE_ROOT):path.resolve(__dirname,'..');
 const course=require(path.join(root,'source','practice-data.js')).course;
 const key=course+'-engineering-path-v1';
-let html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+let html=fs.readFileSync(path.join(root,'offline.html'),'utf8');
 if(process.env.ENGINEERING_CANDIDATE){
   const original=fs.readFileSync(path.join(root,'source','engineering-path.js'),'utf8');
   assert(html.includes(original),'the built page contains its source module');
@@ -18,7 +18,7 @@ async function openCheckpoint(input){
 }
 
 (async()=>{
-  // The actual built page is served on one private loopback origin so the two
+  // The actual single-file edition is served on one private loopback origin so the two
   // tabs share browser storage. No product file is changed by this test.
   const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html;charset=utf-8');res.end(html);});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -55,7 +55,8 @@ async function openCheckpoint(input){
     const url='http://127.0.0.1:'+server.address().port+'/index.html';
     for(const page of [a,b]){
       await page.goto(url);await ready(page);
-      await page.locator('.training-nav a[href="#engineering-path"]').click();
+      await page.locator('.chapter-directory a[href="#practice-library"]').click();
+      await page.locator('.practice-catalogue a[href="#engineering-path"]').click();
       await page.locator('[data-eng-tab="build"]').click();
     }
     const ids=await a.evaluate(()=>({

@@ -1,3 +1,4 @@
+// This HTML-only fixture serves the complete single-file edition.
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
@@ -5,7 +6,7 @@ const root=path.resolve(__dirname,'..'),data=require('../source/practice-data.js
 const shots=process.env.COURSE_TEST_ARTIFACT_DIR||path.resolve(root,'..','.audit-evidence-3db55f46','upgrade');
 fs.mkdirSync(shots,{recursive:true});
 (async()=>{
- const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html;charset=utf-8');res.end(fs.readFileSync(path.join(root,'index.html')));});
+ const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html;charset=utf-8');res.end(fs.readFileSync(path.join(root,'offline.html')));});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const url='http://127.0.0.1:'+server.address().port+'/index.html';
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
@@ -22,7 +23,11 @@ fs.mkdirSync(shots,{recursive:true});
   try{
    await page.goto(url);await page.waitForFunction(()=>!!window.CourseTraining);
    const tasks=await page.evaluate(()=>LearningPath.catalogue());
-   await check(width+' daily action opens its exact suggested work',async()=>{
+   await check(width+' daily alternative opens its exact suggested work',async()=>{
+    assert(await page.locator('#course-home').isVisible());
+    if(await page.locator('#menu-button').isVisible())await page.locator('#menu-button').click();
+    await page.locator('#sidebar a[href="#learning-hub"]').click();
+    await page.locator('.training-alternative summary').click();
     const action=page.locator('.training-workshop-link'),id=await action.getAttribute('data-work-id');assert(tasks.some(task=>task.id===id));
     await action.click();await page.locator(course==='dsa'?'.arena-select':'#ds-scenario').waitFor({state:'visible'});
     assert.equal(await selected(),course==='dsa'?id:id.replace(/^design-/,''));await noOverflow();
