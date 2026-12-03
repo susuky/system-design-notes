@@ -1,3 +1,4 @@
+// The HTML-only cross-course fixture serves each complete single-file edition.
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
@@ -5,7 +6,7 @@ const root=path.resolve(__dirname,'..'),parent=path.dirname(root),course=require
 const output=process.env.COURSE_TEST_ARTIFACT_DIR||path.join(require('node:os').tmpdir(),'course-advanced-curriculum');fs.mkdirSync(output,{recursive:true});
 const expected=course==='dsa'?['capstone-autograd-engine']:['capstone-principal-leadership','capstone-principal-strategy','capstone-inference-engine','capstone-parallel-training','capstone-research-reproduction','capstone-post-training'];
 (async()=>{
- const server=http.createServer((req,res)=>{const file=path.join(parent,decodeURIComponent(new URL(req.url,'http://localhost').pathname));try{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(fs.readFileSync(file));}catch(e){res.statusCode=404;res.end('Missing course');}});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const server=http.createServer((req,res)=>{let file=path.join(parent,decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(path.basename(file)==='index.html')file=path.join(path.dirname(file),'offline.html');try{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(fs.readFileSync(file));}catch(e){res.statusCode=404;res.end('Missing course');}});await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
  const context=await browser.newContext({acceptDownloads:true}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
  const url='http://127.0.0.1:'+server.address().port+'/'+path.basename(root)+'/index.html';let checks=0;

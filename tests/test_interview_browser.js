@@ -81,6 +81,8 @@ fs.mkdirSync(shots,{recursive:true});
     localStorage.setItem(window.EngineeringPath.storageKey,JSON.stringify(s));
    },research.id);
    await page.goto(base+'#learning-hub');await page.waitForFunction(()=>!!window.EngineeringPath);
+   await page.locator('.training-nav a[href="#practice-library"]').click();
+   await page.locator('.practice-recommendations > summary').click();
    const rec=page.locator('#training-growth').getByRole('link',{name:'開始回顧',exact:true});
    await rec.click();await question().waitFor();assert.equal(await question().inputValue(),research.id);
    groups++;

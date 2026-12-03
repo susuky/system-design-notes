@@ -38,7 +38,7 @@ function changeWorkshopText(value, text) {
     // Read the built artifact directly; local traffic filters must not change the fixture.
     await context.route('**/index.html', route => route.fulfill({
       status:200, contentType:'text/html; charset=utf-8',
-      body:fs.readFileSync(path.join(root, 'index.html'))
+      body:fs.readFileSync(path.join(root, 'offline.html'))
     }));
     return context;
   }

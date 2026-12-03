@@ -85,7 +85,7 @@ def main():
           localStorage.setItem(CoursePractice.course+'-training-v1',JSON.stringify(s));
         }""")
         page.reload()
-        expect(page.locator("#training-plan-title")).to_have_text("把上次學的，再解一次")
+        expect(page.locator("#training-plan-title")).to_have_text("把上次學過的觀念再解一次")
         page.locator("#training-start").click()
         expect(page.locator(".practice-form")).to_be_visible()
         assert page.evaluate("CourseTraining.snapshot().session.ids[0] === CoursePractice.questions[0].id")
@@ -102,7 +102,7 @@ def main():
           localStorage.setItem(CoursePractice.course+'-training-v1',JSON.stringify(s));
         }""")
         page.reload()
-        expect(page.locator("#training-plan-title")).to_have_text("接著完成這一組")
+        expect(page.locator("#training-plan-title")).to_have_text("繼續完成這一組")
         page.locator("#training-start").click()
         expect(page.locator(".practice-form")).to_be_visible()
         assert page.evaluate("CourseTraining.snapshot().session.draft.response") == "17"
