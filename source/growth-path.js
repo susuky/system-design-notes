@@ -155,6 +155,12 @@ function mountApp(win,data){
   for(const b of [...(bundles()[courseId]||[])].sort((a,b)=>Date.parse(b.exportedAt)-Date.parse(a.exportedAt)))if(Array.isArray(b.inventory?.[project]))return b.inventory[project];
   return data.projectSteps?.[courseId]?.[project]||[];
  }
+ function stageEvidence(){
+  const all=bundles(),reports={};
+  for(const c of ['dsa','sd'])reports[c]=unique((all[c]||[]).flatMap(b=>b.storage?.[c+'-growth-path-v1']?.reports||[]));
+  return win.TrainingEvidence.stageEvidence(state,data,t=>projectState(t.course,t.project).checkpoints[t.step],checkpointStatus,reports);
+ }
+ function stageBrief(){return win.TrainingEvidence.brief(state,data,stageEvidence());}
  function taskStatus(t){const p=projectState(t.course,t.project);return t.step?checkpointStatus(p.checkpoints[t.step]):projectStatus(p.checkpoints,stepsFor(t.course,t.project).map(c=>c.id));}
  function projectLink(t){const base=t.course===course?'':t.course==='dsa'?'../data-structures-algorithms-notes/index.html':'../system-design-notes/index.html';const params=new URLSearchParams({project:t.project,projectTab:'learn'});if(t.step){params.set('projectTab','build');params.set('projectStep',t.step);}if(t.course!==course&&state.goalAt){params.set('goalRole',state.role);params.set('goalLevel',String(state.level));params.set('goalAt',String(state.goalAt));}const a=link(t.label,base+'?'+params+'#engineering-path');if(t.course===course)a.onclick=e=>{e.preventDefault();win.EngineeringPath.open(t.project,t.step?'build':'learn',t.step);};return a;}
  function openPassport(){const focus=()=>{const target=doc.getElementById('growth-passport');if(target){target.tabIndex=-1;target.scrollIntoView({block:'start'});target.focus({preventScroll:true});}};if(win.location.hash==='#learning-progress'){win.CourseTraining.route(doc.getElementById('learning-progress'),null);win.requestAnimationFrame(focus);}else{win.addEventListener('hashchange',()=>win.requestAnimationFrame(focus),{once:true});win.location.hash='learning-progress';}}
@@ -168,9 +174,14 @@ function mountApp(win,data){
   role.onchange=update;level.onchange=update;selectors.append(label('工程方向',role),label('練習階段',level));box.append(selectors);
   const stage=data.stages(state.role)[state.level];box.append(el('h4',stage.title),el('p',stage.focus+'。'+stage.scope));
   const list=el('ol',null,'growth-tasks');for(const t of stage.tasks){const li=el('li'),status=taskStatus(t);li.append(projectLink(t),el('span',(t.course==='dsa'?'演算法':'系統設計')+' · '+status.label,'training-small'));list.append(li);}box.append(list);
-  const criteria=el('details'),summary=el('summary','交付與評審標準'),ul=el('ul');stage.criteria.forEach(s=>ul.append(el('li',s)));criteria.append(summary,ul);box.append(criteria);
+  const evidence=stageEvidence(),criteria=el('details'),summary=el('summary','階段驗收 · '+evidence.reviewed+' / '+evidence.total+' 份作品'),ul=el('ul');
+  criteria.dataset.stageEvidence='true';
+  const verdict=el('p',evidence.ready?'本階段成果已齊備':'已交付 '+evidence.submitted+' 份，'+evidence.reviewed+' 份通過評審。');verdict.dataset.stageReady=String(evidence.ready);criteria.append(summary,verdict);
+  stage.criteria.forEach(s=>ul.append(el('li',s)));criteria.append(ul);
+  if(evidence.tests.length){const checks=el('ul',null,'growth-evidence-tests');for(const test of evidence.tests){const li=el('li');li.dataset.evidenceStage=test.stage;li.dataset.evidencePassed=String(test.passed);const info=el('div',null,'growth-evidence-info');info.append(el('span',test.project.replace('capstone-','')+' · '+test.label));const missing=(test.missing||[]).filter(name=>!(test.report?.checks||[]).some(check=>check.name===name));if(test.attempted&&missing.length){const detail=el('details',null,'growth-evidence-missing'),names=el('ul');detail.append(el('summary','缺少 '+missing.length+' 項測試'));for(const name of missing)names.append(el('li',name));detail.append(names);info.append(detail);}li.append(info,el('strong',test.passed?'通過':test.future?'檢查報告日期':test.attempted?'需修正':'待執行'));checks.append(li);}criteria.append(checks,el('p','自己的實作測試：'+evidence.testsPassed+' / '+evidence.tests.length+'。從「我的進展」匯入專案結果。','training-small'));}
+  criteria.append(el('p','隔週回顧：'+evidence.revisited+' / '+evidence.total+' 份作品。','training-small'));box.append(criteria);
   const reading=el('details');reading.append(el('summary','需要補的原理'));const refs=el('div',null,'growth-links');for(const n of stage.read[course]){const chapter=opts.meta.find(ch=>Number(ch.number)===n);if(chapter)refs.append(link(chapter.short,'#'+chapter.topics[0].id));}reading.append(refs);const sources=el('div',null,'growth-links');for(const s of data.sources)sources.append(link(s.title,s.url));reading.append(sources);box.append(reading);
-  const actions=el('div',null,'training-actions');const interview=btn('練習技術深談',()=>win.EngineeringPath.open('career','practice'));interview.dataset.growthInterview='true';const passportLink=link('兩課學習護照','#learning-progress');passportLink.onclick=e=>{e.preventDefault();openPassport();};actions.append(interview,passportLink);if(state.level>=3){const a=link('演練跨團隊決策',(course==='sd'?'':'../system-design-notes/index.html')+'#principal-lab');actions.append(a);}box.append(actions);
+  const actions=el('div',null,'training-actions');const interview=btn('練習技術深談',()=>win.EngineeringPath.open('career','practice'));interview.dataset.growthInterview='true';const passportLink=link('兩課學習護照','#learning-progress');passportLink.onclick=e=>{e.preventDefault();openPassport();};actions.append(interview,passportLink,btn('下載階段任務',()=>download('engineering-stage.md',stageBrief(),'text/markdown')));if(state.level>=3){const a=link('演練跨團隊決策',(course==='sd'?'':'../system-design-notes/index.html')+'#principal-lab');actions.append(a);}box.append(actions);
   const guideTemplate=doc.getElementById('career-specializations-template');
   if(guideTemplate){
    const guide=el('details',null,'growth-specializations'),body=el('div',null,'eng-lesson growth-guide');guide.id='growth-specializations';
@@ -199,12 +210,17 @@ function mountApp(win,data){
   return pool.filter(q=>chapters.includes(Number(q.chapter.slice(-2)))||training.cards[q.id]?.due<=now);
  }
  function goalWork(training){
+  const assessment=win.TransferAssessment?.snapshot?.(),active=assessment?.sessions?.[assessment.active];
+  if(active&&active.cursor<active.tasks.length)return {course,kind:'practice',assessment:'mixed',label:'混合驗收 · 第 '+(active.cursor+1)+' / '+active.tasks.length+' 題',reason:'接著完成上次的獨立作答，草稿已保留。'};
+  const due=win.TransferAssessment?.metrics?.().due||0;
+  if(due)return {course,kind:'review',assessment:'mixed',label:'陌生題新變式',reason:due+' 項能力到了重測時間，這次會換一組條件。'};
   if(!state.goalAt)return null;
   const pool=win.CoursePractice.questions.filter(q=>win.TrainingCore.matchesTrack(q,course,training.settings.track));
   if(win.TrainingCore.summary(pool,training,Date.now()).due)return null;
   return goalNext(state,data,unit=>projectState(unit.course,unit.project).checkpoints[unit.step],Date.now(),stepsFor);
  }
  function openGoalWork(unit){
+  if(unit.assessment){win.TransferLab.openAssessment(unit.assessment,{startDue:unit.kind==='review'});return;}
   if(unit.course===course)win.EngineeringPath.open(unit.project,'build',unit.step);
   else win.location.href=projectLink(unit).href;
  }
@@ -212,7 +228,8 @@ function mountApp(win,data){
   const pool=opts.data.questions.filter(q=>win.TrainingCore.matchesTrack(q,course,opts.state.settings.track));
   const plan=followup(opts.state,pool,data.followups);
   const ongoing=opts.state.session&&opts.state.session.cursor<opts.state.session.ids.length&&opts.state.session.ids.every(id=>pool.some(q=>q.id===id));
-  const goal=!ongoing&&!plan?goalWork(opts.state):null;
+  const candidate=goalWork(opts.state);
+  const goal=candidate?.assessment?candidate:!ongoing&&!plan?candidate:null;
   if(goal){
    doc.getElementById('training-plan-title').textContent=data.levels[state.level]+' · '+goal.label;
    doc.getElementById('training-plan-copy').textContent=goal.reason+(opts.state.settings.minutes===5?' 今天先推進一個判斷就好，草稿都會留著。':'');
@@ -236,7 +253,13 @@ function mountApp(win,data){
  function mountProgress(host){
   doc.getElementById('growth-passport')?.remove();const box=el('section',null,'growth-passport');box.id='growth-passport';box.append(el('h3','兩課學習護照'));
   const grid=el('div',null,'growth-course-grid');
-  for(const courseId of ['dsa','sd']){const b=latest(courseId),card=el('section'),title=courseId==='dsa'?'資料結構與演算法':'系統設計';card.append(el('h4',title));if(b){const s=trends(b.training);card.append(el('p',s.practiced+' 題練習 · '+s.retained+' 題間隔複習通過'));const comparison=el('p',null,'training-small');comparison.textContent='本週獨立答對 '+s.current.independent+' / '+s.current.attempts+' 次；上週 '+s.previous.independent+' / '+s.previous.attempts+' 次。';card.append(comparison);if(courseId!==course)card.append(el('p','匯入於 '+new Date(b.exportedAt).toLocaleString('zh-TW'),'training-small'));}else card.append(el('p','匯出另一套教材的護照，就能帶回來一起合併。','training-small'));if(courseId!==course)card.append(link('開啟這套教材的進展',(courseId==='dsa'?'../data-structures-algorithms-notes/index.html':'../system-design-notes/index.html')+'#learning-progress'));grid.append(card);}box.append(grid);
+  for(const courseId of ['dsa','sd']){const b=latest(courseId),card=el('section'),title=courseId==='dsa'?'資料結構與演算法':'系統設計';card.append(el('h4',title));if(b){const s=trends(b.training);card.append(el('p',s.practiced+' 題練習 · '+s.retained+' 題間隔複習通過'));const comparison=el('p',null,'training-small');comparison.textContent='本週獨立答對 '+s.current.independent+' / '+s.current.attempts+' 次；上週 '+s.previous.independent+' / '+s.previous.attempts+' 次。';card.append(comparison);
+    const retention=win.TrainingEvidence.retention(b.training),memory=el('div',null,'growth-retention');memory.dataset.retention=courseId;
+    for(const [name,check] of [['間隔 7 天',retention.week],['間隔 28 天',retention.month]])memory.append(el('p',name+'獨立重做 '+check.passed+' / '+check.tested+' 題'+(check.due.length?' · '+check.due.length+' 題待驗收':check.eligible?'':' · 尚未到期'),'training-small'));
+    memory.append(el('p',retention.transferredSkills+' 項技能已在不同題目獨立解出。','training-small'));
+    const due=[...new Set([...retention.month.due,...retention.week.due])];
+    if(courseId===course&&due.length)memory.append(btn('閉卷重做到期題',()=>win.CourseTraining.startQuestions(due,'lesson')));
+    card.append(memory);if(courseId!==course)card.append(el('p','匯入於 '+new Date(b.exportedAt).toLocaleString('zh-TW'),'training-small'));}else card.append(el('p','匯出另一套教材的護照，就能帶回來一起合併。','training-small'));if(courseId!==course)card.append(link('開啟這套教材的進展',(courseId==='dsa'?'../data-structures-algorithms-notes/index.html':'../system-design-notes/index.html')+'#learning-progress'));grid.append(card);}box.append(grid);
   const actions=el('div',null,'training-actions'),output=el('p');output.id='growth-status';output.setAttribute('role','status');
   actions.append(btn('匯出兩課護照',()=>{download('engineering-learning-passport.json',JSON.stringify(passport(),null,2),'application/json');output.textContent='已匯出兩課的進度、筆記、草稿、作品與共同目標。';}));
   const file=el('input');file.type='file';file.accept='.json,application/json';file.id='growth-passport-file';const upload=label('匯入護照',file);upload.className='growth-upload';actions.append(upload);
@@ -269,7 +292,7 @@ function mountApp(win,data){
   host.append(box);
  }
  function exportMarkdown(){
-  const lines=['# 工程學習與作品','',data.roles.find(r=>r.id===state.role).title+' · '+data.levels[state.level]+' 練習路徑',''],all=bundles();
+  const lines=['# 工程學習與作品','',data.roles.find(r=>r.id===state.role).title+' · '+data.levels[state.level]+' 練習路徑','',stageBrief(),''],all=bundles();
   for(const c of ['dsa','sd']){
    const b=latest(c);if(!b)continue;
    const stats=trends(b.training);lines.push('## '+(c==='dsa'?'資料結構與演算法':'系統設計'),'',stats.practiced+' 題練習；'+stats.retained+' 題間隔複習通過。','');
@@ -288,7 +311,7 @@ function mountApp(win,data){
   return lines.join('\n');
  }
  win.addEventListener('storage',e=>{if(e.key===key&&e.newValue){try{state=merge(state,JSON.parse(e.newValue),course);}catch(_){}}});
- return {storageKey:key,snapshot:()=>copy(state),merge:(a,b)=>merge(a,b,course),mountPath,mountProgress,daily,next,goalWork,openGoalWork,practicePool,passport,exportMarkdown,activities:()=>[],searchEntries:()=>[{id:'learning-path',chapter:'工程成長',title:'工程方向與能力證據',text:'Junior Mid Senior Staff Principal SWE ML research 跨課程 學習護照 成果 評審',keywords:'職涯 研究工程 成長',nodes:[],href:'#learning-path',activate:()=>{win.location.hash='learning-path';}}]};
+ return {storageKey:key,snapshot:()=>copy(state),merge:(a,b)=>merge(a,b,course),mountPath,mountProgress,daily,next,stageEvidence,stageBrief,goalWork,openGoalWork,practicePool,passport,exportMarkdown,activities:()=>[],searchEntries:()=>[{id:'learning-path',chapter:'工程成長',title:'工程方向與能力證據',text:'Junior Mid Senior Staff Principal SWE ML research 跨課程 學習護照 成果 評審',keywords:'職涯 研究工程 成長',nodes:[],href:'#learning-path',activate:()=>{win.location.hash='learning-path';}}]};
 }
 return {DAY,initial,restore,merge,followup,trends,checkpointStatus,projectStatus,courseProjects,goalUnits,activePractice,soloCompletedAt,goalNext,principalNext,trackProgress,readPassport,releaseSummary,parseReport,mountApp};
 });

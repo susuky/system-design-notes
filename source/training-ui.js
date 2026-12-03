@@ -138,10 +138,11 @@
     save(); renderDashboard(); setHash('practice-session'); renderPractice();
   }
   function startDaily() {
+    const goal = window.GrowthPath?.goalWork(state);
+    if (goal?.assessment) { window.GrowthPath.openGoalWork(goal); return; }
     if (unfinished(state.session) && sessionFits(state.session)) { start('daily', null, true); return; }
     const followup = window.GrowthPath?.next(state);
     if (followup) { startQuestions([followup.question.id], 'transfer-repair'); return; }
-    const goal = window.GrowthPath?.goalWork(state);
     if (goal) { window.GrowthPath.openGoalWork(goal); return; }
     const pending = core.select(window.GrowthPath?.practicePool(state) || questions, state, {mode:'daily', track:state.settings.track}, Date.now());
     if (!pending.length) {

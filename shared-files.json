@@ -28,6 +28,10 @@
     "tests/test_package_browser.js",
     "tools/package_source.py",
     "tests/test_source_package.py",
-    "tests/test_packaging_portability.py"
+    "tests/test_packaging_portability.py",
+    "source/training-evidence.js",
+    "tests/test_training_evidence.js",
+    "tests/test_reading_continuity_browser.py",
+    "tests/test_training_evidence_browser.py"
   ]
 }

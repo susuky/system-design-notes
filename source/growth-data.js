@@ -45,7 +45,8 @@ const sources=[
  {title:'Google：設計與程式評審',url:'https://google.github.io/eng-practices/review/reviewer/looking-for.html'},
  {title:'Google SRE：建立 SLO',url:'https://sre.google/workbook/implementing-slos/'},
  {title:'OpenAI：Research Engineer 的工作',url:'https://openai.com/careers/research-engineer-san-francisco/'},
- {title:'Amazon：Principal Engineer 的職責',url:'https://www.amazon.jobs/en/jobs/10587257/principal-engineer-amazon-software-builder-experience-asbx'}
+ {title:'GitLab：Principal Engineer 的職責',url:'https://handbook.gitlab.com/job-description-library/engineering/development/management/principal-engineer/'},
+ {title:'Stanford CS336：從零實作語言模型',url:'https://cs336.stanford.edu/'}
 ];
 const followups={
  'dsa-lower-bound':['dsa-extension-lower-empty','dsa-extension-lower-equal'],
