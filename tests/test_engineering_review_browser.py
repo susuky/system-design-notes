@@ -89,18 +89,29 @@ def main():
                 expect(checkpoint.locator('summary').first).to_be_focused()
                 heading = checkpoint.locator('summary').first.bounding_box()
                 assert heading and 60 <= heading['y'] and heading['y'] + heading['height'] <= height
+                legacy = {key: value for key, value in packet.items() if key not in {'evaluation', 'defense', 'application', 'submissionEvidence'}}
+                legacy.update(version=1, comment='Earlier textual review remains readable.', at=packet['at'] - 1)
+                legacy_path = temp / ('legacy-feedback-' + str(width) + '.json')
+                legacy_path.write_text(json.dumps(legacy, ensure_ascii=False), encoding='utf-8')
+                checkpoint.locator('input[type=file]').set_input_files(str(legacy_path))
+                expect(checkpoint.locator('summary').first).to_contain_text('待補逐項評審')
+                expect(checkpoint.locator('.eng-feedback')).to_contain_text(legacy['comment'])
+                assert page.evaluate('EngineeringPath.summary().reviewPassed') == 0
                 checkpoint.locator('input[type=file]').set_input_files(str(packet_path))
                 expect(checkpoint.locator('.eng-evaluation li')).to_have_count(len(definition['criteria']))
                 expect(checkpoint.locator('summary').first).to_contain_text('評審通過')
+                assert page.evaluate('EngineeringPath.summary().reviewPassed') == 1
                 expect(checkpoint.locator('.eng-application')).to_contain_text('共同專案')
                 assert page.evaluate('p => EngineeringPath.snapshot().projects[p.project].checkpoints[p.checkpoint].practice',
                                      {'project': module['id'], 'checkpoint': definition['id']}) == row['practice']
                 checkpoint.locator('[data-eng-artifact]').fill('作品 v2：縮小擴張範圍，先完成高風險驗證。')
                 expect(checkpoint.locator('summary').first).to_contain_text('進行中')
-                expect(checkpoint.locator('.eng-feedback h4')).to_contain_text('較早版本')
+                expect(checkpoint.locator('.eng-feedback h4')).to_have_count(2)
+                assert all('較早版本' in text for text in checkpoint.locator('.eng-feedback h4').all_text_contents())
                 page.reload()
                 expect(checkpoint.locator('[data-eng-artifact]')).to_have_value('作品 v2：縮小擴張範圍，先完成高風險驗證。')
-                expect(checkpoint.locator('.eng-feedback h4')).to_contain_text('較早版本')
+                expect(checkpoint.locator('.eng-feedback h4')).to_have_count(2)
+                assert all('較早版本' in text for text in checkpoint.locator('.eng-feedback h4').all_text_contents())
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
             if args.integrated:
                 guide_url = (portable / 'docs' / 'career-specializations.html').as_uri()

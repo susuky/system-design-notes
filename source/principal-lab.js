@@ -59,9 +59,10 @@
     const passed=checks.length>0&&checks.every(c=>c.pass);
     return {caseId,stageId,valid:errors.length===0,passed,score:checks.length?checks.filter(c=>c.pass).length/checks.length:0,checks,errors};
   }
+  const meaningful=value=>!!value&&!/^(?:x+|todo|tbd|test|n\/a|待補|測試|完成|無|\.\.\.)$/i.test(value);
   function assessWriting(fields,writing,reviews){
     const items=(fields||[]).map(f=>{const r=reviews&&reviews[f.id],level=r?reviewLevel(r.level):-1,text=String(writing&&writing[f.id]||'').trim(),evidence=String(r&&r.evidence||'').trim();
-      return {id:f.id,label:f.label,level:level>=0&&level<=3?level:-1,hasDraft:!!text,hasEvidence:!!evidence,reviewed:!!text&&level>=0&&level<=3&&!!evidence,ready:!!text&&level>=2&&level<=3&&!!evidence};});
+      const hasDraft=meaningful(text),hasEvidence=meaningful(evidence)&&evidence!==text,issue=hasDraft&&evidence===text?'證據與決策理由相同；請指出支持判斷的算式、輸出或可定位段落。':'';return {id:f.id,label:f.label,level:level>=0&&level<=3?level:-1,hasDraft,hasEvidence,issue,reviewed:hasDraft&&level>=0&&level<=3&&hasEvidence,ready:hasDraft&&level>=2&&level<=3&&hasEvidence};});
     return {items,reviewed:items.filter(x=>x.reviewed).length,total:items.length,ready:items.length>0&&items.every(x=>x.ready),kind:'self-review'};
   }
   function stageStatus(caseId,stageId,draft){
@@ -171,7 +172,7 @@
         if(action==='submit'){const d=stageDraft(),stage=findStage(state.caseId,caseDraft().stageId),status=stageStatus(state.caseId,stage.id,d),box=container.querySelector('.pl-submission-state');
           if(status.submitted){box.textContent='這版決策已保存。把其他階段也完成後，一週後再回來重新檢視一次。';return;}
           if(!status.objective||!status.objective.passed){box.textContent='請先通過這一階段的估算與策略檢查，再提交討論。';return;}
-          if(!status.writing.ready){const needs=status.writing.items.filter(x=>!x.ready);box.textContent=needs.map(x=>{const field=stage.writing.find(f=>f.id===x.id);return x.label+'：'+(!x.hasDraft?'寫出你的決策理由。':x.level<0?'選擇目前達到的自評層級。':!x.hasEvidence?'附上能佐證自評的段落、算式或實驗結果。':'依第 2 級判準修訂理由：'+field.rubric[2]);}).join(' ');return;}
+          if(!status.writing.ready){const needs=status.writing.items.filter(x=>!x.ready);box.textContent=needs.map(x=>{const field=stage.writing.find(f=>f.id===x.id);return x.label+'：'+(x.issue||(!x.hasDraft?'寫出你的決策理由。':x.level<0?'選擇目前達到的自評層級。':!x.hasEvidence?'附上能佐證自評的段落、算式或實驗結果。':'依第 2 級判準修訂理由：'+field.rubric[2]));}).join(' ');return;}
           const now=Date.now();d.submittedAt=now;d.reviewDueAt=now+week;save('stage');box.textContent='這版決策已保存。把其他階段也完成後，一週後再回來重新檢視一次。';
           const scenario=findCase(state.caseId),companion=win.DesignStudio&&win.DesignStudio.scenarios.find(s=>s.id===scenario.studioScenario);win.dispatchEvent(new win.CustomEvent('course:attempt',{detail:{id:'principal-'+state.caseId+'-'+stage.id,title:scenario.title+' · '+stage.title,skill:scenario.title+' · '+stage.title,chapter:companion?companion.chapter:'chapter-14',kind:'design',score:status.objective.score,passed:true,assisted:!status.independent,assessment:'objective-with-self-review'}}));
           const next=findCase(state.caseId).stages.find(s=>!stageStatus(state.caseId,s.id,caseDraft().stages[s.id]).submitted);if(next&&next.id!==stage.id){const b=doc.createElement('button');b.type='button';b.className='pl-next-stage';b.textContent='前往'+next.title;b.onclick=()=>switchView(()=>caseDraft().stageId=next.id);const old=container.querySelector('.pl-next-stage');if(old)old.remove();box.parentNode.append(b);}

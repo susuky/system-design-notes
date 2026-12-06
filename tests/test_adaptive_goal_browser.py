@@ -169,11 +169,14 @@ def main():
         assert page.evaluate("GrowthPath.snapshot().goalAt") == 0
         page.locator(".training-nav a[href='#learning-hub']").click()
         page.locator("#training-start").click()
-        expect(page.locator(".practice-form")).to_be_visible()
+        expect(page.locator("[data-sa-form]")).to_be_visible()
+        assert page.evaluate("SkillAssessment.summary().inProgress")
+        assert page.evaluate("SkillAssessment.snapshot().session.tasks.length") > 0
+        assert page.evaluate("GrowthPath.snapshot().goalAt") == 0
         assert not errors, errors
         context.close()
         checks += 1
-        print(root.name, "PASS an older passport preserves the learner's unselected goal and default quiz", flush=True)
+        print(root.name, "PASS an older passport preserves the learner's unselected goal and starts the new diagnostic", flush=True)
 
         if root.name == "system-design-notes":
             context, page, errors = fresh()
@@ -182,10 +185,14 @@ def main():
               const now=Date.now(),m=EngineeringData.modules.find(m=>m.id==='capstone-principal-leadership'),c=m.checkpoints.find(c=>c.id==='listen');
               const practice=LeadershipStudio.initial('listen',1);practice.message='I want to understand the on-call cost before changing the plan.';
               const row={artifact:'FORMAL REVIEWED WORK',checks:c.criteria.map(()=>true),completedAt:now-2000,artifactAt:now-2000,dueAt:now+7*86400000,practiceAt:now,updatedAt:now,practice,
-                feedback:[{artifact:'FORMAL REVIEWED WORK',submittedAt:now-2000,at:now-1000,verdict:'ready',reviewer:'Peer',comment:'Current formal work reviewed'}]};
+                feedback:[{version:2,artifact:'FORMAL REVIEWED WORK',submittedAt:now-2000,at:now-1000,verdict:'ready',reviewer:'Peer',comment:'Current formal work reviewed',
+                  evaluation:c.criteria.map(criterion=>({criterion,level:2,evidence:'The peer replayed the on-call handover and checked the owner and stopping threshold.'})),
+                  defense:{prompt:'The on-call team has half its original capacity.',response:'Keep the pilot bounded and remove lower-priority work before adoption.',observation:'The author revised the rollout and named the owner who can stop it.'},
+                  application:{setting:'project',observation:'A teammate independently repeated the handover and stopped at the error-budget threshold.',nextStep:'Repeat the reduced-capacity pilot next week.'}}]};
               localStorage.setItem('sd-engineering-path-v1',JSON.stringify({version:1,course:'sd',projects:{'capstone-principal-leadership':{checkpoints:{listen:row}}}}));
             }""")
             page.reload()
+            assert page.evaluate("EngineeringPath.summary().reviewPassed") == 1
             expect(page.locator("#training-start")).to_have_text("繼續 Principal 訓練")
             page.locator("#training-start").click()
             expect(page.locator('[data-eng-checkpoint="listen"]')).to_be_visible()

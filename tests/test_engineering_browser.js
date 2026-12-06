@@ -10,6 +10,11 @@ const wait=page=>page.waitForFunction(()=>window.EngineeringPath&&window.CourseT
 async function fits(page,label){assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),label+' must fit viewport');}
 async function opened(section){if(!await section.evaluate(el=>el.open))await section.locator('summary').first().click();}
 async function download(page,action,filename){const event=page.waitForEvent('download');await action();const d=await event,target=path.join(output,filename||d.suggestedFilename());await d.saveAs(target);assert.equal(await d.failure(),null);return target;}
+async function openProgressTools(page, records=false) {
+ const menu=page.locator('.gallery-progress-tools');
+ if(!await menu.evaluate(el=>el.open)) await menu.locator(':scope > summary').click();
+ if(records){const bulk=page.locator('.gallery-progress-records');if(!await bulk.evaluate(el=>el.open)) await bulk.locator(':scope > summary').click();}
+}
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});let groups=0;
  try{for(const width of [1440,390,320]){
@@ -47,6 +52,8 @@ async function download(page,action,filename){const event=page.waitForEvent('dow
   assert.equal(await page.evaluate(()=>window.EngineeringPath.summary().completed),0);
   const artifact='實際輸出：全部驗收案例通過。\n作品版本 A。\n邊界：空輸入、並行、失敗恢復。\n<em>這是文字，不執行 HTML</em>';
   await section.locator('[data-eng-artifact]').fill(artifact);
+  if(!await section.locator('[data-eng-evidence-panel]').evaluate(el=>el.open))await section.locator('[data-eng-evidence-panel] summary').click();
+  for(const [key,value]of Object.entries({procedure:'python tests/test_runtime.py --seed 17',observation:'重播兩個工作者，結果符合預期且沒有重複寫入。',decision:'先採用鎖保護臨界區，吞吐下降時比較分片方案。'}))await section.locator('[data-eng-evidence="'+key+'"]').fill(value);
   for(const check of await section.locator('[data-eng-check]').all())await check.check();
   await section.getByRole('button',{name:'完成自查',exact:true}).click();
   assert.equal(await page.evaluate(()=>window.EngineeringPath.summary().completed),1);
@@ -74,11 +81,11 @@ async function download(page,action,filename){const event=page.waitForEvent('dow
   assert((await section.locator('.eng-feedback').innerText()).includes('較早版本'));groups++;
   // Portable backup includes drafts, review provenance, and project state.
   await page.locator('.training-nav a[href="#learning-progress"]').click();
-  const bundleFile=await download(page,()=>page.locator('#training-export').click(),course+'-'+width+'-progress.json');
+  await openProgressTools(page);const bundleFile=await download(page,()=>page.locator('#training-export').click(),course+'-'+width+'-progress.json');
   const bundle=JSON.parse(fs.readFileSync(bundleFile,'utf8')),key=course+'-engineering-path-v1';
   assert(bundle.storage[key].projects[first.id].checkpoints[c.id].artifact.endsWith('版本 B：補上效能比較。'));
   const freshContext=await browser.newContext({viewport:{width,height:900},offline:true,acceptDownloads:true}),fresh=await freshContext.newPage();
-  await fresh.goto(base+'#learning-progress');await wait(fresh);await fresh.locator('#training-import-file').setInputFiles(bundleFile);
+  await fresh.goto(base+'#learning-progress');await wait(fresh);await openProgressTools(fresh);await fresh.locator('#training-import-file').setInputFiles(bundleFile);
   await fresh.locator('[data-import-replace]').waitFor({state:'visible'});
   assert((await fresh.locator('#training-import-status').innerText()).includes('1 份作品、1 份評審回饋'),'backup preview lists engineering work');
   await fresh.locator('[data-import-replace]').click();await wait(fresh);

@@ -67,8 +67,18 @@
 
   function show(chapter, target) {
     activeChapter = chapter;
+    const chapterElement = chapter && byId(chapter.id);
+    const browsingTopics = !!chapter && (target === chapterElement || !!target.closest('[data-chapter-gallery]'));
     document.body.classList.toggle('is-reading', !!chapter);
-    document.body.dataset.readingView = mode;
+    document.body.classList.toggle('is-chapter-gallery', browsingTopics);
+    document.body.dataset.readingView = browsingTopics ? 'gallery' : mode;
+    const readerButtons = document.querySelector('.reader-tool-buttons');
+    if (readerButtons) readerButtons.hidden = browsingTopics;
+    byId('topic-toc').hidden = browsingTopics;
+    document.querySelector('.chapter-pagination').hidden = browsingTopics;
+    const back = document.querySelector('.back-to-map');
+    back.href = chapter && !browsingTopics ? '#' + chapter.id : '#course-home';
+    back.textContent = chapter && !browsingTopics ? '本章單元' : '課程';
     for (const [id, list] of sublists) list.hidden = !chapter || id !== chapter.id;
     document.querySelectorAll('button[data-reading-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.readingView === mode)));
 
@@ -96,6 +106,20 @@
     document.querySelectorAll('.sidebar-links a').forEach(link => link.removeAttribute('aria-current'));
     const article = byId(chapter.id);
     const units = [...article.querySelectorAll(':scope > .lesson-unit')];
+    const directory = article.querySelector(':scope > [data-chapter-gallery]');
+    if (directory) directory.hidden = !browsingTopics;
+    if (browsingTopics && directory) {
+      activeTarget = article;
+      article.dataset.readingView = 'gallery';
+      for (const child of article.children) child.hidden = child !== directory;
+      byId('reader-context').textContent = chapter.short;
+      byId('unit-position').textContent = '';
+      byId('unit-steps').hidden = true;
+      byId('topic-toc').open = false;
+      document.title = chapter.short + '｜' + (document.body.dataset.course === 'sd' ? '系統設計' : '資料結構與演算法');
+      document.dispatchEvent(new CustomEvent('course:route', {detail: {chapter: chapter.id, unit: null, view: 'gallery'}}));
+      return article;
+    }
     let unit = target.closest('.lesson-unit');
     if (!unit || !article.contains(unit)) unit = units[0];
     const topicId = unit?.dataset.lesson || chapter.topics[0]?.id;
@@ -106,7 +130,7 @@
     for (const panel of units) panel.hidden = mode === 'unit' && panel !== unit;
     article.dataset.readingView = mode;
     for (const node of article.children) {
-      if (node.matches('.lesson-unit')) continue;
+      if (node.matches('.lesson-unit, [data-chapter-gallery]')) continue;
       node.classList.add('chapter-overview');
       node.hidden = mode === 'unit' && !node.matches('.references, .sources, .lesson-sources');
     }

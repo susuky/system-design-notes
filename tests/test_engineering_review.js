@@ -1,11 +1,12 @@
 'use strict';
 const assert=require('node:assert/strict');
 const E=require('../source/engineering-path.js');
+const proof={procedure:'python tests/test_runtime.py --seed 17',observation:'兩個執行緒各增量一次，觀察值由 1 修正為 2。',decision:'以鎖保護臨界區；若吞吐不足改比較分片計數。'};
 const now=1700000000000,course='sd';let groups=0;
 const definition={id:'handoff',title:'讓另一人做決定',deliverable:'授權與回應',criteria:['說明決策邊界','另一人能獨立操作'],reviewChallenges:[{prompt:'你明天休假，客戶要求提前切流。',questions:['哪些決策可由對方直接做？'],application:'觀察另一人如何接手與驗證結果。'}]};
 const modules=[{id:'leadership',title:'工程領導',checkpoints:[definition,{id:'next',criteria:['下一項']}],exercises:[]}];
 function test(name,run){run();groups++;console.log('PASS '+name);}
-function state(){const result=E.initial(course,modules);result.projects.leadership={checkpoints:{handoff:E.complete({...E.checkpoint({},definition),artifact:'先試點，超出門檻即暫停。',checks:[true,true]},now)},exercises:{}};return result;}
+function state(){const result=E.initial(course,modules);result.projects.leadership={checkpoints:{handoff:E.complete({...E.checkpoint({},definition),artifact:'先試點，超出門檻即暫停。',evidence:proof,checks:[true,true]},now)},exercises:{}};return result;}
 function packet(overrides={}){return {format:'engineering-feedback',version:2,course,project:'leadership',checkpoint:'handoff',artifact:'先試點，超出門檻即暫停。',submittedAt:now,reviewer:'Lin',comment:'將切流權限寫入交接。',verdict:'ready',evaluation:definition.criteria.map(criterion=>({criterion,level:2,evidence:'接手者依文件完成試點，解釋了暫停門檻。'})),defense:{prompt:'客戶要求明天擴大。',response:'保持試點，先驗證一個完整結算週期。',observation:'能回應期限變動並說明代價。'},application:{setting:'simulation',observation:'接手者先確認退款 cohort。',nextStep:'週五由 Lin 重演高風險切流。'},at:now+1,...overrides};}
 test('criterion review rejects incomplete evidence and unsupported ready verdicts',()=>{
   for(const override of [{evaluation:[]},{evaluation:[{criterion:definition.criteria[0],level:1,evidence:'靠提示'},packet().evaluation[1]]},{evaluation:[{criterion:'另一個版本',level:3,evidence:'有輸出'},packet().evaluation[1]]},{defense:{prompt:'變更',response:'',observation:'尚未回應'}},{application:null}])assert.throws(()=>E.receiveFeedback(state(),packet(override),course,modules,now+2));

@@ -10,6 +10,20 @@
 
 平時可以直接開啟 `index.html` 閱讀；如果要帶出門離線使用，下載 `offline.html` 就好，這一個檔案就包含閱讀、作答、互動實驗與專題壓縮包。手機與桌面版看到的課程內容完全相同。
 
+## 每日能力訓練與專業作品
+
+Windows 下載 [兩課離線包](downloads/learning-bundle.zip)，完整解壓縮後雙擊最外層 `study-launcher.exe`，按「啟動學習」。視窗可設定 AI 導師、模型與同網路裝置同步；[啟動器說明](docs/windows-launcher.md) 列出完整操作。
+
+從「今天的練習」設定 5、15、30 分鐘。能力診斷保存草稿、提示與新情境表現，隔週複驗追蹤保留；每天依尚未完成的練習、實際錯因與到期複習接續。
+
+「專業實戰與作品」提供軟體與後端、ML 系統、研究工程、Staff / Principal 四條主線與 25 個演進階段。免費自主複驗會保存規準證據、需求變更、重跑結果與英文答辯；AI 導師依本版程式與原始輸出逐項評審，再追問改題。主線分別顯示送出、AI 規準、自主複驗與執行檢查，隔週安排新條件重驗。真人評審在「作品工具」中選用。
+
+同列「長期作品」把同一 repository 延伸為 6／12 個月的契約、交易、成本、遷移、事故與交接紀錄，提供四種職務與 Junior 至 Principal 的五級規準。Release Ledger、原生 deadline／優先權繼承與 compiler IR pass 都附可執行 starter、reference 和獨立 oracle。作品 JSON／Markdown 會帶走當前與歷史版本、AI 評審與答辯；詳見 [長期作品](docs/career-training.md)、[原生系統實作](docs/native-systems.md)。
+
+閱讀頁「推理追問」會帶入目前單元；自問練習可離線使用。[學習服務](docs/study-service.md) 說明 AI 設定與自動同步；[專業實戰](docs/professional-practice.md) 提供主線與評審流程，[原生語言橋接](docs/native-language-bridges.md) 帶你進入 C++、Rust、Go、CUDA 實作。
+
+建置者先在 Windows 執行 `python tools/package_windows_launcher.py` 產生啟動器。兩個 repository 並排且都建置後，執行 `python tools/package_learning_bundle.py` 產生雙課 ZIP。`python tools/package_source.py` 包含已追蹤與新增、未被 gitignore 排除的來源。
+
 ## 工程實戰：讓設計經過程序、網路與 GPU
 
 從訓練導覽進入 [工程實戰](index.html#engineering-path)。每個專案都包含「教學」、「作品與評審」與「推理練習」，也能直接下載離線 ZIP。

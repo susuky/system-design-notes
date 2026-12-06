@@ -11,6 +11,11 @@ const course = data.course;
 let url = process.env.COURSE_URL;
 const shots = process.env.COURSE_SCREENSHOTS || path.join(os.tmpdir(), 'learn-cs-training');
 fs.mkdirSync(shots,{recursive:true});
+async function openProgressTools(page, records=false) {
+ const menu=page.locator('.gallery-progress-tools');
+ if(!await menu.evaluate(el=>el.open)) await menu.locator(':scope > summary').click();
+ if(records){const bulk=page.locator('.gallery-progress-records');if(!await bulk.evaluate(el=>el.open)) await bulk.locator(':scope > summary').click();}
+}
 (async()=>{
  let server;
  if(!url){
@@ -48,13 +53,13 @@ fs.mkdirSync(shots,{recursive:true});
   await page.locator('#sidebar a[href="#learning-hub"]').click();
   await page.locator('#learning-today').waitFor({state:'visible'});
   assert.equal(await page.locator('#learning-hub').isVisible(),true);
-  assert.equal(await page.locator('#training-start').innerText(),'開始今天的訓練');
+  assert.equal(await page.locator('#training-start').innerText(),'開始能力診斷');
   assert.equal(await page.locator('#engineering-workshop').isVisible(),false);
   await noOverflow();
   await page.screenshot({path:path.join(shots,course+'-training-desktop.png')});
  });
  await check('diagnostic starts a diverse eight-question session',async()=>{
-  await page.locator('#training-diagnostic').click();
+  await page.evaluate(()=>CourseTraining.start('diagnostic'));
   await page.waitForFunction(()=>location.hash==='#practice-session');
   const {s}=await qstate();assert.equal(s.session.ids.length,8);assert.equal(new Set(s.session.ids).size,8);
  });
@@ -126,7 +131,7 @@ fs.mkdirSync(shots,{recursive:true});
  await check('progress export contains graded evidence and notes',async()=>{
   await page.goto(url+'#learning-progress');
   const downloadPromise=page.waitForEvent('download');
-  await page.locator('#training-export').click();
+  await openProgressTools(page);await page.locator('#training-export').click();
   const download=await downloadPromise;
   const file=await download.path(),bundle=JSON.parse(fs.readFileSync(file,'utf8'));
   assert.equal(bundle.course,course);assert.equal(bundle.training.history.length,3);
@@ -137,23 +142,23 @@ fs.mkdirSync(shots,{recursive:true});
  });
  await check('wrong-course import leaves current progress intact',async()=>{
   const wrong={...global.bundle,course:course==='dsa'?'sd':'dsa'};
-  await page.locator('#training-import-file').setInputFiles({name:'wrong.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(wrong))});
+  await openProgressTools(page);await page.locator('#training-import-file').setInputFiles({name:'wrong.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(wrong))});
   await page.waitForFunction(()=>document.getElementById('training-import-status').textContent.includes('匯入失敗'));
   assert.equal(await page.evaluate(()=>CourseTraining.snapshot().history.length),3);
  });
  await check('valid import previews and restores a concrete backup',async()=>{
-  await page.locator('#training-import-file').setInputFiles({name:'progress.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(global.bundle))});
+  await openProgressTools(page);await page.locator('#training-import-file').setInputFiles({name:'progress.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(global.bundle))});
   await Promise.all([page.waitForEvent('load'),page.getByRole('button',{name:'匯入這份進度',exact:true}).click()]);
   await page.waitForFunction(()=>!!window.CourseTraining);
   assert.equal(await page.evaluate(()=>CourseTraining.snapshot().history.length),3);
  });
  await check('portfolio downloads actual learning evidence',async()=>{
-  const promise=page.waitForEvent('download');await page.locator('#training-portfolio').click();
+  const promise=page.waitForEvent('download');await openProgressTools(page);await page.locator('#training-portfolio').click();
   const file=await (await promise).path();const content=fs.readFileSync(file,'utf8');
   assert(content.includes('我的反例'));assert(content.includes('待複習'));
  });
  await check('completed diagnostic has a review summary and no dead end',async()=>{
-  await page.goto(url+'#learning-hub');await page.locator('#training-diagnostic').click();
+  await page.goto(url+'#learning-hub');await page.evaluate(()=>CourseTraining.start('diagnostic'));
   for(let i=0;i<8;i++){await answer(i%2===0);await page.locator('.practice-next').click();}
   assert((await page.locator('#practice-content').innerText()).includes('這一組完成了'));
   assert.equal(await page.getByRole('button',{name:'選其他練習',exact:true}).isVisible(),true);
@@ -192,7 +197,7 @@ fs.mkdirSync(shots,{recursive:true});
   await page.setViewportSize({width:1280,height:900});await page.goto(url+'#learning-hub');
   await page.locator('#theme-select').selectOption('dark');
   await page.screenshot({path:path.join(shots,course+'-training-dark.png')});
-  await page.locator('#training-start').focus();await page.keyboard.press('Enter');
+  await page.evaluate(()=>CourseTraining.start('daily'));await page.locator('#practice-pause').click();await page.locator('#training-start').focus();await page.keyboard.press('Enter');
   await page.locator('#practice-session').waitFor({state:'visible'});
   assert.equal(await page.locator('#practice-session').isVisible(),true);
  });
@@ -203,7 +208,7 @@ fs.mkdirSync(shots,{recursive:true});
    localStorage.setItem(key,JSON.stringify({stale:true}));
    return {format:'course-learning-progress',version:1,course,training:TrainingCore.initial(course),storage:{}};
   });
-  await page.locator('#training-import-file').setInputFiles({name:'empty.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+  await openProgressTools(page);await page.locator('#training-import-file').setInputFiles({name:'empty.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
   await Promise.all([page.waitForEvent('load'),page.getByRole('button',{name:'匯入這份進度',exact:true}).click()]);
   await page.waitForFunction(()=>!!window.CourseTraining);
   const result=await page.evaluate(()=>{
@@ -223,7 +228,7 @@ fs.mkdirSync(shots,{recursive:true});
   await page.locator('#practice-confidence').selectOption('sure');
   const before=(await qstate()).s.session;
   await page.locator('#practice-pause').click();
-  await page.locator('#training-diagnostic').click();
+  await page.evaluate(()=>CourseTraining.start('diagnostic'));
   assert.equal((await qstate()).s.session.mode,'diagnostic');
   assert.equal((await qstate()).s.pausedSessions.length,1);
   assert.deepEqual((await qstate()).s.pausedSessions[0],before);

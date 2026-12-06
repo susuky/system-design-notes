@@ -1,0 +1,41 @@
+'use strict';
+const assert=require('node:assert/strict');
+const coach=require('../source/learning-coach.js');
+const dialogue=require('../source/study-dialogue.js');
+const now=new Date(2026,11,6,12).getTime(),DAY=86400000;
+const training={settings:{minutes:15},history:[],workHistory:[],session:null};
+let plan=coach.derive({training,assessment:{attempts:[]}},now);
+assert.equal(plan.next.kind,'assessment');assert.equal(plan.steps.reduce((s,x)=>s+x.minutes,0),15);
+for(const minutes of [5,15,30]){const p=coach.derive({training:{...training,settings:{minutes}},assessment:{}},now);assert.equal(p.steps.reduce((s,x)=>s+x.minutes,0),minutes);}
+plan=coach.derive({training,goal:{title:'Implement an invariant',reason:'Review evidence'}},now);assert.equal(plan.next.kind,'goal');assert.equal(plan.next.title,'Implement an invariant');
+plan=coach.derive({training:{...training,session:{ids:['a','b'],cursor:1}},goal:{title:'Other project'}},now);assert.equal(plan.next.kind,'resume');
+plan=coach.derive({training,assessment:{attempts:[{when:now,passed:false}]}},now);assert.equal(plan.steps[0].done,true);assert.equal(plan.next.kind,'work');
+plan=coach.derive({training:{...training,settings:{minutes:5},history:[{when:now-DAY}]}},now);assert.equal(plan.complete,false);
+plan=coach.derive({training:{...training,settings:{minutes:30},history:[{when:now}]},engineering:[{when:now}],reflections:[{when:now}]},now);assert.equal(plan.complete,true);
+plan=coach.derive({training,assessmentInProgress:true,goal:{title:'Other project'}},now);assert.equal(plan.next.kind,'assessment');assert.equal(plan.next.title,'接續上次的能力診斷');
+plan=coach.derive({training,legacyDue:1},now);assert.equal(plan.next.kind,'resume');
+const series=coach.weekly([{when:now,correct:true,assisted:false},{when:now,correct:true,assisted:true},{when:now,correct:false},{when:now-8*DAY,correct:true}],now);assert.equal(series[3].attempts,3);assert.equal(series[3].independent,1);assert.equal(series[2].attempts,1);
+assert.deepEqual(coach.answerStats([{correct:false},{passed:true,assisted:false}]),{attempts:2,independent:1,rate:50});
+assert.deepEqual(coach.answerStats([{correct:true,assisted:true}]),{attempts:1,independent:0,rate:0});
+assert.equal(coach.answerStats([]).rate,null);
+const a={version:1,course:'dsa',active:'a',sessions:[{id:'a',startedAt:1,updatedAt:2,turns:[{role:'user',content:'invariant'}]}]};
+const b={version:1,course:'dsa',active:'b',sessions:[{id:'b',startedAt:2,updatedAt:3,turns:[{role:'user',content:'counterexample'}]}]};
+const merged=dialogue.merge(a,b,'dsa');assert.equal(merged.sessions.length,2);assert.equal(dialogue.merge(merged,b,'dsa').sessions.length,2);assert.equal(dialogue.normalize(a,'sd').sessions.length,0);
+assert.deepEqual(dialogue.merge(a,b,'dsa'),dialogue.merge(b,a,'dsa'));
+const selectedA={...a,activeAt:20},selectedB={...b,activeAt:30};
+assert.equal(dialogue.merge(selectedA,selectedB,'dsa').active,'b');
+assert.equal(dialogue.merge(selectedB,selectedA,'dsa').active,'b');
+assert.equal(dialogue.merge({...selectedA,sessions:[{...a.sessions[0],updatedAt:40}]},selectedB,'dsa').active,'b');
+const emptyBoot={version:1,course:'dsa',active:'z-empty',activeAt:0,sessions:[{id:'z-empty',startedAt:50,updatedAt:50,turns:[],draft:''}]};
+assert.equal(dialogue.merge(emptyBoot,a,'dsa').active,'a');
+assert.deepEqual(dialogue.merge(emptyBoot,a,'dsa'),dialogue.merge(a,emptyBoot,'dsa'));
+assert.equal(dialogue.merge(emptyBoot,a,'dsa').sessions.length,1);
+const branchA={...a,sessions:[{...a.sessions[0],draft:'branch A'}]},branchB={...a,sessions:[{...a.sessions[0],draft:'branch B'}]};
+assert.equal(dialogue.merge(branchA,branchB,'dsa').sessions.length,2);assert.deepEqual(dialogue.merge(branchA,branchB,'dsa').sessions.map(s=>s.draft).sort(),['branch A','branch B']);
+console.log('PASS daily budgets, explicit goals, resume, measured activity, date rollover, trend denominators and dialogue portability');
+for(const kind of ['practice','draft','revise','review']){
+ const resumed=coach.derive({training:{settings:{minutes:15},workHistory:[{at:now}]},goal:{kind,label:'Unfinished Principal rehearsal'}},now);
+ assert.equal(resumed.next.kind,'goal');
+ assert.equal(resumed.next.done,false);
+}
+console.log('PASS active rehearsals, revisions and due reviews stay resumable after another work submission today');

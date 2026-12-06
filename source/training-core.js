@@ -51,7 +51,7 @@
       confidence: result.confidence || 'unsure'
     };
     const event = {id: question.id, chapter: question.chapter, skill: question.skill, when: now, correct: !!result.correct, assisted: !!result.assisted, confidence: card.confidence, answer: result.answer};
-    return Object.assign({}, state, {cards: Object.assign({}, state.cards, {[question.id]: card}), history: state.history.concat(event).slice(-2000)});
+    return Object.assign({}, state, {cards: Object.assign({}, state.cards, {[question.id]: card}), history: state.history.concat(event)});
   }
   function status(card, now) {
     if (!card || !card.attempts) return 'new';
@@ -64,13 +64,18 @@
   function retained(card) { return !!card && card.stage >= 3 && card.lastScore === 1; }
   function workEvidence(state, catalogue = [], now = Date.now()) {
     const meta = new Map(catalogue.map(item => [item.id, item]));
-    const history = (state.workHistory || []).filter(item => item.when <= now && !item.id.startsWith('principal-')).slice();
+    const grouped = new Map();
+    for (const item of state.workHistory || []) {
+      if (!(item.when <= now && !item.id.startsWith('principal-'))) continue;
+      if (!grouped.has(item.id)) grouped.set(item.id, []);
+      grouped.get(item.id).push(item);
+    }
     for (const work of Object.values(state.work || {})) {
-      if (!work.id.startsWith('principal-') && !history.some(item => item.id === work.id)) history.push({...work, when: work.last});
+      if (!grouped.has(work.id) && work.last <= now && !work.id.startsWith('principal-')) grouped.set(work.id, [{...work, when: work.last}]);
     }
     const rows = [];
-    for (const id of new Set(history.map(item => item.id))) {
-      const events = history.filter(item => item.id === id).sort((a,b) => a.when-b.when);
+    for (const [id, recorded] of grouped) {
+      const events = recorded.slice().sort((a,b) => a.when-b.when);
       const independent = events.filter(item => item.passed && !item.assisted);
       const first = independent[0]?.when, last = independent.at(-1)?.when;
       const item = meta.get(id) || {}, saved = state.work[id] || {};
@@ -197,7 +202,7 @@
     const score = Math.max(0, Math.min(1, detail.score));
     const assessment = detail.id.startsWith('principal-') ? 'objective-with-self-review' : undefined;
     const item = {id: detail.id, ...(assessment ? {assessment} : {}), kind: detail.kind, chapter: detail.chapter || '', skill: detail.skill || '', score: score, bestScore: Math.max(old.bestScore, score), passed: !!detail.passed, assisted: !!detail.assisted, attempts: old.attempts + 1, last: now};
-    return Object.assign({}, state, {work: Object.assign({}, state.work, {[detail.id]: item}), workHistory: (state.workHistory || []).concat({id: detail.id, ...(assessment ? {assessment} : {}), kind: detail.kind, when: now, score: score, passed: !!detail.passed, assisted: !!detail.assisted}).slice(-2000)});
+    return Object.assign({}, state, {work: Object.assign({}, state.work, {[detail.id]: item}), workHistory: (state.workHistory || []).concat({id: detail.id, ...(assessment ? {assessment} : {}), kind: detail.kind, when: now, score: score, passed: !!detail.passed, assisted: !!detail.assisted})});
   }
   function restore(payload, course, questions) {
     if (!payload || payload.version !== 1 || payload.course !== course || !payload.cards || typeof payload.cards !== 'object') throw new Error('這份進度檔不是本課程的格式，或內容不完整。');
@@ -210,13 +215,13 @@
       if (!Number.isInteger(c.attempts) || c.attempts < 1 || !Number.isInteger(c.stage) || c.stage < 0 || c.stage >= INTERVALS.length || !Number.isFinite(c.due) || !Number.isFinite(c.last) || ![0, 1].includes(c.lastScore) || !Number.isInteger(c.correct) || c.correct < 0 || !Number.isInteger(c.lapses) || c.lapses < 0) throw new Error('這份進度檔裡的複習紀錄格式有誤。');
       result.cards[id] = {attempts: c.attempts, correct: c.correct, lapses: c.lapses, stage: c.stage, due: c.due, last: c.last, lastDay: dayKey(c.last), lastScore: c.lastScore, assisted: !!c.assisted, confidence: ['sure', 'unsure'].includes(c.confidence) ? c.confidence : 'unsure'};
     }
-    result.history = Array.isArray(payload.history) ? payload.history.filter(h => h && allowed.has(h.id) && Number.isFinite(h.when) && typeof h.correct === 'boolean').slice(-2000).map(h => ({id: h.id, chapter: String(h.chapter || ''), skill: String(h.skill || ''), when: h.when, correct: h.correct, assisted: !!h.assisted, confidence: h.confidence === 'sure' ? 'sure' : 'unsure', answer: h.answer})) : [];
+    result.history = Array.isArray(payload.history) ? payload.history.filter(h => h && allowed.has(h.id) && Number.isFinite(h.when) && typeof h.correct === 'boolean').map(h => ({id: h.id, chapter: String(h.chapter || ''), skill: String(h.skill || ''), when: h.when, correct: h.correct, assisted: !!h.assisted, confidence: h.confidence === 'sure' ? 'sure' : 'unsure', answer: h.answer})) : [];
     for (const [id, work] of Object.entries(payload.work || {})) {
       if (/^(code|design|architecture|principal)-[a-z0-9-]+$/i.test(id) && work && Number.isFinite(work.score) && Number.isFinite(work.last)) {
         result.work[id] = {id: id, ...(id.startsWith('principal-') ? {assessment:'objective-with-self-review'} : {}), kind: work.kind === 'code' ? 'code' : 'design', chapter: String(work.chapter || ''), skill: String(work.skill || ''), score: Math.max(0, Math.min(1, work.score)), bestScore: Math.max(0, Math.min(1, Number(work.bestScore) || 0)), passed: !!work.passed, assisted: !!work.assisted, attempts: Math.max(1, Number(work.attempts) || 1), last: work.last};
       }
     }
-    result.workHistory = Array.isArray(payload.workHistory) ? payload.workHistory.filter(w => w && /^(code|design|architecture|principal)-[a-z0-9-]+$/i.test(w.id) && Number.isFinite(w.when) && Number.isFinite(w.score)).slice(-2000).map(w => ({id: w.id, ...(w.id.startsWith('principal-') ? {assessment:'objective-with-self-review'} : {}), kind: w.kind === 'code' ? 'code' : 'design', when: w.when, score: Math.max(0, Math.min(1, w.score)), passed: !!w.passed, assisted: !!w.assisted})) : Object.values(result.work).map(w => ({id: w.id, ...(w.id.startsWith('principal-') ? {assessment:'objective-with-self-review'} : {}), kind: w.kind, when: w.last, score: w.score, passed: w.passed, assisted: w.assisted}));
+    result.workHistory = Array.isArray(payload.workHistory) ? payload.workHistory.filter(w => w && /^(code|design|architecture|principal)-[a-z0-9-]+$/i.test(w.id) && Number.isFinite(w.when) && Number.isFinite(w.score)).map(w => ({id: w.id, ...(w.id.startsWith('principal-') ? {assessment:'objective-with-self-review'} : {}), kind: w.kind === 'code' ? 'code' : 'design', when: w.when, score: Math.max(0, Math.min(1, w.score)), passed: !!w.passed, assisted: !!w.assisted})) : Object.values(result.work).map(w => ({id: w.id, ...(w.id.startsWith('principal-') ? {assessment:'objective-with-self-review'} : {}), kind: w.kind, when: w.last, score: w.score, passed: w.passed, assisted: w.assisted}));
     for (const [key, value] of Object.entries(payload.notes || {})) {
       if (/^[a-z][a-z0-9-]{1,100}$/i.test(key) && typeof value === 'string') result.notes[key] = value.slice(0, 64000);
     }

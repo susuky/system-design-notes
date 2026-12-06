@@ -5,6 +5,11 @@ const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..'),data=require('../source/practice-data.js'),course=data.course;
 const shots=process.env.COURSE_TEST_ARTIFACT_DIR||path.resolve(root,'..','.audit-evidence-3db55f46','upgrade');
 fs.mkdirSync(shots,{recursive:true});
+async function openProgressTools(page, records=false) {
+ const menu=page.locator('.gallery-progress-tools');
+ if(!await menu.evaluate(el=>el.open)) await menu.locator(':scope > summary').click();
+ if(records){const bulk=page.locator('.gallery-progress-records');if(!await bulk.evaluate(el=>el.open)) await bulk.locator(':scope > summary').click();}
+}
 (async()=>{
  const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html;charset=utf-8');res.end(fs.readFileSync(path.join(root,'offline.html')));});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -51,7 +56,7 @@ fs.mkdirSync(shots,{recursive:true});
     await load(s);await go('learning-hub');
     assert.equal(await page.locator('#training-metrics .training-metric strong').first().innerText(),'0');
     assert.equal(await page.locator('#training-weak .training-weak-row').count(),0);
-    await page.locator('#training-start').click();
+    await page.evaluate(()=>CourseTraining.start('daily'));
     assert(await page.evaluate(()=>CourseTraining.snapshot().session.ids.every(id=>TrainingCore.matchesTrack(CoursePractice.questions.find(q=>q.id===id),CoursePractice.course,'ai'))));
    });
    await check(width+' changing track preserves the draft until starting a new group',async()=>{
@@ -82,13 +87,13 @@ fs.mkdirSync(shots,{recursive:true});
      const add=(when,passed,assisted)=>{s=TrainingCore.recordWork(s,{id:t.id,kind:t.kind,chapter:t.chapter,skill:t.title,score:passed?1:.4,passed,assisted},when);};
      add(now-9*d,true,true);add(now-8*d,true,false);add(now-1000,true,false);add(now,false,false);return s;
     });
-    await load(s);await go('learning-progress');
+    await load(s);await go('learning-progress');await openProgressTools(page,true);
     assert.equal(await page.locator('#training-evidence-metrics .training-metric strong').nth(0).innerText(),'1');
     assert.equal(await page.locator('#training-evidence-metrics .training-metric strong').nth(1).innerText(),'1');
     const finalMetric=page.locator('#training-evidence-metrics .training-metric').nth(2);
     assert.match(await finalMetric.innerText(),course==='sd'?/提示後獨立完成/:/延伸題獨立通過/);
     assert.equal(await finalMetric.locator('strong').innerText(),course==='sd'?'1':'0');
-    await page.locator('.training-evidence-details summary').click();
+    await openProgressTools(page,true);await page.locator('.training-evidence-details summary').click();
     assert.match(await page.locator('#training-evidence-list').innerText(),/最新解法仍有案例要修正/);
     assert.match(await page.locator('#training-evidence-list').innerText(),/從提示走到獨立完成/);
     await noOverflow();await page.screenshot({path:path.join(shots,course+'-evidence-'+width+'.png')});
@@ -96,9 +101,9 @@ fs.mkdirSync(shots,{recursive:true});
    if(course==='sd')await check(width+' architecture history survives export and import and reopens its workbench',async()=>{
     await page.evaluate(()=>window.dispatchEvent(new CustomEvent('course:attempt',{detail:{id:'architecture-rag',kind:'design',chapter:'chapter-20',skill:'RAG自由架構回歸',score:1,passed:true,assisted:false}})));
     await page.reload();await go('learning-progress');
-    const download=page.waitForEvent('download');await page.locator('#training-export').click();const file=await download;
+    const download=page.waitForEvent('download');await openProgressTools(page);await page.locator('#training-export').click();const file=await download;
     const backup=JSON.parse(fs.readFileSync(await file.path(),'utf8'));assert(backup.training.work['architecture-rag']);
-    await page.locator('#training-import-file').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+    await openProgressTools(page);await page.locator('#training-import-file').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
     await Promise.all([page.waitForEvent('load'),page.getByRole('button',{name:'匯入這份進度',exact:true}).click()]);
     await page.waitForFunction(()=>!!window.CourseTraining);assert(await page.evaluate(()=>!!CourseTraining.snapshot().work['architecture-rag']));
     await page.locator('#training-work-progress [data-work-id="architecture-rag"]').click();
@@ -119,12 +124,12 @@ fs.mkdirSync(shots,{recursive:true});
     const key='sd-design-studio-v1';assert.equal(bundle.storage[key].drafts.chat.reasoning.estimate,values.estimate);
     bundle.storage[key].drafts.chat.reasoning.requirements='另一台裝置：新增訊息保留三十天。';
     await go('learning-progress');
-    await page.locator('#training-import-file').setInputFiles({name:'second-device.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
+    await openProgressTools(page);await page.locator('#training-import-file').setInputFiles({name:'second-device.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
     await Promise.all([page.waitForEvent('load'),page.getByRole('button',{name:'合併兩份進度',exact:true}).click()]);
     await page.waitForFunction(()=>!!window.CourseTraining);
     const merged=await page.evaluate(()=>DesignStudio.snapshot().drafts.chat.reasoning.requirements);
     assert(merged.includes(values.requirements));assert(merged.includes('新增訊息保留三十天'));
-    const download=page.waitForEvent('download');await page.locator('#training-portfolio').click();
+    const download=page.waitForEvent('download');await openProgressTools(page);await page.locator('#training-portfolio').click();
     const file=await download,text=fs.readFileSync(await file.path(),'utf8');
     assert(text.includes(values.estimate));assert(text.includes('新增訊息保留三十天'));assert(text.includes('參數與測試結果'));
    });

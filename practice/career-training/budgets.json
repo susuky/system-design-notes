@@ -1,0 +1,8 @@
+{
+  "small": {
+    "min_samples": 3,
+    "min_success_rate": 0.99,
+    "p95_ms": 40,
+    "max_cost_ratio": 1.0
+  }
+}

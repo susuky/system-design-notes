@@ -17,6 +17,8 @@ class SourcePackageTests(unittest.TestCase):
             with ZipFile(ROOT / source_name(ROOT)) as archive:
                 names = set(archive.namelist())
                 self.assertIn('tools/course_assets.py', names)
+                for required in ('tools/gallery_visuals.py','tools/gallery_pages.py','source/gallery.js','source/gallery.css','tests/test_gallery_browser.py','tests/test_assessment_feedback.js'):
+                    self.assertIn(required, names)
                 self.assertIn('source/capstone-visuals.js', names)
                 self.assertNotIn('index.html', names)
                 self.assertNotIn('offline.html', names)

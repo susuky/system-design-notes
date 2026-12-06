@@ -1,4 +1,4 @@
-"""Package tracked course sources without generated reading editions."""
+"""Package tracked and new course sources without generated reading editions."""
 from __future__ import annotations
 import argparse
 import subprocess
@@ -15,7 +15,7 @@ def source_name(root):
             else 'system-design-notes-source.zip')
 
 def package(root, output):
-    tracked = subprocess.check_output(['git', 'ls-files', '-z'], cwd=root).decode('utf-8').split('\0')
+    tracked = subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z'], cwd=root).decode('utf-8').split('\0')
     excluded = {'index.html', 'offline.html', source_name(root)}
     count = 0
     with ZipFile(output, 'w') as archive:

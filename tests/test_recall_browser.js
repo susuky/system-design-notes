@@ -3,6 +3,11 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs');
 const {pathToFileURL}=require('node:url');
+async function openProgressTools(page, records=false) {
+ const menu=page.locator('.gallery-progress-tools');
+ if(!await menu.evaluate(el=>el.open)) await menu.locator(':scope > summary').click();
+ if(records){const bulk=page.locator('.gallery-progress-records');if(!await bulk.evaluate(el=>el.open)) await bulk.locator(':scope > summary').click();}
+}
 (async()=>{
 const root=path.resolve(__dirname,'..'),course=require('../source/practice-data.js').course;
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
@@ -37,7 +42,7 @@ assert.equal(merged.storage[course+'-recall-v1'].lessons[lesson].reviews.length,
 await page.goto(pathToFileURL(path.join(root,'index.html')).href+'#learning-hub');
 assert.equal(await page.locator('#training-week .training-day-cell').last().locator('strong').textContent(),'1','a completed recall belongs in today activity');
 await page.goto(pathToFileURL(path.join(root,'index.html')).href+'#learning-progress');
-const downloaded=page.waitForEvent('download');await page.locator('#training-export').click();const download=await downloaded;
+const downloaded=page.waitForEvent('download');await openProgressTools(page);await page.locator('#training-export').click();const download=await downloaded;
 const file=await download.path(),parsed=JSON.parse(fs.readFileSync(file,'utf8'));
 assert.equal(parsed.storage[course+'-recall-v1'].lessons[lesson].draft.recall,bundle.storage[course+'-recall-v1'].lessons[lesson].draft.recall);
 await page.goto(pathToFileURL(path.join(root,'index.html')).href+'#learning-path');

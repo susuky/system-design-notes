@@ -1,0 +1,9 @@
+8
+const 0 -2147483648
+const 1 1
+const 2 2147483647
+const 3 -1
+sub 4 0 1
+sub 5 2 3
+emit 4
+emit 5

@@ -1,0 +1,6 @@
+{"event_id":"old-a","tenant":"small","release":"v1","latency_ms":10,"cost_micros":100,"success":true}
+{"event_id":"old-b","tenant":"small","release":"v1","latency_ms":20,"cost_micros":100,"success":true}
+{"event_id":"old-c","tenant":"small","release":"v1","latency_ms":30,"cost_micros":100,"success":true}
+{"event_id":"new-a","tenant":"small","release":"v2","schema":2,"duration_us":9000,"cost_micros":80,"success":true}
+{"event_id":"new-b","tenant":"small","release":"v2","schema":2,"duration_us":18000,"cost_micros":80,"success":true}
+{"event_id":"new-c","tenant":"small","release":"v2","schema":2,"duration_us":60000,"cost_micros":80,"success":true}

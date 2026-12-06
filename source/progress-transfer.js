@@ -8,9 +8,21 @@
   const copy = value => JSON.parse(JSON.stringify(value));
   const later = (a, b, field = 'last') => !a ? copy(b) : !b ? copy(a) : copy(Number(b[field] || 0) > Number(a[field] || 0) ? b : a);
   function events(a, b) {
-    const result = (a || []).map(copy);
-    for (const item of b || []) if (!result.some(x => x.id === item.id && x.when === item.when && JSON.stringify(x) === JSON.stringify(item))) result.push(copy(item));
-    return result.sort((x, y) => x.when - y.when).slice(-2000);
+    const result = (a || []).map(copy), indexed = new Map();
+    const bucket = item => {
+      if (!indexed.has(item.id)) indexed.set(item.id, new Map());
+      const times = indexed.get(item.id);
+      if (!times.has(item.when)) times.set(item.when, []);
+      return times.get(item.when);
+    };
+    for (const item of result) bucket(item).push(item);
+    for (const item of b || []) {
+      const matches = bucket(item);
+      if (!matches.some(x => JSON.stringify(x) === JSON.stringify(item))) {
+        const saved = copy(item);result.push(saved);matches.push(saved);
+      }
+    }
+    return result.sort((x, y) => x.when - y.when);
   }
   function note(a, b) {
     if (!a) return b || '';
@@ -22,18 +34,25 @@
     const a = core.restore(left, left.course, questions), b = core.restore(right, left.course, questions), result = copy(a);
     result.history = events(a.history, b.history);
     result.workHistory = events(a.workHistory, b.workHistory);
+    const answerCounts = new Map(), workCounts = new Map();
+    for (const event of result.history) {
+      const count = answerCounts.get(event.id) || {attempts:0, correct:0, lapses:0};
+      count.attempts++;if (event.correct && !event.assisted) count.correct++;if (!event.correct) count.lapses++;
+      answerCounts.set(event.id, count);
+    }
+    for (const event of result.workHistory) workCounts.set(event.id, (workCounts.get(event.id) || 0) + 1);
     for (const id of new Set([...Object.keys(a.cards), ...Object.keys(b.cards)])) {
       const card = later(a.cards[id], b.cards[id]);
-      const attempts = result.history.filter(e => e.id === id);
-      card.attempts = Math.max(a.cards[id]?.attempts || 0, b.cards[id]?.attempts || 0, attempts.length);
-      card.correct = Math.max(a.cards[id]?.correct || 0, b.cards[id]?.correct || 0, attempts.filter(e => e.correct && !e.assisted).length);
-      card.lapses = Math.max(a.cards[id]?.lapses || 0, b.cards[id]?.lapses || 0, attempts.filter(e => !e.correct).length);
+      const counts = answerCounts.get(id) || {attempts:0, correct:0, lapses:0};
+      card.attempts = Math.max(a.cards[id]?.attempts || 0, b.cards[id]?.attempts || 0, counts.attempts);
+      card.correct = Math.max(a.cards[id]?.correct || 0, b.cards[id]?.correct || 0, counts.correct);
+      card.lapses = Math.max(a.cards[id]?.lapses || 0, b.cards[id]?.lapses || 0, counts.lapses);
       result.cards[id] = card;
     }
     for (const id of new Set([...Object.keys(a.work), ...Object.keys(b.work)])) {
       const work = later(a.work[id], b.work[id]);
       work.bestScore = Math.max(a.work[id]?.bestScore || 0, b.work[id]?.bestScore || 0);
-      work.attempts = Math.max(a.work[id]?.attempts || 0, b.work[id]?.attempts || 0, result.workHistory.filter(e => e.id === id).length);
+      work.attempts = Math.max(a.work[id]?.attempts || 0, b.work[id]?.attempts || 0, workCounts.get(id) || 0);
       result.work[id] = work;
     }
     for (const id of new Set([...Object.keys(a.notes), ...Object.keys(b.notes)])) result.notes[id] = note(a.notes[id], b.notes[id]);

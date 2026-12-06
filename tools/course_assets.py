@@ -158,3 +158,23 @@ def engineering_assets(root, course, assets_dir=None):
     reading = '<section id="engineering-reading" class="engineering-reading"><h2>工程實戰教學</h2><nav aria-label="工程實戰教材"><ul>' + ''.join(links) + '</ul></nav>' + ''.join(sections) + '</section>'
     data = json.dumps({'course': course, 'modules': modules}, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
     return reading, 'window.EngineeringData=' + data + ';\n'
+
+
+def professional_asset(root, folder=None, kind="professional"):
+    """Include the complete professional lab package in online and offline readers."""
+    import base64
+    import io
+    import zipfile
+    content = io.BytesIO()
+    base = root / 'practice' / kind
+    with zipfile.ZipFile(content, 'w', zipfile.ZIP_DEFLATED) as package:
+        for file in sorted(base.rglob('*')):
+            if not file.is_file() or any(part in ('__pycache__', 'target', 'build', 'reports') for part in file.relative_to(base).parts) or file.suffix in ('.pyc', '.exe', '.obj', '.o'):
+                continue
+            package.writestr(kind + '/' + file.relative_to(base).as_posix(), file.read_bytes())
+    if folder is None:
+        return 'data:application/zip;base64,' + base64.b64encode(content.getvalue()).decode()
+    folder.mkdir(parents=True, exist_ok=True)
+    filename = 'professional-practice.zip' if kind == 'professional' else kind + '.zip'
+    (folder / filename).write_bytes(content.getvalue())
+    return 'downloads/' + filename

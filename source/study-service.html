@@ -1,0 +1,23 @@
+<h2>連接 AI 導師與進度同步</h2>
+<ol>
+<li>下載<a data-study-bundle href="downloads/learning-bundle.zip" download>兩課離線包</a>，完整解壓縮。</li>
+<li>雙擊最外層的 <code>study-launcher.exe</code>，按「啟動學習」。教材會開啟今天的下一步，進度自動接續。</li>
+<li>要用 AI 導師，啟動前勾選「連接 AI 導師」，填入自己的 API key、模型名稱與 API URL。模型與網址會記住；勾選「在 Windows 記住 API key」會存入這個 Windows 帳戶的認證管理員。</li>
+</ol>
+<p>到「技術推理」選擇「AI 導師」，或在送出的作品按「請 AI 導師評審」。用量計入你設定的 API 帳戶。啟動器可隨時「忘記金鑰」。</p>
+<h3>另一台裝置接著學</h3>
+<p>啟動前勾選「讓同一網路的裝置連線」。第二台裝置連上同一網路後，開啟「複製網址」取得的完整網址，就會自動配對。保持啟動器運作；每次儲存會合併兩邊的進度。</p>
+<p>已有離線或其他網址的進度時，先在原頁「我的進展」匯出 JSON，再到服務頁匯入並選「合併兩份進度」。要暫停同步，取消「我的進展」內的「自動同步」；下次開啟仍維持暫停。</p>
+<details><summary>手動連線與其他平台</summary>
+<p>配對網址會自動填入連線碼。手動開網址時，在「我的進展 → 在另一台裝置接著學 → 連線設定」貼上啟動器的連線碼，再按「連接學習服務」。</p>
+<p>兩套教材並排放在同一個資料夾，在該資料夾執行：</p>
+<pre><code>python data-structures-algorithms-notes/tools/study_server.py</code></pre>
+<p>開啟 <a href="http://127.0.0.1:8765/data-structures-algorithms-notes/index.html#learning-hub" target="_blank" rel="noopener">本機教材</a>。在 PowerShell 設定 AI 與跨裝置選項：</p>
+<pre><code>$env:STUDY_AI_API_KEY = '你的 API key'
+$env:STUDY_AI_MODEL = '你的服務可用的模型名稱'
+$env:STUDY_AI_ENDPOINT = 'https://api.openai.com/v1/chat/completions'
+$env:STUDY_ACCESS_TOKEN = '自行設定的連線碼'
+python data-structures-algorithms-notes/tools/study_server.py --host 0.0.0.0</code></pre>
+<p>相容服務可改填完整 Chat Completions URL。進度預設保存在服務電腦使用者目錄的 <code>.learn-cs-progress</code>；用 <code>--data-dir</code> 指定資料夾。跨網路部署時由反向代理提供 HTTPS，頁面與 API 使用同一個來源。</p>
+</details>
+<p>免費離線學習可直接開啟課程 <code>index.html</code>：閱讀、新題診斷、實作、作品與自問練習均可接續。</p>

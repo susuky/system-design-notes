@@ -10,8 +10,8 @@
   const workshopStorageKey = data.course === 'dsa' ? 'dsa-code-arena-v1' : 'sd-design-studio-v1';
   const readerStorageKey = data.course === 'sd' ? 'system-design-textbook-v1' : 'dsa-course-state-v1';
   let state = core.initial(data.course), workshopMounted = false, activePane = 'learning-today';
-  let restoreCandidate = null, activeLesson = null;
-  const extensionModules = () => [window.RecallPractice, window.TransferLab || window.PrincipalLab, window.EngineeringPath, window.GrowthPath].filter(Boolean);
+  let restoreCandidate = null, activeLesson = null, dailyCoach = null;
+  const extensionModules = () => [window.RecallPractice, window.TransferLab || window.PrincipalLab, window.EngineeringPath, window.GrowthPath, window.SkillAssessment, window.ProfessionalPractice, window.CareerTraining, window.StudyDialogue].filter(Boolean);
   const extraStorageKeys = () => extensionModules().map(m => m.storageKey).filter(Boolean);
   function el(tag, text, className) {
     const node = document.createElement(tag);
@@ -137,6 +137,9 @@
     pauseCurrent(); state.session = {ids: valid, cursor: 0, mode, started: Date.now(), answers: {}};
     save(); renderDashboard(); setHash('practice-session'); renderPractice();
   }
+  function openAssessment(options = {}) {
+    window.SkillAssessment?.start(options); setHash('skill-assessment');
+  }
   function startDaily() {
     const goal = window.GrowthPath?.goalWork(state);
     if (goal?.assessment) { window.GrowthPath.openGoalWork(goal); return; }
@@ -174,6 +177,9 @@
     container.replaceChildren(first,second);
     window.EngineeringPath?.recommendation(container);
   }
+  function completedInSession(session) {
+    return session ? session.ids.filter(id => session.answers?.[id]).length : 0;
+  }
   function renderDashboard() {
     const now = Date.now(), pool = questions.filter(q => core.matchesTrack(q,data.course,state.settings.track)), summary = core.summary(pool, state, now);
     const ids = new Set(pool.map(q=>q.id));
@@ -182,14 +188,15 @@
     window.LearningPath?.recommend($('training-recommendation'), {data, meta, state, start, startQuestions, openWork});
     renderGrowth();
     $('training-day').textContent = new Date().toLocaleDateString('zh-TW', {month: 'long', day: 'numeric', weekday: 'short'});
-    $('training-metrics').replaceChildren(metric('到期複習', summary.due), metric('練過的題目', summary.practiced + ' / ' + pool.length), metric('曾獨立通過實作', learned));
+    const diagnostic = window.SkillAssessment?.summary?.() || {due:0,diagnosed:0,total:10,rows:[]};
+    $('training-metrics').replaceChildren(metric('到期複驗與複習', summary.due + diagnostic.due), metric('已診斷題型', diagnostic.diagnosed + ' / ' + diagnostic.total), metric('曾獨立通過實作', learned));
     const ongoing = unfinished(state.session) && sessionFits(state.session);
     $('training-plan-title').textContent = ongoing ? '繼續完成這一組' : summary.due ? '把上次學過的觀念再解一次' : '先從一小組題目開始';
-    $('training-plan-copy').textContent = ongoing ? '你已經完成 ' + state.session.cursor + ' / ' + state.session.ids.length + ' 題，之前的答案與草稿都還留著。' : summary.repair ? '先回頭補上之前卡住的觀念，再穿插新的應用題；每一題都有推導和對應單元。' : '作答完先看推導，再回互動實驗驗證；到複習時間的題目會優先跳出來。';
+    $('training-plan-copy').textContent = ongoing ? '已作答 ' + completedInSession(state.session) + ' / ' + state.session.ids.length + ' 題，之前的答案與草稿都還留著。' : summary.repair ? '先回頭補上之前卡住的觀念，再穿插新的應用題；每一題都有推導和對應單元。' : '作答完先看推導，再回互動實驗驗證；到複習時間的題目會優先跳出來。';
     $('training-start').textContent = ongoing ? '繼續這一組' : '開始今天的訓練';
     $('training-minutes').value = String(state.settings.minutes); $('training-track').value = state.settings.track;
-    const future = pool.map(q=>state.cards[q.id]).filter(c => c && c.due > now).sort((a, b) => a.due - b.due);
-    $('training-next-review').textContent = summary.due ? summary.due + ' 題已到複習時間。' : future.length ? '下一次複習：' + formatDue(future[0].due) + '。' : '做完第一組題目，系統就會幫你排好下次複習時間。';
+    const future = [...pool.map(q=>state.cards[q.id]),...diagnostic.rows.map(row=>({due:row.dueAt}))].filter(c => c && c.due > now).sort((a, b) => a.due - b.due);
+    $('training-next-review').textContent = summary.due + diagnostic.due ? (summary.due + diagnostic.due) + ' 項已到複習時間。' : future.length ? '下一次複習：' + formatDue(future[0].due) + '。' : '做完第一組題目，系統就會幫你排好下次複習時間。';
     const paused = $('training-paused');
     if (paused) {
       const otherTrack=unfinished(state.session)&&!sessionFits(state.session);
@@ -230,6 +237,7 @@
       return row;
     }) : [el('p', summary.practiced ? '目前沒有卡住待修正的題目，去挑個工程挑戰，把學到的方法串成完整設計吧。' : '先做一次能力診斷，就能找出最值得優先補強的地方。', 'training-small')]));
     window.GrowthPath?.daily({data,meta,state,start,startQuestions,openWork});
+    dailyCoach?.render();
   }
   function answerFeedback(q, answer) {
     const panel = el('section', null, 'practice-feedback ' + (answer.correct ? 'is-correct' : 'is-repair'));
@@ -285,7 +293,7 @@
     const q = byQuestion.get(s.ids[s.cursor]), answered = s.answers[q.id], draft = s.draft || {};
     const position = el('div', null, 'practice-position');
     position.append(el('span', (s.cursor + 1) + ' / ' + s.ids.length), el('span', q.skill), el('span', ['基礎', '應用', '整合'][(q.difficulty || 1) - 1]));
-    const progress = el('progress'); progress.max = s.ids.length; progress.value = s.cursor; progress.setAttribute('aria-label', '本組練習進度');
+    const progress = el('progress'); progress.max = s.ids.length; progress.value = completedInSession(s); progress.setAttribute('aria-label', '本組作答進度');
     const form = el('form', null, 'practice-form'); form.noValidate = true;
     const prompt = el('h3', q.prompt); prompt.id = 'practice-prompt'; form.setAttribute('aria-labelledby', prompt.id);
     form.append(prompt);
@@ -354,20 +362,22 @@
   }
   function renderProgress() {
     const summary = core.summary(questions, state, Date.now());
-    $('learning-progress-summary').replaceChildren(metric('已練題目', summary.practiced + ' / ' + questions.length), metric('間隔複習通過', summary.retained), metric('獨立作答正確率', summary.accuracy === null ? '—' : summary.accuracy + '%'));
+    const totals=window.CourseLearningCoach.answerStats([...(state.history||[]),...(window.SkillAssessment?.snapshot?.().attempts||[])]);
+    $('learning-progress-summary').replaceChildren(metric('閱讀題庫已練', summary.practiced + ' / ' + questions.length), metric('閱讀題複習通過', summary.retained), metric('累計獨立答對率', totals.rate === null ? '—' : totals.rate + '%'));
     const evidence = core.workEvidence(state,catalogue());
-    const names = {new: '未練習', repair: '再練一次', due: '到期複習', learning: '學習中', retained: '間隔複習通過'};
+    const names = {new: '未練', repair: '待補強', due: '到期', learning: '學習中', retained: '複習通過'};
     $('training-chapter-progress').replaceChildren(...meta.map(chapter => {
       const qs = questions.filter(q => q.chapter === chapter.id), practiced = qs.filter(q => state.cards[q.id]), correct = qs.filter(q => state.cards[q.id]?.lastScore === 1), retained = qs.filter(q => core.retained(state.cards[q.id]));
       const row = el('div', null, 'training-chapter-row'), info = el('div');
       info.append(link(chapter.number + ' ' + chapter.short, chapter.id));
-      const statuses = [...new Set(qs.map(q => names[core.status(state.cards[q.id], Date.now())]))];
+      const counts=new Map();for(const q of qs){const status=core.status(state.cards[q.id],Date.now());counts.set(status,(counts.get(status)||0)+1);}const statuses=[...counts].map(([status,count])=>names[status]+' '+count+' 題');
       const projects=evidence.rows.filter(item=>item.independent && (item.chapters||[]).includes(chapter.id)).length;
       info.append(el('span',statuses.join(' · ')+(projects?' · '+projects+' 個實作獨立通過':''),'training-small'));
       const progress = el('progress'); progress.max = qs.length || 1; progress.value = correct.length; progress.setAttribute('aria-label', chapter.short + '，最近獨立答對 ' + correct.length + ' / ' + qs.length);
       row.append(info, progress, el('span', practiced.length + ' / ' + qs.length, 'training-small'), button(practiced.length ? '再練' : '開始', () => start('chapter', chapter.id), 'small-button')); return row;
     }));
     renderEvidence();
+    dailyCoach?.progress($('learning-progress'));
     window.GrowthPath?.mountProgress($('learning-progress'));
     const recall=window.RecallPractice?.summary();
     let advanced=$('learning-recall-progress');
@@ -427,7 +437,7 @@
     }
     return result;
   }
-  function applyBundle(bundle) {
+  function applyBundle(bundle, options = {}) {
     const next = core.restore(bundle.training, data.course, questions), keys = [storageKey, workshopStorageKey, readerStorageKey, ...extraStorageKeys()], before = {}, changed = [];
     try {
       for (const key of keys) before[key] = localStorage.getItem(key);
@@ -440,7 +450,11 @@
       for (const key of changed.reverse()) {try {if (before[key] == null) localStorage.removeItem(key); else localStorage.setItem(key, before[key]);} catch (_) {}}
       throw new Error('瀏覽器存不進這份進度。同步檔還沒動到，等空間清出來或換個環境再匯入就好。');
     }
-    state = next; window.dispatchEvent(new CustomEvent('course:import')); location.reload();
+    state = next;
+    for (const key of keys) if (before[key] !== localStorage.getItem(key)) window.dispatchEvent(new StorageEvent('storage', {key, oldValue:before[key], newValue:localStorage.getItem(key), storageArea:localStorage}));
+    window.dispatchEvent(new CustomEvent('course:import',{detail:{reload:options.reload!==false}}));
+    if (options.reload !== false) location.reload();
+    else {renderDashboard();if(activePane==='learning-progress')renderProgress();}
   }
   function portfolio() {
     const summary = core.summary(questions, state, Date.now());
@@ -504,23 +518,28 @@
         if(item.left<box.left||item.right>box.right)navigation.scrollLeft+=(item.left+item.right-box.left-box.right)/2;
       }
       if (activePane === 'learning-today') renderDashboard();
+      if (activePane === 'skill-assessment') window.SkillAssessment?.mount($('skill-assessment-content'));
+      if (activePane === 'professional-practice') {showCareer(!!target.closest('#career-training-panel'));window.ProfessionalPractice?.refresh?.();window.CareerTraining?.refresh?.();}
+      if (activePane === 'study-dialogue') window.StudyDialogue?.refresh?.();
       if (activePane === 'practice-session') renderPractice();
       if (activePane === 'learning-progress') renderProgress();
       if (activePane === 'recall-practice') window.RecallPractice?.mount($('recall-content'));
       if (activePane === 'transfer-lab') window.TransferLab?.mount($('transfer-lab-content'));
       if (activePane === 'principal-lab') window.PrincipalLab?.mount($('principal-lab-content'));
       if (activePane === 'engineering-path') window.EngineeringPath?.mount($('engineering-path-content'));
-      if (activePane === 'learning-path') { window.LearningPath?.mount($('learning-path-content'), {data, meta, state, start, startQuestions, openWork}); window.GrowthPath?.mountPath($('learning-path-content'), {data,meta,state,start,startQuestions,openWork}); }
+      if (activePane === 'learning-path') { window.LearningPath?.mount($('learning-path-content'), {data, meta, state, start, startQuestions, openWork}); window.GrowthPath?.mountPath($('learning-path-content'), {data,meta,state,start,startQuestions,openWork}); const professional = link('專業實戰與可審閱作品', 'professional-practice'); professional.className='professional-route-link'; $('learning-path-content').prepend(professional); }
       if (activePane === 'engineering-workshop' && !workshopMounted) {
         (window.CodeArena || window.DesignStudio)?.mount($('workshop-content')); workshopMounted = true;
       }
     }
     const tools = $('reader-practice');
     if (tools) {
-      tools.hidden = !chapter;
-      if (chapter) {
+      const readingLesson = !!chapter && !document.body.classList.contains('is-chapter-gallery');
+      tools.hidden = !readingLesson;
+      if (readingLesson) {
         activeLesson = target.closest('.lesson-unit')?.dataset.lesson || (target.closest('article')?.querySelector('.lesson-unit')?.dataset.lesson);
         $('reader-recall-button').onclick = () => window.RecallPractice?.open(activeLesson);
+        $('reader-dialogue-button').onclick = () => {const unit=document.querySelector('.lesson-unit[data-lesson="'+CSS.escape(activeLesson||'')+'"]');window.StudyDialogue?.open((unit?.innerText||$(activeLesson)?.textContent||'').slice(0,6000));setHash('study-dialogue');};
         $('reader-practice-button').onclick = () => start('lesson', chapter.id, false, activeLesson);
         $('reader-return-practice').hidden = !state.session || state.session.cursor >= state.session.ids.length;
         $('reader-return-practice').onclick = () => setHash('practice-session');
@@ -529,9 +548,9 @@
       }
     }
   }
-  $('hero-training-start')?.addEventListener('click', event => {event.preventDefault(); startDaily();});
-  $('training-start').addEventListener('click', startDaily);
-  $('training-diagnostic').addEventListener('click', () => start('diagnostic'));
+  $('hero-training-start')?.addEventListener('click', event => {event.preventDefault(); dailyCoach ? dailyCoach.start() : startDaily();});
+  $('training-start').addEventListener('click', () => dailyCoach ? dailyCoach.start() : startDaily());
+  $('training-diagnostic').addEventListener('click', () => openAssessment({minutes:state.settings.minutes}));
   $('training-minutes').addEventListener('change', event => {state.settings.minutes = Number(event.target.value); save(); renderDashboard();});
   $('training-track').addEventListener('change', event => {
     state.settings.track = event.target.value;
@@ -556,7 +575,12 @@
       const feedback = checkpoints.reduce((total, row) => total + (Array.isArray(row.feedback) ? row.feedback.length : 0), 0);
       const reasoning = projects.flatMap(project => Object.values(project.exercises || {})).flatMap(row => [row, ...(Array.isArray(row.history) ? row.history : [])]).filter(row => typeof row.answer === 'string' && row.answer.trim()).length;
       const engineering = artifacts || feedback || reasoning ? '；工程實戰含 ' + artifacts + ' 份作品、' + feedback + ' 份評審回饋、' + reasoning + ' 份推理紀錄' : '';
-      output.textContent = '檔案包含 ' + count.practiced + ' 題練習與 ' + Object.keys(candidate.notes).length + ' 則筆記' + engineering + '。';
+      const diagnostics = bundle.storage?.[data.course+'-skill-assessment-v1']?.attempts?.length || 0;
+      const workRows = [...Object.values(bundle.storage?.[data.course+'-professional-practice-v1']?.rows||{}),...Object.values(bundle.storage?.[data.course+'-career-training-v1']?.rows||{})];
+      const works = workRows.filter(row=>Object.values(row.work||{}).some(value=>typeof value==='string'&&value.trim())).length;
+      const conversations = (bundle.storage?.[data.course+'-study-dialogue-v1']?.sessions||[]).filter(row=>row.context?.trim()||row.draft?.trim()||row.turns?.length).length;
+      const parts = [count.practiced?count.practiced+' 題閱讀練習':'',Object.keys(candidate.notes).length?Object.keys(candidate.notes).length+' 則筆記':'',diagnostics?diagnostics+' 次能力診斷':'',works?works+' 份作品（含草稿）':'',conversations?conversations+' 段推理對話':''].filter(Boolean);
+      output.textContent = '檔案包含 '+(parts.length?parts.join('、'):'尚未作答的學習設定')+engineering+'。';
       const keepBoth = button('合併兩份進度', () => {
         const local = buildBundle(), remote = restoreCandidate;
         if (!remote) return;
@@ -621,7 +645,25 @@
   });
   window.addEventListener('course:attempt', event => {state = core.recordWork(state, event.detail, Date.now()); save(); renderDashboard();});
   window.CourseTraining = {route, start, startQuestions, openWork, snapshot: () => JSON.parse(JSON.stringify(state)), exportProgress, buildBundle, mergeBundle, applyBundle};
+  window.SkillAssessment = window.CourseSkillAssessment?.create({course:data.course});
+  window.ProfessionalPractice = window.CourseProfessionalTracks?.mount($('professional-content'), {course:data.course,onChange:()=>window.dispatchEvent(new CustomEvent('course:saved',{detail:{source:'professional-practice'}}))});
+  window.StudyDialogue = window.CourseStudyDialogue?.mount($('study-dialogue-content'), {course:data.course});
+  window.CareerTraining = window.CourseCareerTraining?.mount($('career-training'), {
+    course:data.course,
+    dialogue:()=>window.StudyDialogue?.snapshot?.(),
+    onBack:()=>{showCareer(false);setHash('professional-practice');},
+    onReview:packet=>{window.StudyDialogue?.openReview(packet);setHash('study-dialogue');},
+    onOpenNative:id=>{showCareer(false);window.ProfessionalPractice?.open(id);},
+    onChange:()=>window.dispatchEvent(new CustomEvent('course:saved',{detail:{source:'career-training'}}))
+  });
+  function showCareer(visible){$('career-training-panel').hidden=!visible;$('professional-content').hidden=visible;}
+  if(window.CareerTraining){const openCareer=window.CareerTraining.open;window.CareerTraining.open=(id,context)=>{showCareer(true);openCareer?.(id,context);setHash('career-training');$('career-training').scrollIntoView({block:'start'});};}
+
+  dailyCoach = window.CourseLearningCoach?.mount({course:data.course,training:()=>state,legacyStart:startDaily,openAssessment,openWork});
+  let refreshScheduled=false;
+  window.addEventListener('course:saved',()=>{if(refreshScheduled)return;refreshScheduled=true;queueMicrotask(()=>{refreshScheduled=false;if(!hub.hidden&&activePane==='learning-today')renderDashboard();if(!hub.hidden&&activePane==='learning-progress')renderProgress();});});
   window.CourseSync?.mount?.();
+  window.CourseService?.mount?.();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!hub.hidden&&activePane==='learning-today')renderDashboard();});
   renderDashboard();
 })();

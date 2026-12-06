@@ -30,6 +30,11 @@ function changeWorkshopText(value, text) {
   else value.drafts[id] = text;
 }
 
+async function openProgressTools(page, records=false) {
+ const menu=page.locator('.gallery-progress-tools');
+ if(!await menu.evaluate(el=>el.open)) await menu.locator(':scope > summary').click();
+ if(records){const bulk=page.locator('.gallery-progress-records');if(!await bulk.evaluate(el=>el.open)) await bulk.locator(':scope > summary').click();}
+}
 (async () => {
   const browser = await chromium.launch({headless:true, ...(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {})});
   const errors = [], checks = [];
@@ -65,14 +70,14 @@ function changeWorkshopText(value, text) {
     }
   }
   async function exported(page) {
-    await move(page, '#learning-progress', '#training-export');
+    await move(page, '#learning-progress', '.gallery-progress-tools');await openProgressTools(page);
     const pending = page.waitForEvent('download');
-    await page.locator('#training-export').click();
+    await openProgressTools(page);await page.locator('#training-export').click();
     const download = await pending;
     return JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
   }
   async function upload(page, bundle) {
-    await page.locator('#training-import-file').setInputFiles({
+    await openProgressTools(page);await page.locator('#training-import-file').setInputFiles({
       name:course + '-progress.json', mimeType:'application/json',
       buffer:Buffer.from(JSON.stringify(bundle))
     });

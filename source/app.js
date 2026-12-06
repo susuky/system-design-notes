@@ -141,7 +141,7 @@
     try { return decodeURIComponent(location.hash.slice(1)); } catch (_) { return ''; }
   }
   function updateReadingProgress() {
-    if (!current) { $('reading-progress').style.width = '0%'; return; }
+    if (!current || document.body.classList.contains('is-chapter-gallery')) { $('reading-progress').style.width = '0%'; return; }
     const article = $(current.id), top = article.getBoundingClientRect().top + window.scrollY;
     const length = Math.max(1, article.offsetHeight - window.innerHeight * 0.65);
     const percentage = Math.max(0, Math.min(100, (window.scrollY - top + 110) / length * 100));
@@ -152,7 +152,7 @@
   function trackReading() {
     if (printing) return;
     updateReadingProgress();
-    if (!current || document.body.dataset.readingView === 'unit') return;
+    if (!current || document.body.dataset.readingView !== 'chapter') return;
     let anchor = current.id;
     for (const topic of current.topics) {
       if (!$(topic.id).closest('[hidden]') && $(topic.id).getBoundingClientRect().top <= 150) anchor = topic.id;
@@ -177,6 +177,7 @@
       if (link.getAttribute('href') === '#' + activeLab) link.setAttribute('aria-current', 'true');
       else link.removeAttribute('aria-current');
     });
+    const browsingTopics = !!current && (target === article || !!target.closest('[data-chapter-gallery]'));
     $('course-home').hidden = !!current;
     $('reader').hidden = !current;
     meta.forEach(ch => {$(ch.id).hidden = current ? ch.id !== current.id : true;});
@@ -200,14 +201,14 @@
         link.querySelector('strong').textContent = next ? `${next.number} ${next.short}` : '首頁';
         link.querySelector('span').textContent = next ? (id === 'prev-chapter' ? '上一章' : '下一章') : '回到首頁';
       }
-      state.last = {chapter: current.id, anchor: hash || current.id};
+      if (!browsingTopics) state.last = {chapter: current.id, anchor: hash || current.id};
     } else document.title = '系統設計';
     if (window.CourseReader) {
       target = window.CourseReader.show(current, target);
-      if (current) { state.last = {chapter: current.id, anchor: target.id || target.closest('.lesson-unit')?.dataset.lesson || current.id}; }
+      if (current && !browsingTopics) { state.last = {chapter: current.id, anchor: target.id || target.closest('.lesson-unit')?.dataset.lesson || current.id}; }
     }
-    currentUnit = current ? target.closest('.lesson-unit')?.dataset.lesson || current.topics[0]?.id : null;
-    if (current) {state.lastAt = Date.now(); save();}
+    currentUnit = current && !browsingTopics ? target.closest('.lesson-unit')?.dataset.lesson || current.topics[0]?.id : null;
+    if (current && !browsingTopics) {state.lastAt = Date.now(); save();}
     window.CourseTraining?.route(target, current);
     refreshProgress();
     if ($('sidebar').classList.contains('is-open')) setDrawer(false, false);
@@ -241,6 +242,7 @@
     const walker = document.createTreeWalker(article, NodeFilter.SHOW_ELEMENT);
     let node, section = {id: chapter.id, chapter: chapter.short, title: chapter.title, text: '', keywords: chapter.keywords, nodes: []};
     while ((node = walker.nextNode())) {
+      if (node.closest('[data-chapter-gallery]')) continue;
       const tag = node.tagName.toUpperCase();
       if (tag === 'H3' && node.id) { searchIndex.push(section); section = {id: node.id, chapter: chapter.short, title: node.textContent.trim(), text: '', keywords: node.dataset.syllabus || '', nodes: []}; }
       if (['P', 'LI', 'PRE', 'FIGCAPTION', 'TD', 'TH', 'SUMMARY', 'H2', 'H4', 'TEXT'].includes(tag)) { section.text += ' ' + node.textContent.trim(); section.nodes.push(node); }
@@ -375,7 +377,7 @@
   window.addEventListener('hashchange', route);
   window.addEventListener('scroll', trackReading, {passive: true});
   let replacingProgress = false;
-  window.addEventListener('course:import', () => {replacingProgress = true;});
+  window.addEventListener('course:import', event => {replacingProgress = event.detail?.reload !== false;});
   window.addEventListener('pagehide', () => {if (!replacingProgress) save();});
   window.addEventListener('resize', () => {if (!window.matchMedia('(max-width: 900px)').matches && $('sidebar').classList.contains('is-open')) setDrawer(false, false);});
   window.addEventListener('beforeprint', beforePrint);

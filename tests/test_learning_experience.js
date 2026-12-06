@@ -5,6 +5,11 @@ const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..'),data=require('../source/practice-data.js'),course=data.course;
 const core=require('../source/training-core.js');
 const shots=process.env.COURSE_TEST_ARTIFACT_DIR||path.join(root,'docs','review','upgrade-20261202');fs.mkdirSync(shots,{recursive:true});
+async function openProgressTools(page, records=false) {
+ const menu=page.locator('.gallery-progress-tools');
+ if(!await menu.evaluate(el=>el.open)) await menu.locator(':scope > summary').click();
+ if(records){const bulk=page.locator('.gallery-progress-records');if(!await bulk.evaluate(el=>el.open)) await bulk.locator(':scope > summary').click();}
+}
 (async()=>{
  const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(fs.readFileSync(path.join(root,'offline.html')));});await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const url='http://127.0.0.1:'+server.address().port+'/index.html';
@@ -72,16 +77,16 @@ const shots=process.env.COURSE_TEST_ARTIFACT_DIR||path.join(root,'docs','review'
      other.notes[q.lesson]='另一台裝置：用反例確認。';other.session={ids:[q.id],cursor:0,mode:'daily',started:1234,answers:{},draft:{response:'7',confidence:'sure',hint:false}};
      return {format:'course-learning-progress',version:1,course:CoursePractice.course,training:other,storage:{}};
    });
-   await page.reload();await go('learning-progress');await page.locator('#training-import-file').setInputFiles({name:'other-device.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
+   await page.reload();await go('learning-progress');await openProgressTools(page);await page.locator('#training-import-file').setInputFiles({name:'other-device.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
    await Promise.all([page.waitForEvent('load'),page.getByRole('button',{name:'合併兩份進度',exact:true}).click()]);
    await page.waitForFunction(()=>!!window.CourseTraining);let s=await snapshot();assert(s.cards[data.questions[1].id]);
    assert(s.notes[data.questions[0].lesson].includes('這台裝置'));assert(s.notes[data.questions[0].lesson].includes('另一台裝置'));
    const sessions=[s.session,...s.pausedSessions].filter(Boolean);assert(sessions.some(x=>x.draft?.response==='7'));
-   const before=s.history.length;await page.locator('#training-import-file').setInputFiles({name:'other-device.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
+   const before=s.history.length;await openProgressTools(page);await page.locator('#training-import-file').setInputFiles({name:'other-device.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
    await Promise.all([page.waitForEvent('load'),page.getByRole('button',{name:'合併兩份進度',exact:true}).click()]);await page.waitForFunction(()=>!!window.CourseTraining);s=await snapshot();assert.equal(s.history.length,before);
  });
  await check('wrong-course import leaves the current work intact',async()=>{
-   const before=await snapshot();await page.locator('#training-import-file').setInputFiles({name:'wrong.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'course-learning-progress',version:1,course:course==='dsa'?'sd':'dsa',training:{}}))});
+   const before=await snapshot();await openProgressTools(page);await page.locator('#training-import-file').setInputFiles({name:'wrong.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'course-learning-progress',version:1,course:course==='dsa'?'sd':'dsa',training:{}}))});
    await page.waitForFunction(()=>document.getElementById('training-import-status').textContent.includes('匯入失敗'));
    assert.match(await page.locator('#training-import-status').innerText(),/匯入失敗/);assert.deepEqual(await snapshot(),before);
  });

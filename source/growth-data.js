@@ -23,7 +23,7 @@ const work={
  ],
  ml:[
   [task('dsa','runtime-engineering','記憶體、數值與執行成本'),task('sd','ml-systems','Autograd 與因果遮罩')],
-  [task('dsa','capstone-autograd-engine','寫出自己的 Tensor 與梯度引擎','gradients'),task('sd','capstone-research-stack','Tokenizer、Attention 與 Optimizer')],
+  [task('dsa','capstone-autograd-engine','從共享圖開始寫 Tensor 與梯度引擎','graph'),task('sd','capstone-research-stack','Tokenizer、Attention 與 Optimizer')],
   [task('sd','capstone-research-stack','CPU／GPU 正確性與分散式訓練'),task('sd','capstone-reliable-worker','訓練工作恢復與資料持久化')],
   [task('sd','capstone-inference-engine','分頁 KV 與連續批次','scheduler'),task('sd','capstone-parallel-training','張量、流水線與專家平行','tensor'),task('sd','capstone-post-training','偏好學習與上線評估'),task('sd','capstone-principal-leadership','協調平台與產品的取捨','alignment')],
   [task('sd','capstone-principal-leadership','向主管提出算力投資建議','executive'),task('sd','capstone-principal-strategy','算力投資與停止條件','investment'),task('sd','capstone-principal-leadership','讓平台團隊獨立承擔決策','delegation'),task('sd','capstone-parallel-training','跨主機拓撲與故障恢復','recovery')]
@@ -117,6 +117,17 @@ const advanced=[
  ]}
 ];
 function advancedFor(role,level){return advanced.filter(t=>t.id==='principal'||t.id==='leadership'?level>=3:role!=='swe'&&level>=1);}
-function stages(role){return common.map((s,i)=>({...s,id:String(i),level:levels[i],focus:roleNotes[role][i],tasks:work[role][i]}));}
+const autogradReadings=[
+ {course:'dsa',topic:'c06-topological',label:'拓樸排序：先完成依賴，再排程',cover:'topological'},
+ {course:'dsa',project:'capstone-autograd-engine',lesson:'numpy-shapes',label:'Python／NumPy：形狀與逐元素運算',cover:'numpy-broadcast'},
+ {course:'dsa',project:'capstone-autograd-engine',lesson:'matrix-product',label:'矩陣乘法：列乘欄與維度契約',cover:'matrix-product'},
+ {course:'dsa',project:'capstone-autograd-engine',lesson:'chain-rule',label:'鏈式法則：局部斜率與數值梯度',cover:'autograd'},
+ {course:'dsa',project:'capstone-autograd-engine',lesson:'graph-order',label:'共享 DAG：反向順序與梯度累加',cover:'topological'}
+];
+function stages(role){return common.map((s,i)=>({...s,...(role!=='swe'&&i===1?{
+ title:'從共享圖走到可驗證的梯度',
+ scope:'先手算形狀、矩陣乘法與鏈式法則，再交付第 1 項共享 DAG。完整專題的形狀驗證、模型訓練與擴充評審沿後續進階路線完成。',
+ read:{dsa:[6,25],sd:[17,18]},readings:autogradReadings
+}:{}),id:String(i),level:levels[i],focus:roleNotes[role][i],tasks:work[role][i]}));}
 return {roles,levels,projectSteps,stages,sources,followups,advanced,advancedFor};
 });

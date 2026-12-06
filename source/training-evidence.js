@@ -1,9 +1,9 @@
 /* Evidence derives from actual attempts, current artifacts and imported runs. */
 (function (root, factory) {
-  const api = factory();
+  const api = factory(typeof module === 'object' && module.exports ? require('./engineering-path.js') : root.EngineeringReview);
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.TrainingEvidence = api;
-})(typeof globalThis === 'undefined' ? null : globalThis, function () {
+})(typeof globalThis === 'undefined' ? null : globalThis, function (review) {
   'use strict';
   const DAY = 86400000;
   function retention(training, now = Date.now()) {
@@ -234,7 +234,8 @@
         const key = task.course+'/'+task.project+'/'+step.id;
         if (seen.has(key)) continue;
         seen.add(key);
-        const unit = {...task,step:step.id,label:step.title}, row = lookup(unit), status = classify(row);
+        const unit = {...task,step:step.id,label:step.title}, row = lookup(unit), classified = classify(row,unit), assessment = review.reviewEvidence(row);
+        const status = classified.kind==='reviewed'&&!assessment.ready?{...classified,kind:'submitted',label:'待補逐項評審',needsRubric:true}:classified;
         const revisited = !!row?.completedAt && (row.revisits || []).some(r => r.at >= row.completedAt + 7*DAY && r.at <= now && r.text?.trim());
         units.push({...unit,status,revisited});
       }
@@ -247,7 +248,8 @@
     });
     const reviewed = units.filter(u => u.status.kind === 'reviewed').length;
     const submitted = units.filter(u => ['submitted','reviewed','revise'].includes(u.status.kind)).length;
-    return {units,tests,total:units.length,submitted,reviewed,revisited:units.filter(u => u.revisited).length,testsPassed:tests.filter(t => t.passed).length,ready:units.length > 0 && reviewed === units.length && tests.every(t => t.passed)};
+    const revisited=units.filter(u => u.revisited).length,ready=units.length > 0 && reviewed === units.length && tests.every(t => t.passed);
+    return {units,tests,total:units.length,submitted,reviewed,revisited,testsPassed:tests.filter(t => t.passed).length,ready,retainedReady:ready&&revisited===units.length};
   }
   function brief(goal, data, evidence) {
     const stage = data.stages(goal.role)[goal.level];

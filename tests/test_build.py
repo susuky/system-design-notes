@@ -35,7 +35,10 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(info['topics'], 122)  # Actual readable sections, including reference units.
         self.assertGreaterEqual(info['headings'], info['chapters'])
         for chapter in (self.root / 'chapters').glob('*.html'):
-            self.assertIn(chapter.read_text(), output)
+            opening, body = chapter.read_text().split('>', 1)
+            self.assertIn(opening + '>\n<section class="chapter-gallery"', output)
+            self.assertIn(body, output)
+        self.assertEqual(output.count('data-chapter-gallery hidden'), 24)
         self.assertEqual(output.count('data-sd-lab="'), 6)
         self.assertNotIn('<script src=', output)
         self.assertNotIn('<link rel="stylesheet"', output)

@@ -210,6 +210,14 @@ standalone_lesson = _assets['standalone_lesson']
 engineering_assets = _assets['engineering_assets']
 externalize_page = _assets['externalize_page']
 career_guide_template = _assets['career_guide_template']
+professional_asset = _assets['professional_asset']
+_gallery_art = runpy.run_path(str(ROOT / 'tools' / 'gallery_visuals.py'))
+_gallery_pages = runpy.run_path(str(ROOT / 'tools' / 'gallery_pages.py'))
+cover_svg = _gallery_art['cover_svg']
+cover_catalog = _gallery_art['cover_catalog']
+cover_caption = _gallery_art['cover_caption']
+chapter_card = _gallery_pages['chapter_card']
+chapter_gallery = _gallery_pages['chapter_gallery']
 
 def build(root: Path = ROOT, output: Path | None = None, standalone=True):
     root = Path(root)
@@ -249,12 +257,12 @@ def build(root: Path = ROOT, output: Path | None = None, standalone=True):
         public = outline['chapters'][i - 1]
         meta.append({'id': chapter_id, 'number': f'{i:02}', 'title': title, 'short': short, 'keywords': ' '.join([english, public['title'], *public['topics']]), 'topics': parser.headings, 'syllabusTopics': public['topics']})
         # Keep the entire source body, including every SVG, story and exercise.
-        contents.append(content)
+        contents.append(chapter_gallery(content, 'sd', meta[-1], description, cover_svg))
         if group != previous_group:
             sidebar.append(f'<li class="nav-group">{group}</li>')
             previous_group = group
         sidebar.append(f'<li><a class="chapter-link" data-chapter="{chapter_id}" href="#{chapter_id}"><span class="chapter-number">{i:02}</span><span>{html.escape(short)}</span><span class="nav-done" aria-hidden="true"></span></a></li>')
-        cards.append(f'<li><a href="#{chapter_id}"><span class="map-number">{i:02}</span><span class="map-content"><strong>{html.escape(short)}</strong><span class="map-summary">{html.escape(description)}</span></span><span class="map-arrow" aria-hidden="true">↗</span></a></li>')
+        cards.append(chapter_card('sd', meta[-1], cover_caption('sd', chapter_id, short), cover_svg))
     source = root / 'source'
     prism = source / 'vendor' / 'prism'
     highlight_js = '\n'.join([
@@ -282,15 +290,24 @@ def build(root: Path = ROOT, output: Path | None = None, standalone=True):
     replacements.update({
         'PRINCIPAL_READING': (source / 'principal-reading.html').read_text(encoding='utf-8'),
         'TRAINING_HTML': (source / 'training.html').read_text(encoding='utf-8').replace('<!-- ADVANCED_PANE -->', (source / 'principal-lab.html').read_text(encoding='utf-8')),
-        'TRAINING_JS': chr(10).join((source / name).read_text(encoding='utf-8') for name in ['capstone-visuals.js', 'advanced-visuals.js', 'training-core.js', 'practice-data.js', 'recall-practice.js', 'progress-transfer.js', 'learning-path.js', 'course-sync.js', 'design-scenarios.js', 'architecture-workbench.js', 'design-studio.js', 'principal-data.js', 'principal-lab.js', 'leadership-data.js', 'leadership-studio.js', 'engineering-path.js', 'growth-data.js', 'training-evidence.js', 'growth-path.js', 'learning-extensions.js', 'training-ui.js']),
+        'TRAINING_JS': chr(10).join((source / name).read_text(encoding='utf-8') for name in ['capstone-visuals.js', 'advanced-visuals.js', 'training-core.js', 'practice-data.js', 'recall-practice.js', 'progress-transfer.js', 'learning-path.js', 'course-sync.js', 'design-scenarios.js', 'architecture-workbench.js', 'design-studio.js', 'principal-data.js', 'principal-lab.js', 'leadership-data.js', 'leadership-studio.js', 'engineering-path.js', 'growth-data.js', 'training-evidence.js', 'growth-path.js', 'learning-extensions.js', 'skill-assessment.js', 'professional-tracks.js', 'career-training.js', 'learning-coach.js', 'study-dialogue.js', 'course-service.js', 'training-ui.js']),
     })
-    replacements['STYLES'] += chr(10) + chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training.css', 'capstone-visuals.css', 'advanced-visuals.css', 'home-navigation.css', 'growth-path.css', 'engineering-path.css', 'recall-practice.css', 'principal-lab.css', 'leadership-studio.css', 'learning-path.css', 'architecture-workbench.css', 'design-studio.css'])
+    replacements['STYLES'] += chr(10) + chr(10).join((source / name).read_text(encoding='utf-8') for name in ['training.css', 'skill-assessment.css', 'professional-tracks.css', 'career-training.css', 'learning-coach.css', 'capstone-visuals.css', 'advanced-visuals.css', 'home-navigation.css', 'growth-path.css', 'engineering-path.css', 'recall-practice.css', 'principal-lab.css', 'leadership-studio.css', 'learning-path.css', 'architecture-workbench.css', 'design-studio.css'])
+    replacements['STYLES'] += '\n' + (source / 'gallery.css').read_text(encoding='utf-8')
+    gallery_covers = cover_catalog('sd')
+    replacements['GALLERY_DATA'] = json.dumps({'course': 'sd', 'covers': gallery_covers, 'captions': {key: cover_caption('sd', key) for key in gallery_covers}}, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
+    replacements['GALLERY_JS'] = (source / 'gallery.js').read_text(encoding='utf-8')
     engineering_reading, engineering_data = engineering_assets(root, 'sd', None if standalone else output.parent / 'downloads' / 'projects')
     replacements['ENGINEERING_READING'] = engineering_reading
     replacements['TRAINING_JS'] = engineering_data + replacements['TRAINING_JS'] + '\nAdvancedVisuals.mount(document);'
     rendered = (source / 'shell.html').read_text(encoding='utf-8')
+    replacements['BUNDLE_DOWNLOAD'] = 'https://susuky.github.io/system-design-notes/downloads/learning-bundle.zip' if standalone else 'downloads/learning-bundle.zip'
     replacements['OFFLINE_DOWNLOAD'] = '' if standalone else 'offline.html'
     replacements['CAREER_GUIDE'] = career_guide_template(root)
+    replacements['STUDY_SERVICE_GUIDE'] = (source / 'study-service.html').read_text(encoding='utf-8')
+    replacements['PROFESSIONAL_DOWNLOAD'] = json.dumps({'href': professional_asset(root, None if standalone else output.parent / 'downloads')}, ensure_ascii=False).replace('<', '\\u003c')
+    replacements['CAREER_TRAINING_DOWNLOAD'] = json.dumps({'href': professional_asset(root, None if standalone else output.parent / 'downloads', 'career-training')}, ensure_ascii=False).replace('<', '\\u003c')
+    replacements['NATIVE_SYSTEMS_DOWNLOAD'] = json.dumps({'href': professional_asset(root, None if standalone else output.parent / 'downloads', 'native-systems')}, ensure_ascii=False).replace('<', '\\u003c')
     replacements['SOURCE_DOWNLOAD'] = 'https://susuky.github.io/system-design-notes/system-design-notes-source.zip' if standalone else 'system-design-notes-source.zip'
     replacements['SOURCE_DOWNLOAD_LABEL'] = '教材原始碼（線上）' if standalone else '教材原始碼'
     for key, value in replacements.items():

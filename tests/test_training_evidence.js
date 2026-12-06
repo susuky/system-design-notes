@@ -1,4 +1,5 @@
 'use strict';
+const peerEvidence={version:2,reviewer:'Peer',comment:'Observed the complete submitted artifact.',evaluation:[{criterion:'Reproduce and explain the outcome',level:2,evidence:'The reviewer ran the command and compared outputs.'}],defense:{prompt:'Double the concurrency.',response:'Replay the schedules and measure contention.',observation:'The learner explained the invariant and revised the plan.'}};
 const assert = require('node:assert/strict');
 const E = require('../source/training-evidence.js');
 const G = require('../source/growth-path.js');
@@ -62,7 +63,7 @@ check('a load-only worker run cannot replace correctness and crash tests',()=>{
  const r=run('reliable-worker',undefined,'learner',true,1,{checks:[{name:'all jobs durable',passed:true},{name:'99% completion SLO',passed:true}]});
  assert.equal(E.reportStatus('reliable-worker',[r])[0].passed,false);
 });
-const reviewed={artifact:'runnable project and analysis',completedAt:D,feedback:[{artifact:'runnable project and analysis',submittedAt:D,at:2*D,verdict:'ready',reviewer:'peer'}],revisits:[{at:8*D,text:'new constraints and counterexample'}]};
+const reviewed={artifact:'runnable project and analysis',completedAt:D,feedback:[{artifact:'runnable project and analysis',submittedAt:D,at:2*D,...peerEvidence,verdict:'ready',reviewer:'peer'}],revisits:[{at:8*D,text:'new constraints and counterexample'}]};
 check('all fifteen role and level paths produce concrete checkpoints',()=>{
  for(const role of ['swe','ml','research'])for(let level=0;level<5;level++){
   const e=E.stageEvidence({role,level},data,()=>null,G.checkpointStatus,{dsa:[],sd:[]});
