@@ -11,7 +11,7 @@ from urllib.parse import urljoin, urlparse, parse_qs
 
 EXPECTED = {
     "swe": [("runtime-engineering", "counter"), ("codebase-engineering", "map"), ("capstone-mixed-systems", "implement"), ("raft-kv", "raft-rules")],
-    "ml": [("runtime-engineering", "counter"), ("capstone-autograd-engine", "gradients"), ("capstone-research-stack", "primitives"), ("capstone-inference-engine", "scheduler")],
+    "ml": [("runtime-engineering", "counter"), ("capstone-autograd-engine", "graph"), ("capstone-research-stack", "primitives"), ("capstone-inference-engine", "scheduler")],
     "research": [("runtime-engineering", "counter"), ("capstone-autograd-engine", "graph"), ("capstone-research-reproduction", "hypothesis"), ("capstone-research-reproduction", "paired-study")],
 }
 LEVELS = ["Junior", "Mid-level", "Senior", "Staff", "Principal"]

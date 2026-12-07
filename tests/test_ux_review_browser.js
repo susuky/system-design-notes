@@ -42,14 +42,13 @@ try {
     await start.focus();
     assert(await start.evaluate(el=>parseFloat(getComputedStyle(el).outlineWidth)>=2),'keyboard focus must be visible');
     await start.press('Enter');
-    await page.locator('.practice-form').waitFor({state:'visible'});
-    await page.locator('#practice-pause').click();
+    await page.locator('#skill-assessment').waitFor({state:'visible'});
     await page.locator('.training-nav a[href="#learning-path"]').click();
     await page.locator('#learning-path').waitFor({state:'visible'});
     await page.locator('.training-nav a[href="#practice-library"]').click();
     await page.locator('.practice-catalogue a[href="#engineering-path"]').click();
     await page.locator('#engineering-path').waitFor({state:'visible'});
-    assert(await page.locator('#engineering-path .eng-project').count()>=3,'engineering projects remain discoverable');
+    assert(await page.locator('#engineering-path .gallery-catalog [data-gallery-choice]').count()>=3,'engineering projects remain discoverable');
     await page.locator('.training-nav a[href="#learning-hub"]').click();
     await page.locator('#training-start').waitFor({state:'visible'});
     await page.locator('.brand').click();
@@ -59,17 +58,25 @@ try {
     await fits();await capture('map');
     const firstId=await page.evaluate(()=>JSON.parse(document.getElementById('course-meta').textContent)[0].topics[0].id);
     await page.locator('.hero-actions a.button[href="#chapter-01"]').click();
+    await page.locator('#chapter-01 [data-gallery-topic]').first().click();
     await page.waitForFunction(id=>document.querySelector('.lesson-unit:not([hidden])')?.dataset.lesson===id,firstId);
+    await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
     await page.waitForTimeout(100);
     const geometry=await page.evaluate(()=>{
       const rect=s=>document.querySelector(s).getBoundingClientRect().toJSON();
       return {tools:rect('.reader-tools'),steps:rect('#unit-steps'),title:rect('.lesson-unit:not([hidden]) > h3'),buttons:[...document.querySelectorAll('.reader-tool-buttons button')].map(el=>({name:el.textContent,...el.getBoundingClientRect().toJSON()}))};
     });
-    assert(geometry.steps.top>=geometry.tools.bottom-1,'unit progress strip covered by reader toolbar');
-    assert(geometry.title.top>=geometry.steps.bottom,'title must follow unit navigation');
+    if(await page.locator('#unit-steps').isVisible()){
+      assert(geometry.steps.top>=geometry.tools.bottom-1,'unit progress strip covered by reader toolbar');
+      assert(geometry.title.top>=geometry.steps.bottom,'title must follow unit navigation');
+    }else{
+      assert(width>650,'mobile unit navigation must be visible');
+      assert(geometry.title.top>=geometry.tools.bottom,'reader title must follow the toolbar');
+      assert(await page.locator('#next-chapter').isVisible(),'desktop has direct next-unit navigation');
+    }
     for(const b of geometry.buttons)assert(b.width>=44&&b.height>=44,'reader touch target '+b.name);
     await fits();await capture('reader');
-    const next=page.locator('#unit-steps a').nth(1),nextHash=await next.getAttribute('href');
+    const next=await page.locator('#unit-steps').isVisible()?page.locator('#unit-steps a').nth(1):page.locator('#next-chapter'),nextHash=await next.getAttribute('href');
     await next.click();await page.waitForFunction(hash=>location.hash===hash,nextHash);
     await page.locator('#bookmark-button').click();
     assert.equal(await page.locator('#bookmark-button').getAttribute('aria-pressed'),'true');

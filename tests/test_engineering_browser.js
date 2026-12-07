@@ -15,6 +15,13 @@ async function openProgressTools(page, records=false) {
  if(!await menu.evaluate(el=>el.open)) await menu.locator(':scope > summary').click();
  if(records){const bulk=page.locator('.gallery-progress-records');if(!await bulk.evaluate(el=>el.open)) await bulk.locator(':scope > summary').click();}
 }
+async function chooseProject(page,id){
+ const card=page.locator('#engineering-path-content .gallery-catalog [data-gallery-choice="'+id+'"]');
+ const back=page.locator('#engineering-path-content [data-gallery-return="engineering-path"]');
+ await card.filter({visible:true}).or(back.filter({visible:true})).first().waitFor();
+ if(!await card.isVisible())await back.click();
+ await card.click();
+}
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});let groups=0;
  try{for(const width of [1440,390,320]){
@@ -24,12 +31,12 @@ async function openProgressTools(page, records=false) {
   assert(await page.locator('#course-home').isVisible());
   await page.locator('.chapter-directory a[href="#practice-library"]').click();
   await page.locator('.practice-catalogue a[href="#engineering-path"]').click();
-  await page.locator('#engineering-path-content .eng-project').first().waitFor({state:'visible'});
+  await page.locator('#engineering-path-content .gallery-catalog [data-gallery-choice]').first().waitFor({state:'visible'});
   const modules=await page.evaluate(()=>window.EngineeringData.modules.map(m=>({id:m.id,title:m.title,checkpoints:m.checkpoints,exercises:m.exercises,interview:!!m.interview})));
   assert.deepEqual(modules.map(m=>m.id).sort(),expectedModules);
   const first=modules[0];
   for(const m of modules){
-   await page.locator('[data-eng-project="'+m.id+'"]').click();
+   await chooseProject(page,m.id);
    assert.equal(await page.evaluate(()=>window.EngineeringPath.snapshot().selected),m.id);
    assert.equal(await page.locator('.training-nav a[href="#practice-library"]').getAttribute('aria-current'),'page');
    assert(await page.locator('#engineering-path-content .eng-lesson').textContent());
@@ -94,7 +101,7 @@ async function openProgressTools(page, records=false) {
   // Reference viewing, a clean new round, timer, and reload all preserve their meaning.
   await page.locator('.training-nav a[href="#practice-library"]').click();
   await page.locator('.practice-catalogue a[href="#engineering-path"]').click();
-  await page.locator('[data-eng-project="career"]').click();await page.locator('[data-eng-tab="practice"]').click();
+  await chooseProject(page,'career');await page.locator('[data-eng-tab="practice"]').click();
   const e=modules.find(m=>m.id==='career').exercises[0],exercise=page.locator('[data-eng-exercise="'+e.id+'"]');
   await exercise.getByRole('button',{name:'對照推導',exact:true}).click();assert.equal(await exercise.locator('.eng-answer').isVisible(),false);
   await exercise.locator('[data-eng-answer]').fill('先界定不變量，再用邊界與故障案例檢查方案。');
@@ -112,10 +119,11 @@ async function openProgressTools(page, records=false) {
   await page.locator('[data-eng-tab="learn"]').click();await page.getByRole('link',{name:'閱讀與列印',exact:true}).click();
   await page.locator('#engineering-reading').waitFor({state:'visible'});
   await page.locator('#eng-reading-career a[href="#engineering-path"]').click();
-  await page.locator('[data-eng-project="'+first.id+'"]').click();await page.locator('[data-eng-project="career"]').click();await page.goBack();
+  await chooseProject(page,first.id);await chooseProject(page,'career');await page.goBack();
   await page.waitForFunction(id=>window.EngineeringPath.snapshot().selected===id,first.id);
   assert.equal(await page.locator('#engineering-reading').isVisible(),false);await fits(page,'return route');groups++;
-  await page.locator('[data-eng-tab="learn"]').click();await page.locator('#engineering-path').scrollIntoViewIfNeeded();
+  if(!await page.locator('[data-eng-tab="learn"]').isVisible())await chooseProject(page,first.id);
+   await page.locator('[data-eng-tab="learn"]').click();await page.locator('#engineering-path').scrollIntoViewIfNeeded();
   await page.screenshot({path:path.join(output,course+'-'+width+'-engineering.png')});
   await page.locator('#theme-select').selectOption('dark');await fits(page,'dark');
   await page.screenshot({path:path.join(output,course+'-'+width+'-engineering-dark.png')});

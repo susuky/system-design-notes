@@ -102,7 +102,7 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
    }
    await page.locator('.practice-catalogue a[href="#engineering-workshop"]').click();
    if(course==='dsa'){
-    await page.locator('.arena-select').selectOption('code-lower-bound');
+    await page.locator('#workshop-content .gallery-catalog [data-gallery-choice="code-lower-bound"]').click();
     await page.locator('.arena-language').selectOption('py');
     await page.locator('.arena-editor').fill('def solve(arr, target):\n    lo, hi = 0, len(arr)\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if arr[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid\n    return lo\n');
     assert.equal(requests.some(x=>x.endsWith('/python-runtime.js')),false,'Selecting Python waits until execution.');
@@ -126,8 +126,9 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
    }
    await page.locator('.training-nav a[href="#practice-library"]').click();
    await page.locator('.practice-catalogue a[href="#engineering-path"]').click();
+   await page.locator('#engineering-path-content .gallery-catalog [data-gallery-choice]').first().click();
    const downloadEvent=page.waitForEvent('download');
-   await page.locator('[data-eng-download]').click();
+   await page.locator('#engineering-path-content [data-eng-download]:visible').click();
    const download=await downloadEvent;await download.saveAs(path.join(tmp,edition+'-project.zip'));
    assert.ok(fs.statSync(path.join(tmp,edition+'-project.zip')).size>1000);
    assert.deepEqual(errors,[]);

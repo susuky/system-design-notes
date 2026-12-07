@@ -21,6 +21,7 @@ const html='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name
       await context.addInitScript(()=>{window.attempts=[];window.addEventListener('course:attempt',e=>window.attempts.push(e.detail));});
       const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
       await page.goto(destination||('http://127.0.0.1:'+server.address().port));
+      if(integrated)await page.locator('#workshop-content .gallery-catalog [data-gallery-choice="redirect"]').click();
       await page.locator('#ds-scenario').waitFor({state:'visible'});
       assert.equal(await page.locator('#ds-scenario').inputValue(),'redirect');groups++;
       await page.selectOption('#ds-scenario','chat');await page.fill('#ds-field-gateways','5');

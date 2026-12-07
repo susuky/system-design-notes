@@ -220,9 +220,12 @@ async function openProgressTools(page, records=false) {
 
  await check('switching practice preserves the earlier draft and resumes it after reload',async()=>{
   await page.setViewportSize({width:390,height:844});
-  await page.goto(url+'#learning-hub');
-  await page.locator('#training-start').click();
+  await page.goto(url+'#practice-library');
+  await page.locator('.practice-catalogue a[href="#practice-session"]').click();
+  await page.locator('#practice-content .gallery-catalog [data-gallery-choice]').first().click();
+  await page.locator('.practice-form').waitFor({state:'visible'});
   const original=await qstate();
+  assert.equal(original.s.session.mode,'chapter');
   if(original.q.type==='choice')await page.locator('.practice-form input[name="answer"]').first().check();
   else await page.locator('#practice-number-answer').fill('123.45');
   await page.locator('#practice-confidence').selectOption('sure');

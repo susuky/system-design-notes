@@ -168,10 +168,18 @@ def professional_asset(root, folder=None, kind="professional"):
     content = io.BytesIO()
     base = root / 'practice' / kind
     with zipfile.ZipFile(content, 'w', zipfile.ZIP_DEFLATED) as package:
-        for file in sorted(base.rglob('*')):
+        for file in sorted(base.rglob('*'), key=lambda item: item.relative_to(base).as_posix()):
             if not file.is_file() or any(part in ('__pycache__', 'target', 'build', 'reports') for part in file.relative_to(base).parts) or file.suffix in ('.pyc', '.exe', '.obj', '.o'):
                 continue
-            package.writestr(kind + '/' + file.relative_to(base).as_posix(), file.read_bytes())
+            info = zipfile.ZipInfo(kind + '/' + file.relative_to(base).as_posix(), (2026, 1, 1, 0, 0, 0))
+            info.create_system = 3
+            info.compress_type = zipfile.ZIP_DEFLATED
+            payload = file.read_bytes()
+            try:
+                payload = payload.decode('utf-8').replace('\r\n', '\n').encode('utf-8')
+            except UnicodeDecodeError:
+                pass
+            package.writestr(info, payload)
     if folder is None:
         return 'data:application/zip;base64,' + base64.b64encode(content.getvalue()).decode()
     folder.mkdir(parents=True, exist_ok=True)

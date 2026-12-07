@@ -12,6 +12,7 @@ const screenshots=process.env.COURSE_SCREENSHOTS||path.join(__dirname,'../docs/r
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('https://sd-architecture.test/**',route=>route.fulfill({contentType:'text/html;charset=utf-8',body:html}));
   await page.goto('https://sd-architecture.test/#engineering-workshop');
+   await page.locator('#workshop-content .gallery-catalog [data-gallery-choice="redirect"]').click();
   await page.locator('#ds-scenario').waitFor();
   assert.equal(await page.locator('#ds-scenario').inputValue(),'redirect');groups++;
   await page.locator('[data-ds-jump=architecture]').click();
@@ -98,7 +99,7 @@ const screenshots=process.env.COURSE_SCREENSHOTS||path.join(__dirname,'../docs/r
  const context=await browser.newContext();const page=await context.newPage();await page.route('https://sd-architecture.test/**',r=>r.fulfill({contentType:'text/html',body:html}));await page.goto('https://sd-architecture.test/?scenario=rag#engineering-workshop');assert.equal(await page.locator('#ds-scenario').inputValue(),'rag');groups++;await context.close();
  const legacyContext=await browser.newContext({viewport:{width:390,height:900}});const legacy=await legacyContext.newPage();await legacy.route('https://sd-architecture.test/**',r=>r.fulfill({contentType:'text/html;charset=utf-8',body:html}));await legacy.goto('https://sd-architecture.test/#engineering-workshop');
  await legacy.evaluate(()=>{const all=JSON.parse(localStorage.getItem('sd-design-studio-v1'));const a=ArchitectureWorkbench.initial('redirect',true);delete a.workloadVersion;a.rps=120;a.decisions='保留舊設計決策';for(const n of a.nodes){n.capacity=n.type==='client'?5000:300;n.replicas=n.type==='client'?1:6;n.domains=n.type==='client'?1:3;}a.result={passed:true};all.drafts.redirect.architecture=a;localStorage.setItem('sd-design-studio-v1',JSON.stringify(all));});
- await legacy.reload();await legacy.locator('[data-aw-tab=run]').click();assert.equal(await legacy.locator('[data-aw-setting=rps]').inputValue(),'6000');await legacy.locator('[data-aw-run]').click();assert.ok((await legacy.locator('.aw-checks .is-revise').allTextContents()).some(t=>t.includes('120 秒請求')));await legacy.locator('[data-aw-tab=contract]').click();assert.equal(await legacy.locator('[data-aw-decisions]').inputValue(),'保留舊設計決策');groups++;await legacyContext.close();
+ await legacy.reload();await legacy.locator('#workshop-content .gallery-catalog [data-gallery-choice="redirect"]').click();await legacy.locator('[data-aw-tab=run]').click();assert.equal(await legacy.locator('[data-aw-setting=rps]').inputValue(),'6000');await legacy.locator('[data-aw-run]').click();assert.ok((await legacy.locator('.aw-checks .is-revise').allTextContents()).some(t=>t.includes('120 秒請求')));await legacy.locator('[data-aw-tab=contract]').click();assert.equal(await legacy.locator('[data-aw-decisions]').inputValue(),'保留舊設計決策');groups++;await legacyContext.close();
  console.log(JSON.stringify({groups,viewports:[1280,390],scenarios:Object.keys(model.specs).length,errors:0,screenshots}));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

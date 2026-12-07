@@ -14,9 +14,16 @@ if(process.env.ENGINEERING_CANDIDATE){
 const ready=page=>page.waitForFunction(()=>window.EngineeringPath&&window.CourseTraining);
 async function openCheckpoint(input){
   const section=input.locator('xpath=ancestor::details[1]');
-  if(!await section.evaluate(el=>el.open))await section.locator('summary').click();
+  if(!await section.evaluate(el=>el.open))await section.locator(':scope > summary').click();
 }
 
+async function chooseProject(page,id){
+ const card=page.locator('#engineering-path-content .gallery-catalog [data-gallery-choice="'+id+'"]');
+ const back=page.locator('#engineering-path-content [data-gallery-return="engineering-path"]');
+ await card.filter({visible:true}).or(back.filter({visible:true})).first().waitFor();
+ if(!await card.isVisible())await back.click();
+ await card.click();
+}
 (async()=>{
   // The actual single-file edition is served on one private loopback origin so the two
   // tabs share browser storage. No product file is changed by this test.
@@ -57,6 +64,7 @@ async function openCheckpoint(input){
       await page.goto(url);await ready(page);
       await page.locator('.chapter-directory a[href="#practice-library"]').click();
       await page.locator('.practice-catalogue a[href="#engineering-path"]').click();
+      await chooseProject(page,await page.evaluate(()=>EngineeringData.modules[0].id));
       await page.locator('[data-eng-tab="build"]').click();
     }
     const ids=await a.evaluate(()=>({
@@ -87,7 +95,7 @@ async function openCheckpoint(input){
     const editor=a.locator('[data-eng-answer="'+ids.exercise+'"]');
     await editor.fill('reasoning one');
     await editor.evaluate(el=>{window.__editorProbe=el;el.focus();});
-    await b.locator('[data-eng-project="'+ids.other+'"]').click();
+    await chooseProject(b,ids.other);
     await b.locator('[data-eng-tab="build"]').click();
     await b.locator('[data-eng-artifact="'+ids.otherCheckpoint+'"]').fill('other project progress');
     await a.waitForFunction(d=>EngineeringPath.snapshot().projects[d.other]?.checkpoints[d.otherCheckpoint]?.artifact==='other project progress',ids);
@@ -112,7 +120,7 @@ async function openCheckpoint(input){
     await a.reload();await ready(a);await a.evaluate(()=>window.__flushEngineeringStorage());
     assert.equal(await a.evaluate(ids=>EngineeringPath.snapshot().projects[ids.project].exercises[ids.exercise].answer,ids),answer.model);
     const sameEditor=a.locator('[data-eng-answer="'+ids.exercise+'"]');
-    await b.locator('[data-eng-project="'+ids.project+'"]').click();
+    await chooseProject(b,ids.project);
     await b.locator('[data-eng-tab="practice"]').click();
     await sameEditor.fill('A same-field draft');
     await b.waitForFunction(ids=>EngineeringPath.snapshot().projects[ids.project]?.exercises[ids.exercise]?.answer==='A same-field draft',ids);

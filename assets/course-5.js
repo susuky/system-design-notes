@@ -11283,6 +11283,7 @@ try{if(!result.reviewer||!result.comment)throw new Error('請填入評審姓名�
     function saveCheckpoint(m,c,patch,visibleArtifact){const p=project(m);p.checkpoints[c.id]=updateCheckpoint(getCheckpoint(m,c),{...patch,writer:editorId},Date.now(),visibleArtifact);save();}
     function download(name,contents,type){const a=link('',URL.createObjectURL(new Blob([contents],{type})));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);}
     function open(id,tab,step,exerciseId,lessonId){
+      win.CourseGallery?.work('engineering-path');
       const url=new URL(win.location.href),previousProject=url.searchParams.get('project');
       if(modules.some(m=>m.id===id))state.selected=id;
       if(['learn','build','practice'].includes(tab))state.tab=tab;
@@ -13513,7 +13514,7 @@ function derive(context,now=Date.now()){
   const reflection={id:'explain',kind:'reflection',title:'用自己的話說明取捨',minutes:5,done:recall.length>0,reason:'用條件、反例與測量結果說明今天的解法。'};
   let steps=minutes===5?[review]:minutes===15?[review,application]:[review,application,reflection];
   // An explicitly selected career goal keeps its promised primary destination.
-  if(goal&&!application.done&&!ongoing&&!assessmentOngoing&&!legacyReview){steps=minutes===5?[{...application,minutes:5}]:[application,review,...(minutes===30?[reflection]:[])];}
+  if(goal&&!application.done&&(goal.assessment||(!ongoing&&!assessmentOngoing&&!legacyReview))){steps=minutes===5?[{...application,minutes:5}]:[application,review,...(minutes===30?[reflection]:[])];}
   const next=steps.find(s=>!s.done)||null;
   return {minutes,steps,next,complete:!next,completed:steps.filter(s=>s.done).length,practice:practice.length,work:work.length,continuity:continued};
 }

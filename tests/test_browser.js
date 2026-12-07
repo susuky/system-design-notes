@@ -45,12 +45,12 @@ async function run(){
   await page.locator('.chapter-directory a[href="#practice-library"]').click();
   await page.locator('.practice-catalogue a[href="#system-labs"]').click();
   await page.waitForURL(/#system-labs$/);
-  await waitUnit('sim-sd-routing');
+  await page.locator('#system-labs a[href="#sim-sd-routing"]:visible').first().click();await page.locator('#sim-sd-routing').waitFor({state:'visible'});
   assert.ok(await page.locator('#sim-sd-routing').isVisible());
   await go('course-home');
  }
  await page.locator('.chapter-map a[href="#chapter-01"]').click();
- await page.waitForURL(/#chapter-01$/);await waitUnit(topics[0].id);
+ await page.waitForURL(/#chapter-01$/);await page.locator('#chapter-01 [data-gallery-topic]').first().click();await waitUnit(topics[0].id);
  assert.deepEqual(await visibleUnits(),[topics[0].id]);
  await page.locator('#next-chapter').click();await page.waitForURL(new RegExp('#'+topics[1].id+'$'));await waitUnit(topics[1].id);
  assert.deepEqual(await visibleUnits(),[topics[1].id]);
@@ -318,7 +318,7 @@ async function run(){
  }
  await page.setViewportSize({width:390,height:844});await go('course-home');await overflow('mobile home');await shot('mobile-home');
  await page.locator('#menu-button').click();assert.equal(await page.locator('#sidebar').getAttribute('aria-modal'),'true');
- await page.locator('.chapter-link[href="#chapter-06"]').click();await waitUnit(chapters[5].topics[0].id);
+ await page.locator('.chapter-link[href="#chapter-06"]').click();await page.locator('#chapter-06 [data-gallery-topic]').first().click();await waitUnit(chapters[5].topics[0].id);
  assert.ok(await page.locator('#chapter-06').isVisible());
  assert.equal(await page.locator('#main-content').evaluate(e=>e.inert),false);
  for(const topic of topics){await go(topic.id);await overflow('390px '+topic.id);}

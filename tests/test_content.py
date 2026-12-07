@@ -297,7 +297,18 @@ class ContentTests(unittest.TestCase):
             self.skipTest('Supply --html to check the completed build')
         built = ARGS.html.read_text(encoding='utf-8')
         for number, source in self.chapters.items():
-            self.assertTrue(source in built, 'Stale or incomplete chapter ' + number)
+            # Gallery builds insert a chapter directory immediately after the opening article tag.
+            # Compare the entire original article with just that generated directory removed.
+            opening = re.match(r'<article\b[^>]*>', source)
+            self.assertIsNotNone(opening, 'Invalid source article ' + number)
+            start = built.find(opening.group())
+            self.assertNotEqual(start, -1, 'Missing chapter ' + number)
+            body_start = start + len(opening.group())
+            gallery = re.match(r'\n<section class="chapter-gallery"[^>]*>.*?</section>',
+                               built[body_start:], re.S)
+            self.assertIsNotNone(gallery, 'Missing chapter gallery ' + number)
+            self.assertTrue(built.startswith(source[opening.end():], body_start + gallery.end()),
+                            'Stale or incomplete chapter ' + number)
         for name in ('styles.css', 'legacy-visuals.css', 'labs.css', 'app.js',
                      'labs.js', 'visuals.js', 'labs.html', 'highlight.css', 'highlight.js', 'ai-labs.js', 'ai-labs.css'):
             self.assertTrue((ROOT / 'source' / name).read_text(encoding='utf-8') in built,

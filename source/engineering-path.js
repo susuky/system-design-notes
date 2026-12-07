@@ -309,6 +309,7 @@ try{if(!result.reviewer||!result.comment)throw new Error('請填入評審姓名�
     function saveCheckpoint(m,c,patch,visibleArtifact){const p=project(m);p.checkpoints[c.id]=updateCheckpoint(getCheckpoint(m,c),{...patch,writer:editorId},Date.now(),visibleArtifact);save();}
     function download(name,contents,type){const a=link('',URL.createObjectURL(new Blob([contents],{type})));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);}
     function open(id,tab,step,exerciseId,lessonId){
+      win.CourseGallery?.work('engineering-path');
       const url=new URL(win.location.href),previousProject=url.searchParams.get('project');
       if(modules.some(m=>m.id===id))state.selected=id;
       if(['learn','build','practice'].includes(tab))state.tab=tab;

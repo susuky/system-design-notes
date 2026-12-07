@@ -47,15 +47,25 @@ async function openProgressTools(page, records=false) {
     }));
     return context;
   }
+  async function openWorkshop(page) {
+    const picker=page.locator(course==='sd'?'#ds-scenario':'.arena-select');
+    await picker.waitFor({state:'attached'});
+    const selected=await picker.inputValue();
+    const card=page.locator('#workshop-content .gallery-catalog [data-gallery-choice="'+selected+'"]');
+    await page.locator(draftSelector+':visible').or(card.filter({visible:true})).first().waitFor();
+    if(await card.isVisible())await card.click();
+    await page.locator(draftSelector).waitFor({state:'visible'});
+  }
   async function pageFor(context) {
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(String(error)));
     await page.goto(url + '#engineering-workshop');
-    await page.locator(draftSelector).waitFor({state:'visible'});
+    await openWorkshop(page);
     return page;
   }
   async function move(page, hash, selector) {
     await page.evaluate(value => {location.hash = value;}, hash);
+    if(hash==='#engineering-workshop')await openWorkshop(page);
     await page.locator(selector).waitFor({state:'visible'});
   }
   async function notebook(page, text, bookmark) {

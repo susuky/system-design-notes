@@ -39,6 +39,7 @@ def main():
                         page.goto("https://sd-transfer.test/")
                     else:
                         page.goto((ROOT / edition).as_uri() + "#engineering-workshop")
+                        page.locator('#workshop-content .gallery-catalog [data-gallery-choice="redirect"]').click()
                     expect(page.locator("#ds-scenario")).to_be_visible()
                     page.locator("#ds-scenario").select_option("rag")
                     page.locator(".ds-form button[type=submit]").click()
