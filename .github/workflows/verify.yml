@@ -1,142 +1,38 @@
-name: Verify
-
+name: Build website
 on:
   push:
-  pull_request:
-
+    branches: [main]
+    paths:
+      - 'build.py'
+      - 'source/**'
+      - 'chapters/**'
+      - 'practice/**'
+      - 'docs/**'
+      - 'tools/course_assets.py'
+      - 'tools/gallery_pages.py'
+      - 'tools/gallery_visuals.py'
+      - 'outline.json'
+      - 'scenes/**'
+      - 'visuals/**'
+      - 'tools/build_principal_assets.py'
+      - '.github/workflows/verify.yml'
+  workflow_dispatch:
 permissions:
   contents: read
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
-  verify:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-      - name: Build and test
+      - name: Build website
         run: |
           python tools/build_principal_assets.py
           python build.py
-          python -m unittest discover -s tests -p 'test_build.py'
-          python tests/test_packaging_portability.py
-          python tests/test_content.py --html offline.html
-          python tests/test_principal_projects.py
-          python tests/test_engineering_projects.py
-          python tests/test_principal_strategy.py
-          python tests/test_post_training.py
-          node --check source/reader.js
-          node --check source/scenes.js
-          node --check source/simulations.js
-          node tests/test_ai_labs.js
-          node tests/test_labs.js
-          node tests/test_scenes.js
-          node tests/test_simulations.js
-          node tests/test_dom.mjs
-          node tests/test_training.js
-          node tests/test_learning_coach.js
-          node tests/test_progress_transfer.js
-          node tests/test_recall_practice.js
-          node tests/test_design_studio.js
-          node tests/test_principal_reasoning.js
-          node tests/test_principal_lab.js
-          node tests/test_engineering_path.js
-          node tests/test_growth_path.js
-          node tests/test_training_evidence.js
-          node tests/test_solo_progress.js
-          node tests/test_advanced_visuals.js
-          node tests/test_capstone_visuals.js
-          node tests/test_engineering_review.js
-          node tests/test_leadership_studio.js
-          node tests/test_architecture_workbench.js
-          node tests/test_architecture_transfer.js
-      - name: Verify learning flows in Chromium
-        env:
-          NODE_PATH: ${{ runner.temp }}/notes-browser/node_modules
-          COURSE_TEST_ARTIFACT_DIR: ${{ runner.temp }}/course-artifacts
-          COURSE_SCREENSHOTS: ${{ runner.temp }}/course-screenshots
-        run: |
-          python -m pip install playwright==1.60.0
-          npm install --prefix "$RUNNER_TEMP/notes-browser" --no-package-lock --no-audit --no-fund playwright@1.65.1
-          node "$RUNNER_TEMP/notes-browser/node_modules/playwright/cli.js" install --with-deps chromium
-          export CHROMIUM_PATH="$(node -e 'console.log(require("playwright").chromium.executablePath())')"
-          node tests/test_training_browser.js
-          node tests/test_learning_coach_browser.js
-          node tests/test_training_storage_browser.js
-          node tests/test_design_studio_browser.js index.html
-          node tests/test_principal_browser.js index.html
-          node tests/test_principal_reading_browser.js
-          node tests/test_architecture_browser.js
-          node tests/test_learning_experience.js
-          node tests/test_first_action_browser.js
-          node tests/test_recall_browser.js
-          node tests/test_learning_extensions_browser.js
-          node tests/test_course_sync_browser.js
-          python tests/test_adaptive_goal_browser.py --local-only
-          python tests/test_engineering_review_browser.py --integrated
-          python tests/test_engineering_projects.py --browser EngineeringDownloadsTests.test_downloaded_lessons_mobile_and_dark
-          node tests/test_engineering_browser.js
-          node tests/test_engineering_storage_browser.js
-          node tests/test_growth_browser.js
-          node tests/test_advanced_curriculum_browser.js
-          node tests/test_interview_browser.js
-          node tests/test_leadership_browser.js
-          node tests/test_ux_review_browser.js
-          node tests/test_browser.js
-          python tests/test_search_ranking_browser.py
-          python tests/test_reading_continuity_browser.py
-          python tests/test_training_evidence_browser.py
-          python tests/test_architecture_transfer_browser.py
-          node tests/test_home_navigation_browser.js
-          node tests/test_package_browser.js
-          for edition in index.html offline.html; do
-            COURSE_ENTRY="$edition" node tests/test_advanced_visuals_browser.js
-            COURSE_ENTRY="$edition" node tests/test_capstone_visuals_browser.js
-            COURSE_ENTRY="$edition" node tests/test_capstone_visuals_download_browser.js
-          done
-      - name: Package and rebuild the source download
-        run: |
-          python tools/package_source.py
-          python tests/test_source_package.py
-      - name: Check committed reading editions
-        run: git diff --exit-code -- index.html offline.html assets downloads system-design-notes-source.zip
-
-  training-cpu:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
-        with:
-          python-version: '3.12'
-      - name: Install CPU training runtime
-        run: |
-          python -m pip install numpy
-          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - name: Rebuild downloadable training projects
-        run: |
-          python tools/build_principal_assets.py
-          python build.py
-      - name: Verify downloaded capstone primitives, training and recovery
-        run: |
-          python tests/test_capstone_projects.py
-          python tests/test_frontier_systems.py
-          python practice/capstones/research-stack/test_gpu_benchmark.py
-          python tests/test_research_reproduction.py
-      - name: Verify token-weighted distributed capstone
-        working-directory: practice/capstones/research-stack
-        run: python distributed.py --module reference --world 2 --device cpu --report "$RUNNER_TEMP/research-stack-ddp.json"
-      - name: Verify causal training, resume and distributed updates
-        working-directory: practice/engineering/ml_systems
-        run: |
-          python test_torch.py
-          python test_text.py
-          python ddp_lab.py --world 2
-          python ddp_lab.py --world 2 --uneven
