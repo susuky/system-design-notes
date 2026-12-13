@@ -3,19 +3,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'build.py'
-      - 'source/**'
-      - 'chapters/**'
-      - 'practice/**'
-      - 'docs/**'
-      - 'tools/course_assets.py'
-      - 'tools/gallery_pages.py'
-      - 'tools/gallery_visuals.py'
-      - 'outline.json'
-      - 'scenes/**'
-      - 'visuals/**'
-      - 'tools/build_principal_assets.py'
-      - '.github/workflows/verify.yml'
+      - 'course/**'
+      - '.github/workflows/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,6 +22,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Build website
+        working-directory: course
         run: |
           python tools/build_principal_assets.py
           python build.py
